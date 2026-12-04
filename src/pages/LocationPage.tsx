@@ -19,7 +19,7 @@ export default function LocationPage({ route }: { route: string }) {
   const [detail, setDetail] = useState<Stock | null>(null)
   const loc = locationById(db, locationId)
 
-  if (!loc) return <Empty title="Location not found"><Button onClick={() => go('dashboard')}>Back to dashboard</Button></Empty>
+  if (!loc) return <Empty title="Location not found"><Button onClick={() => go('inventory')}>Back to Inventory</Button></Empty>
   if (editing) return <LayoutEditor location={loc} />
 
   const lay = layoutOf(db, loc.id)
@@ -29,7 +29,7 @@ export default function LocationPage({ route }: { route: string }) {
   return (
     <div>
       <PageHeader
-        back={() => go('dashboard')}
+        back={() => go(`inv-${loc.id}`)}
         title={<span className="flex items-center gap-2">{loc.name} {loc.archived && <Badge>Archived</Badge>}</span>}
         subtitle={`${loc.kind === 'ambulance' ? 'Ambulance' : 'Supply closet'} · ${sum.units} units · ${sum.products} products · ${sum.sections} sections`}
         actions={

@@ -17,7 +17,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
 - Owner decisions: medications are scanned with the MANUFACTURER barcode (no internal
   label required; user confirms lot, `lotsAt`/`matchLot` in queries.ts) — narcotics will
   need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
-  restricted stockroom (only supply managers/admins transfer out); login is on hold.
+  restricted stockroom (only supply managers/admins transfer out); login is on hold;
+  Dashboard is intentionally blank until the owner says what goes there.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
 
@@ -37,7 +38,7 @@ Future mobile: React Native + Expo sharing the same backend.
   The Supabase backend will implement the same `Backend` idea, with the ops
   moved into Postgres functions (`supabase/migrations/`).
 - `src/pages/` — screens. `src/ui/` — shared components (kit, Scanner, QR).
-- Routing: plain hash names (`#inventory`, `#loc-<id>`, `#layout-<id>`) — must stay
+- Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#catalog`, `#loc-<id>` shelf layout, `#layout-<id>`) — must stay
   plain names so they work inside the artifact preview.
 - Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
   Checklists must follow `layoutOf()` order (`domain/checkoff.ts`). Layout changes never touch quantities.

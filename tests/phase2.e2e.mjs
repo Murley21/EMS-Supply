@@ -19,7 +19,7 @@ page.on('pageerror', (e) => errors.push(e.message))
 await page.goto(url)
 await page.evaluate(() => localStorage.clear())
 await page.reload()
-await page.getByRole('heading', { name: 'Locations' }).waitFor()
+await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')))
 const onHand = (s, loc, pid) => s.products.find((p) => p.id === pid).tracking === 'bulk'
   ? (s.stock.find((x) => x.locationId === loc && x.productId === pid)?.qty ?? 0)
@@ -94,8 +94,6 @@ await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
 
 // ---------------------------------------------------------------- checkoff as paramedic
 await asUser('emp-medic')
-await page.goto(url + '#dashboard')
-check('Dashboard shows checkoffs due', (await page.getByText('Checkoffs not done today').count()) === 1 && (await page.getByText('Checkoff due').count()) === 3)
 await page.goto(url + '#checkoffs')
 const m101 = page.locator('main .rounded-2xl', { has: page.getByText('M101', { exact: true }) }).first()
 await m101.getByRole('button', { name: 'Start checkoff' }).click()

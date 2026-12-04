@@ -1,0 +1,143 @@
+import { useState } from 'react'
+import { api, useCan, useDb, useMe } from '../api/store'
+import { canTransferFrom } from '../domain/ops'
+import { itemsAt, locationById, onHand, productById } from '../domain/queries'
+import type { DbState, ID, Location, Stock } from '../domain/types'
+import { daysUntil, fmtDate } from '../domain/util'
+import { go } from '../router'
+import { Badge, Button, Card, done, Empty, Icon, inputCls, PageHeader } from '../ui/kit'
+import { StockDetail } from './StockDetail'
+import { setTransferPreset } from './Transfers'
+
+/** The three supply-room sections shown on the Inventory page (owner decision 2026-12-04). */
+const SECTIONS: { id: ID; label: string }[] = [
+  { id: 'loc-main', label: 'Main Inventory' },
+  { id: 'loc-st1', label: 'Station 1' },
+  { id: 'loc-st2', label: 'Station 2' },
+]
+
+function rows(db: DbState, locationId: ID) {
+  return db.stock
+    .filter((st) => st.locationId === locationId)
+    .map((st) => {
+      const p = productById(db, st.productId)
+      if (!p || p.archived) return null
+      const qty = onHand(db, locationId, p.id)
+      const units = p.tracking === 'individual' ? itemsAt(db, locationId, p.id) : []
+      const expired = units.filter((u) => daysUntil(u.expiration) < 0).length
+      const nextExp = units.find((u) => daysUntil(u.expiration) >= 0)?.expiration
+      const low = st.min > 0 && qty < st.min
+      const need = st.max > qty ? st.max - qty : 0
+      return { st, p, qty, expired, nextExp, low, need }
+    })
+    .filter((r) => r !== null)
+    .sort((a, b) => a.p.name.localeCompare(b.p.name))
+}
+
+export default function InventoryHome() {
+  const db = useDb()
+  const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
+  const ambulances = db.locations.filter((l) => l.kind === 'ambulance' && !l.archived).sort((a, b) => a.sort - b.sort)
+  return (
+    <div>
+      <PageHeader title="Inventory" actions={<Button icon="box" onClick={() => go('catalog')}>Product catalog</Button>} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {sections.map((s) => {
+          const r = rows(db, s.id)
+          const low = r.filter((x) => x.low).length
+          const exp = r.reduce((a, x) => a + x.expired, 0)
+          return (
+            <button key={s.id} onClick={() => go(`inv-${s.id}`)} className="group rounded-2xl bg-white p-5 text-left ring-1 ring-slate-200 transition hover:shadow-md hover:ring-red-300 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-red-800">
+              <div className="flex items-center gap-3">
+                <span className="grid size-12 place-items-center rounded-xl bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"><Icon name="closet" className="size-7" /></span>
+                <span className="min-w-0 flex-1 text-xl font-bold">{s.label}</span>
+                <Icon name="chevron" className="size-5 text-slate-400 group-hover:text-red-600" />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+                {r.length} supplies
+                {low > 0 && <Badge tone="amber">{low} low</Badge>}
+                {exp > 0 && <Badge tone="red">{exp} expired</Badge>}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+      {ambulances.length > 0 && (
+        <div className="mt-6">
+          <div className="mb-2 text-sm font-semibold text-slate-500">Ambulances</div>
+          <div className="flex flex-wrap gap-2">
+            {ambulances.map((l) => <Button key={l.id} icon="ambulance" onClick={() => go(`inv-${l.id}`)}>{l.name}</Button>)}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function LocationInventory({ locationId }: { locationId: ID }) {
+  const db = useDb()
+  const me = useMe()
+  const [q, setQ] = useState('')
+  const [onlyLow, setOnlyLow] = useState(false)
+  const [detail, setDetail] = useState<Stock | null>(null)
+  const canSetUp = useCan('layout.edit')
+  const loc = locationById(db, locationId)
+  if (!loc) return <Empty title="Location not found" />
+  const label = SECTIONS.find((s) => s.id === locationId)?.label ?? loc.name
+  const all = rows(db, locationId)
+  const list = all.filter((r) => (!onlyLow || r.low || r.expired) && r.p.name.toLowerCase().includes(q.toLowerCase()))
+  const notHere = onlyLow ? [] : db.products.filter((p) => !p.archived && !all.some((r) => r.p.id === p.id) && p.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
+  return (
+    <div>
+      <PageHeader
+        back={() => go('inventory')}
+        title={label}
+        subtitle={label !== loc.name ? loc.name : undefined}
+        actions={<>
+          <Button icon="closet" onClick={() => go(`loc-${loc.id}`)}>Shelf layout</Button>
+          {canTransferFrom(db, me.id, loc as Location) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
+        </>}
+      />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <input className={`${inputCls} min-w-0 flex-1`} placeholder="Search supplies…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only low / expired</label>
+      </div>
+      <Card className="overflow-hidden">
+        {list.length + notHere.length === 0 ? <Empty icon="box" title="Nothing matches">Clear the search or filter.</Empty> : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {list.map((r) => (
+              <li key={r.st.id}>
+                <button onClick={() => setDetail(r.st)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{r.p.name}</span>
+                    <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+                      Min {r.st.min} · Max {r.st.max}
+                      {r.low && <Badge tone="amber">Low</Badge>}
+                      {r.expired > 0 && <Badge tone="red">{r.expired} expired</Badge>}
+                      {r.nextExp && <span>· next exp {fmtDate(r.nextExp)}</span>}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className={`num block text-2xl font-bold ${r.low ? 'text-amber-600 dark:text-amber-400' : ''}`}>{r.qty}</span>
+                    {r.need > 0 && <span className="block text-xs text-slate-500">need {r.need}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {notHere.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-slate-400">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{p.name}</span>
+                  <span className="text-sm">Not stocked here</span>
+                </span>
+                {canSetUp && <Button size="sm" icon="plus" onClick={() => done(api.addProductToLocation(loc.id, p.id), `${p.name} added to ${label}`)}>Stock here</Button>}
+                <span className="num w-10 text-right text-2xl font-bold">0</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <StockDetail stock={detail} onClose={() => setDetail(null)} />
+    </div>
+  )
+}

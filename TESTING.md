@@ -4,14 +4,14 @@
 | Command | What it checks | Result |
 |---|---|---|
 | `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 27/27 pass |
-| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 19/19 checks pass |
-| `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, equipment problem, signature, replenishment filled, phone width) | 17/17 checks pass |
+| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 23/23 checks pass |
+| `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, equipment problem, signature, replenishment filled, phone width) | 16/16 checks pass |
 | `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history, receiving (bulk + unique unit IDs, permission), checkoff signed only as yourself | 19/19 pass |
 
 ## Manual test script (your acceptance tests)
-1. Open the preview → Dashboard shows six location cards.
-2. Inventory → five products listed.
-3. Dashboard → Main Closet → **Edit layout**.
+1. Open the preview → Dashboard is blank (by design). Inventory → Main Inventory / Station 1 / Station 2.
+2. Inventory → Product catalog → five products listed.
+3. Inventory → Main Inventory → **Shelf layout** → **Edit layout**.
 4. **Add Section** → "Cabinet A" → Add. 5. Again → "Drawer B".
 6. Drag supplies (use the ⠿ handle) into Cabinet A / Drawer B.
 7. Drag one supply above another inside the same section.

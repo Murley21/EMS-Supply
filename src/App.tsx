@@ -7,6 +7,7 @@ import { LookupScanner } from './pages/Lookup'
 import Dashboard from './pages/Dashboard'
 import LocationPage from './pages/LocationPage'
 import InventoryPage from './pages/Inventory'
+import InventoryHome, { LocationInventory } from './pages/InventoryLocations'
 import TransfersPage from './pages/Transfers'
 import ExpirationsPage from './pages/Expirations'
 import AdminPage from './pages/Admin'
@@ -52,9 +53,12 @@ function useTheme() {
 
 function Page({ route }: { route: string }) {
   if (route.startsWith('loc-') || route.startsWith('layout-')) return <LocationPage route={route} />
+  if (route.startsWith('inv-')) return <LocationInventory locationId={route.slice(4)} />
   if (route === 'checkoffs' || route.startsWith('checkoff-')) return <CheckoffsPage route={route} />
   switch (route) {
     case 'inventory':
+      return <InventoryHome />
+    case 'catalog':
       return <InventoryPage />
     case 'transfers':
       return <TransfersPage />
@@ -81,7 +85,7 @@ export default function App() {
   const [lookup, setLookup] = useState(false)
   const me = useMe()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') ? 'dashboard' : route.startsWith('checkoff-') ? 'checkoffs' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route === 'catalog' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
 
   const navLink = (n: (typeof NAV)[number], onClick?: () => void) => (
     <a

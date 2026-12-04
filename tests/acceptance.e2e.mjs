@@ -22,16 +22,29 @@ await page.goto(url)
 await page.evaluate(() => localStorage.clear())
 await page.reload()
 
-// 1. dashboard shows six locations
-await page.getByRole('heading', { name: 'Locations' }).waitFor()
-const cards = ['Main Closet', 'Station 1', 'Station 2', 'M101', 'M102', 'M103']
+// 1. Dashboard is intentionally blank; Inventory shows Main Inventory / Station 1 / Station 2 (+ ambulances)
+await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
+check('Dashboard is blank for now', (await page.getByText("Blank for now").count()) === 1)
+await page.goto(url.split('#')[0] + '#inventory')
+await page.getByRole('heading', { name: 'Inventory' }).waitFor()
+const cards = ['Main Inventory', 'Station 1', 'Station 2', 'M101', 'M102', 'M103']
 let all = true
 for (const c of cards) all &&= (await page.locator('main button', { hasText: c }).count()) > 0
-check('1. Dashboard shows all six locations', all)
-await page.screenshot({ path: `${shots}/01-dashboard.png` })
+check('1. Inventory shows the three sections and all six locations', all)
+await page.screenshot({ path: `${shots}/01-inventory.png` })
+await page.locator('main button', { hasText: 'Station 1' }).click()
+await page.getByRole('heading', { name: 'Station 1' }).waitFor()
+const st1 = await page.locator('main').textContent()
+check('Station 1 lists every supply (0 where not stocked)', st1.includes('16g IV catheter') && st1.includes('Not stocked here'))
+await page.locator('main li', { hasText: '16g IV catheter' }).getByRole('button', { name: 'Stock here' }).click()
+await page.getByRole('button', { name: /16g IV catheter/ }).first().click()
+check('Tapping a supply opens its details', (await page.getByRole('dialog').count()) === 1)
+await page.getByRole('button', { name: 'Close' }).click()
 
-// 2. five test supplies
+// 2. five test supplies (product catalog)
 await page.goto(url.split('#')[0] + '#inventory')
+await page.getByRole('button', { name: 'Product catalog' }).click()
+await page.getByRole('heading', { name: 'Product catalog' }).waitFor()
 const names = ['16g IV catheter', '18g IV catheter', 'Adult nasal cannula', 'Zofran', 'Epinephrine']
 all = true
 for (const n of names) all &&= (await page.getByText(n, { exact: false }).count()) > 0
@@ -171,9 +184,13 @@ await p2.locator('aside select').selectOption('emp-admin')
 // mobile + dark mode screenshots
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const mp = await phone.newPage()
-await mp.goto(url)
-await mp.getByRole('heading', { name: 'Locations' }).waitFor()
-await mp.screenshot({ path: `${shots}/08-phone-dashboard.png` })
+await mp.goto(url.split('#')[0] + '#inventory')
+await mp.getByRole('heading', { name: 'Inventory' }).waitFor()
+await mp.screenshot({ path: `${shots}/08-phone-inventory.png` })
+await mp.goto(url.split('#')[0] + '#inv-loc-main')
+await mp.getByRole('heading', { name: 'Main Inventory' }).waitFor()
+await mp.screenshot({ path: `${shots}/08b-phone-main-inventory.png` })
+check('Phone: no sideways scrolling', (await mp.evaluate(() => document.documentElement.scrollWidth)) <= 390)
 await mp.getByRole('button', { name: 'Toggle dark mode' }).click()
 await mp.screenshot({ path: `${shots}/09-phone-dark.png` })
 

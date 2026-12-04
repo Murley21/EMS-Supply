@@ -43,6 +43,15 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - **Login is ON HOLD.** Keep the demo-user picker; build a working prototype first.
   Supabase/auth comes later, only when the owner says so.
 
+## Owner revisions round 1 (2026-12-04, after first test on iPhone)
+- [x] Dashboard cleared — kept in the menu but blank; widgets get added back as the owner decides.
+  (The old overview code is in git history: commit a3e95e6 `src/pages/Dashboard.tsx`.)
+- [x] Inventory page = three sections: **Main Inventory** (Main Closet), **Station 1**, **Station 2**,
+  plus small ambulance buttons (M101–M103). Tapping one lists every supply there: on hand,
+  min/max, "need N" to reach max, low/expired flags, next expiration; supplies not stocked
+  there show 0 with a "Stock here" button. Tap a supply for details/adjust/barcode.
+- [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
+
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode
 - No internal QR label per vial. Scan the barcode/2D code that comes on the vial.
 - Plain barcode (same on every vial) → earliest-expiring lot pre-selected, user confirms/changes
