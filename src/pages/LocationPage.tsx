@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { useCan, useDb } from '../api/store'
+import { itemsAt, layoutOf, locationById, locationSummary, onHand, productById } from '../domain/queries'
+import type { Stock } from '../domain/types'
+import { daysUntil, fmtDate } from '../domain/util'
+import { go } from '../router'
+import { Badge, Button, Card, Empty, Icon, PageHeader } from '../ui/kit'
+import LayoutEditor from './LayoutEditor'
+import { StockDetail } from './StockDetail'
+import { setTransferPreset } from './Transfers'
+
+export default function LocationPage({ route }: { route: string }) {
+  const editing = route.startsWith('layout-')
+  const locationId = route.replace(/^(loc|layout)-/, '')
+  const db = useDb()
+  const canLayout = useCan('layout.edit')
+  const [detail, setDetail] = useState<Stock | null>(null)
+  const loc = locationById(db, locationId)
+
+  if (!loc) return <Empty title="Location not found"><Button onClick={() => go('dashboard')}>Back to dashboard</Button></Empty>
+  if (editing) return <LayoutEditor location={loc} />
+
+  const lay = layoutOf(db, loc.id)
+  const sum = locationSummary(db, loc.id)
+  const groups = [...lay.sections.map((g) => ({ key: g.section.id, name: g.section.name, stock: g.stock })), ...(lay.unassigned.length ? [{ key: 'un', name: 'Not assigned to a section', stock: lay.unassigned }] : [])]
+
+  return (
+    <div>
+      <PageHeader
+        back={() => go('dashboard')}
+        title={<span className="flex items-center gap-2">{loc.name} {loc.archived && <Badge>Archived</Badge>}</span>}
+        subtitle={`${loc.kind === 'ambulance' ? 'Ambulance' : 'Supply closet'} · ${sum.units} units · ${sum.products} products · ${sum.sections} sections`}
+        actions={
+          <>
+            <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>
+            {canLayout && <Button variant="primary" icon="edit" onClick={() => go(`layout-${loc.id}`)}>Edit layout</Button>}
+          </>
+        }
+      />
+
+      {groups.length === 0 && (
+        <Card><Empty title="No supplies here yet">Transfer supplies to {loc.name}, or open Edit layout to add sections and assign products.</Empty></Card>
+      )}
+
+      <div className="space-y-4">
+        {groups.map((g) => (
+          <Card key={g.key} className="overflow-hidden">
+            <div className={`flex items-center justify-between px-4 py-2.5 ${g.key === 'un' ? 'bg-slate-100 dark:bg-slate-800' : 'bg-slate-800 text-white dark:bg-slate-800'}`}>
+              <h2 className="font-bold">{g.name}</h2>
+              <span className="text-sm opacity-70">{g.stock.length} items</span>
+            </div>
+            {g.stock.length === 0 ? <p className="px-4 py-4 text-sm text-slate-500">Empty section</p> : (
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {g.stock.map((st) => <StockRow key={st.id} st={st} onOpen={() => setDetail(st)} />)}
+              </ul>
+            )}
+          </Card>
+        ))}
+      </div>
+
+      <StockDetail stock={detail} onClose={() => setDetail(null)} />
+    </div>
+  )
+}
+
+function StockRow({ st, onOpen }: { st: Stock; onOpen: () => void }) {
+  const db = useDb()
+  const p = productById(db, st.productId)
+  if (!p) return null
+  const qty = onHand(db, st.locationId, p.id)
+  const low = st.min > 0 && qty < st.min
+  const units = p.tracking === 'individual' ? itemsAt(db, st.locationId, p.id) : []
+  const earliest = units[0]
+  const d = earliest ? daysUntil(earliest.expiration) : null
+  const expiredCount = units.filter((u) => daysUntil(u.expiration) < 0).length
+  return (
+    <li>
+      <button onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+            {p.name}
+            {p.tracking === 'individual' && <Badge tone="violet">Per unit</Badge>}
+            {st.binBarcode && <Icon name="scan" className="size-4 text-slate-400" />}
+          </div>
+          <div className="text-sm text-slate-500">
+            {st.min || st.max ? `Min ${st.min} · Max ${st.max}` : 'No min/max set'}
+            {earliest && <> · Next exp {fmtDate(earliest.expiration)}</>}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <span className={`num text-2xl font-bold ${low ? 'text-amber-600 dark:text-amber-400' : ''}`}>{qty}</span>
+          <span className="flex gap-1">
+            {low && <Badge tone="amber">Low</Badge>}
+            {expiredCount > 0 && <Badge tone="red">{expiredCount} expired</Badge>}
+            {!expiredCount && d !== null && d <= 30 && <Badge tone="amber">Exp {d}d</Badge>}
+          </span>
+        </div>
+      </button>
+    </li>
+  )
+}

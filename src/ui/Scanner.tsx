@@ -1,0 +1,224 @@
+import { useEffect, useRef, useState } from 'react'
+import { Badge, Button, Icon, Modal, inputCls } from './kit'
+
+export type ScanSource = 'camera' | 'photo' | 'keyboard' | 'simulated'
+export interface SimSample {
+  label: string
+  code: string
+  hint?: string
+}
+
+const SOURCE_LABEL: Record<ScanSource, string> = {
+  camera: 'Camera scan',
+  photo: 'Photo scan',
+  keyboard: 'Typed / external scanner',
+  simulated: 'SIMULATED scan',
+}
+export const sourceLabel = (s: ScanSource) => SOURCE_LABEL[s]
+
+async function loadReader() {
+  const [{ BrowserMultiFormatReader }, lib] = await Promise.all([import('@zxing/browser'), import('@zxing/library')])
+  const F = lib.BarcodeFormat
+  const hints = new Map()
+  hints.set(lib.DecodeHintType.POSSIBLE_FORMATS, [F.QR_CODE, F.DATA_MATRIX, F.CODE_128, F.CODE_39, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF])
+  hints.set(lib.DecodeHintType.TRY_HARDER, true)
+  return new BrowserMultiFormatReader(hints)
+}
+
+type Mode = 'camera' | 'photo' | 'type' | 'sim'
+
+/**
+ * One scanner for the whole app. Live camera where the browser allows it,
+ * photo-of-barcode as a fallback (works inside sandboxed previews on iPhone),
+ * keyboard-wedge external scanners / manual typing, and a clearly labelled
+ * simulated mode for testing.
+ */
+export function Scanner({
+  open,
+  onClose,
+  onScan,
+  title = 'Scan barcode',
+  samples = [],
+  allowGenerate,
+  keepOpen,
+}: {
+  open: boolean
+  onClose: () => void
+  onScan: (code: string, source: ScanSource) => void
+  title?: string
+  samples?: SimSample[]
+  allowGenerate?: boolean // assign mode: offer "generate a test barcode"
+  keepOpen?: boolean // stay open for repeated scans (transfers)
+}) {
+  const camOk = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+  const [mode, setMode] = useState<Mode>('type')
+  const [typed, setTyped] = useState('')
+  const [camErr, setCamErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [last, setLast] = useState('')
+  const video = useRef<HTMLVideoElement>(null)
+  const typedRef = useRef<HTMLInputElement>(null)
+  const lastHit = useRef({ code: '', at: 0 })
+
+  const emit = (code: string, source: ScanSource) => {
+    const c = code.trim()
+    if (!c) return
+    // ignore the camera reading the same code repeatedly within 2.5 s
+    const now = Date.now()
+    if (source === 'camera' && lastHit.current.code === c && now - lastHit.current.at < 2500) return
+    lastHit.current = { code: c, at: now }
+    setLast(c)
+    onScan(c, source)
+    if (!keepOpen) onClose()
+  }
+  const emitRef = useRef(emit)
+  emitRef.current = emit
+
+  useEffect(() => {
+    if (open) {
+      setTyped('')
+      setLast('')
+      setCamErr('')
+      setMode('type')
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (open && mode === 'type') setTimeout(() => typedRef.current?.focus(), 50)
+  }, [open, mode])
+
+  // live camera
+  useEffect(() => {
+    if (!open || mode !== 'camera' || !video.current) return
+    let stop: (() => void) | null = null
+    let cancelled = false
+    ;(async () => {
+      try {
+        const reader = await loadReader()
+        const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video.current!, (res) => {
+          if (res) emitRef.current(res.getText(), 'camera')
+        })
+        if (cancelled) controls.stop()
+        else stop = () => controls.stop()
+      } catch (e) {
+        setCamErr(
+          (e as Error)?.name === 'NotAllowedError' || (e as Error)?.name === 'SecurityError'
+            ? 'Camera access is blocked here. In the private preview, use "Photo" instead — it opens your iPhone camera to take a picture of the barcode.'
+            : 'Could not start the camera. Try "Photo" instead.',
+        )
+      }
+    })()
+    return () => {
+      cancelled = true
+      stop?.()
+    }
+  }, [open, mode])
+
+  const onPhoto = async (file: File | undefined) => {
+    if (!file) return
+    setBusy(true)
+    const url = URL.createObjectURL(file)
+    try {
+      const reader = await loadReader()
+      const res = await reader.decodeFromImageUrl(url)
+      emit(res.getText(), 'photo')
+    } catch {
+      setCamErr('No barcode found in that photo. Fill the frame with the barcode, hold steady, and try again.')
+    } finally {
+      URL.revokeObjectURL(url)
+      setBusy(false)
+    }
+  }
+
+  const tabs: [Mode, string, string][] = [
+    ['type', 'keyboard', 'Type / scanner'],
+    ['camera', 'camera', 'Camera'],
+    ['photo', 'image', 'Photo'],
+    ['sim', 'flask', 'Simulate'],
+  ]
+
+  return (
+    <Modal open={open} onClose={onClose} title={title}>
+      <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+        {tabs.map(([m, icon, label]) => (
+          <button
+            key={m}
+            onClick={() => { setCamErr(''); setMode(m) }}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold ${mode === m ? (m === 'sim' ? 'bg-amber-300 text-amber-950' : 'bg-white shadow dark:bg-slate-950') : 'text-slate-600 dark:text-slate-400'}`}
+          >
+            <Icon name={icon} className="size-5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'type' && (
+        <form onSubmit={(e) => { e.preventDefault(); emit(typed, 'keyboard'); setTyped('') }} className="space-y-3">
+          <p className="text-sm text-slate-600 dark:text-slate-400">Use a Bluetooth/USB barcode scanner (it types into this box) or type the code and press Enter.</p>
+          <input ref={typedRef} className={`${inputCls} font-mono`} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Scan or type a barcode…" autoComplete="off" autoCapitalize="characters" />
+          <Button type="submit" variant="primary" className="w-full" disabled={!typed.trim()}>Use this code</Button>
+        </form>
+      )}
+
+      {mode === 'camera' && (
+        <div className="space-y-3">
+          {!camOk || camErr ? (
+            <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{camErr || 'This browser does not allow live camera access here. Use "Photo" instead.'}</div>
+          ) : (
+            <div className="relative overflow-hidden rounded-2xl bg-black">
+              <video ref={video} className="aspect-[4/3] w-full object-cover" muted playsInline />
+              <div className="pointer-events-none absolute inset-8 rounded-xl border-4 border-white/70" />
+            </div>
+          )}
+          <p className="text-sm text-slate-500">Point the camera at the barcode. Supports UPC, EAN, Code 128, QR and (GS1) Data Matrix.</p>
+        </div>
+      )}
+
+      {mode === 'photo' && (
+        <div className="space-y-3">
+          <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center font-semibold dark:border-slate-600">
+            <Icon name="camera" className="size-10 text-red-700" />
+            {busy ? 'Reading barcode…' : 'Take a photo of the barcode'}
+            <span className="text-sm font-normal text-slate-500">Opens your phone camera. Get close so the barcode fills most of the picture.</span>
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          {camErr && <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{camErr}</div>}
+        </div>
+      )}
+
+      {mode === 'sim' && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 rounded-xl bg-amber-100 p-3 text-sm font-semibold text-amber-950 dark:bg-amber-900 dark:text-amber-100">
+            <Icon name="flask" /> SIMULATED SCANNING — for testing only. No camera is used.
+          </div>
+          {allowGenerate && (
+            <Button className="w-full" variant="primary" icon="plus" onClick={() => emit(`SIM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`, 'simulated')}>
+              Simulate scanning a new barcode
+            </Button>
+          )}
+          {samples.length === 0 && !allowGenerate && <p className="text-sm text-slate-500">No barcodes to simulate yet. Assign a barcode first.</p>}
+          <div className="max-h-72 space-y-1.5 overflow-y-auto">
+            {samples.map((s) => (
+              <button key={s.code + s.label} onClick={() => emit(s.code, 'simulated')} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left ring-1 ring-slate-200 hover:bg-slate-50 dark:ring-slate-700 dark:hover:bg-slate-800">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{s.label}</span>
+                  {s.hint && <span className="block truncate text-xs text-slate-500">{s.hint}</span>}
+                </span>
+                <code className="shrink-0 text-xs text-slate-500">{s.code}</code>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {keepOpen && last && (
+        <div className="mt-4 flex items-center gap-2 text-sm text-slate-500">
+          <Badge tone="green">Last scan</Badge> <code className="truncate">{last}</code>
+        </div>
+      )}
+      {keepOpen && (
+        <Button className="mt-4 w-full" onClick={onClose}>Done scanning</Button>
+      )}
+    </Modal>
+  )
+}

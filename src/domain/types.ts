@@ -1,0 +1,147 @@
+// Core data model. Mirrors the Postgres schema in supabase/migrations so the
+// local prototype store and the future Supabase backend share one shape.
+
+export type ID = string
+
+export type Role = 'admin' | 'supply_manager' | 'supervisor' | 'paramedic' | 'emt' | 'auditor'
+
+export interface Department {
+  id: ID
+  name: string
+}
+
+export interface Employee {
+  id: ID
+  departmentId: ID
+  name: string
+  role: Role
+  active: boolean
+}
+
+export type LocationKind = 'closet' | 'ambulance'
+
+export interface Location {
+  id: ID
+  departmentId: ID
+  name: string
+  kind: LocationKind
+  archived: boolean
+  sort: number
+}
+
+/** One universal storage section: cabinet, drawer, shelf, bag... only the name differs. */
+export interface Section {
+  id: ID
+  locationId: ID
+  name: string
+  sort: number
+}
+
+/** bulk = counted quantity (IV catheters). individual = every unit has its own record (medications). */
+export type TrackingMethod = 'bulk' | 'individual'
+
+export interface Product {
+  id: ID
+  departmentId: ID
+  name: string
+  category: string
+  manufacturer: string
+  manufacturerPart: string
+  vendor: string
+  vendorItem: string
+  barcode: string
+  barcodeAliases: string[]
+  photo: string | null // data URL for the prototype; storage bucket later
+  unitCost: number
+  packageQty: number
+  caseQty: number
+  tracking: TrackingMethod
+  trackExpiration: boolean
+  trackLot: boolean
+  controlled: boolean
+  archived: boolean
+}
+
+/**
+ * A product assigned to a location: where it sits in the layout, its min/max
+ * and (for bulk products) its on-hand quantity. For individual products the
+ * on-hand count is the number of in-stock Items at the location.
+ */
+export interface Stock {
+  id: ID
+  locationId: ID
+  productId: ID
+  sectionId: ID | null // null = not yet placed in a section
+  sort: number
+  qty: number // bulk only; ignored for individual products
+  min: number
+  max: number
+  binBarcode: string // barcode label on the physical bin (bulk)
+}
+
+export type ItemStatus = 'in_stock' | 'administered' | 'wasted' | 'disposed' | 'removed'
+
+/** One physical, individually-tracked unit (vial, syringe). */
+export interface Item {
+  id: ID
+  uid: string // human-readable unique id printed on the internal QR label, e.g. MED-7F3K2Q
+  productId: ID
+  locationId: ID
+  status: ItemStatus
+  lot: string
+  expiration: string // YYYY-MM-DD
+  serial: string
+  manufacturerBarcode: string
+  rfidEpc: string | null // reserved for future RFID
+  receivedAt: string
+}
+
+export type TxType = 'transfer' | 'receive' | 'adjust' | 'layout' | 'reset' | 'catalog'
+
+export interface TxLine {
+  productId: ID
+  qty: number
+  itemIds: ID[] // individual items moved (empty for bulk)
+}
+
+export interface Transaction {
+  id: ID
+  requestId: ID // client-generated idempotency key; a repeated request is rejected
+  type: TxType
+  at: string
+  employeeId: ID
+  fromLocationId: ID | null
+  toLocationId: ID | null
+  lines: TxLine[]
+  reason: string
+}
+
+export interface AuditEntry {
+  id: ID
+  at: string
+  employeeId: ID
+  action: string
+  detail: string
+}
+
+export interface DbState {
+  schemaVersion: number
+  department: Department
+  employees: Employee[]
+  locations: Location[]
+  sections: Section[]
+  products: Product[]
+  stock: Stock[]
+  items: Item[]
+  transactions: Transaction[]
+  audit: AuditEntry[]
+}
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Administrator',
+  supply_manager: 'Supply manager',
+  supervisor: 'Supervisor',
+  paramedic: 'Paramedic',
+  emt: 'EMT',
+  auditor: 'Read-only auditor',
+}

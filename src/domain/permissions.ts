@@ -1,0 +1,26 @@
+import type { Role } from './types'
+
+export type Permission =
+  | 'inventory.transfer'
+  | 'inventory.adjust'
+  | 'layout.edit'
+  | 'catalog.edit'
+  | 'locations.manage'
+  | 'employees.manage'
+  | 'data.reset'
+
+// Default role → permission matrix. Checked inside every API mutation (not just
+// hidden in the UI). In the Supabase phase the same matrix lives in a table and
+// is enforced by row-level security + database functions.
+export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
+  admin: ['inventory.transfer', 'inventory.adjust', 'layout.edit', 'catalog.edit', 'locations.manage', 'employees.manage', 'data.reset'],
+  supply_manager: ['inventory.transfer', 'inventory.adjust', 'layout.edit', 'catalog.edit'],
+  supervisor: ['inventory.transfer', 'inventory.adjust', 'layout.edit'],
+  paramedic: ['inventory.transfer'],
+  emt: ['inventory.transfer'],
+  auditor: [],
+}
+
+export function can(role: Role, p: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(p)
+}

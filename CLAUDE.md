@@ -1,0 +1,51 @@
+# CLAUDE.md — project instructions
+
+EMS inventory & operations platform (long-term goal: compete with Operative IQ).
+Owner: a firefighter/paramedic with deep EMS knowledge and limited programming
+experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromebook.
+
+## How to work here
+- Act as the developer. Make reasonable, reversible technical decisions yourself;
+  ask the owner only about decisions that materially affect EMS operations.
+- Explain things simply (non-programmer audience). Clearly label unfinished features.
+- Build real, working features — no placeholder buttons that pretend to work.
+- Keep it simple. Don't over-engineer.
+- Never discard working features. Run tests before committing.
+- Update PROGRESS.md and TESTING.md with every milestone; commit + push regularly.
+- Never deploy publicly, buy services, or invent integrations (e.g. Bound Tree API)
+  without the owner's explicit authorization / verified documentation.
+- Fictional demo data only. Never store patient-identifying information.
+- Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
+
+## Stack
+React 19 + TypeScript + Tailwind v4 (Vite). Drag-and-drop: @dnd-kit. Barcodes:
+@zxing (camera/photo decoding), qrcode (labels). Target backend: Supabase/Postgres.
+Future mobile: React Native + Expo sharing the same backend.
+
+## Architecture (read before changing things)
+- `src/domain/` — framework-free business logic. **All data changes go through
+  `ops.ts`** (permission check → validate everything → return new state → record
+  transaction/audit). Pure functions, unit tested in `domain.test.ts`.
+- `src/api/store.ts` — the app's single API surface (`api.*`), React hooks
+  (`useDb`, `useMe`, `useCan`). Screens never mutate state directly.
+- `src/api/backend.ts` — storage adapters: `LocalStorageBackend` (browser) and
+  `ArtifactDbBackend` (private Claude artifact preview, syncs between devices).
+  The Supabase backend will implement the same `Backend` idea, with the ops
+  moved into Postgres functions (`supabase/migrations/`).
+- `src/pages/` — screens. `src/ui/` — shared components (kit, Scanner, QR).
+- Routing: plain hash names (`#inventory`, `#loc-<id>`, `#layout-<id>`) — must stay
+  plain names so they work inside the artifact preview.
+- Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
+  Checklists must follow `layoutOf()` order. Layout changes never touch quantities.
+- Two tracking methods: `bulk` (stock.qty) and `individual` (one `Item` per unit
+  with uid/lot/expiration/serial/rfidEpc). Bulk entry must never bypass unit scanning.
+
+## Commands
+- `npm run dev` — dev server · `npm test` — unit tests · `npm run test:e2e` — browser
+  acceptance tests · `npm run test:db` — Postgres schema tests · `npm run build:single`
+  — single-file build (dist/index.html) used for the private preview artifact.
+
+## Private preview
+Published as a private Claude artifact (only the owner can see it) from
+`dist/index.html` after `npm run build:single`. Artifact slug is recorded in PROGRESS.md.
+The artifact declares the `db` capability so data persists across the owner's devices.

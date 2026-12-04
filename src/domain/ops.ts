@@ -1,0 +1,318 @@
+// All inventory changes go through these functions. Each one:
+//  1. checks the employee's permission (backend enforcement, not just UI),
+//  2. validates everything BEFORE changing anything,
+//  3. returns a brand-new state (all-or-nothing, like a database transaction),
+//  4. records a transaction and/or audit entry.
+// The Supabase backend will implement the same operations as Postgres functions.
+
+import { can, type Permission } from './permissions'
+import { productsUsingCode } from './scan'
+import { createSeed } from './seed'
+import type { DbState, Employee, ID, Location, Product, Stock, Transaction, TxLine } from './types'
+import { newId } from './util'
+
+export class OpError extends Error {}
+
+function actor(s: DbState, employeeId: ID, perm?: Permission): Employee {
+  const e = s.employees.find((x) => x.id === employeeId && x.active)
+  if (!e) throw new OpError('Unknown or inactive employee.')
+  if (perm && !can(e.role, perm)) throw new OpError('You do not have permission to do that.')
+  return e
+}
+
+function audit(s: DbState, employeeId: ID, action: string, detail: string) {
+  s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId, action, detail })
+}
+
+function activeLoc(s: DbState, id: ID): Location {
+  const l = s.locations.find((x) => x.id === id)
+  if (!l) throw new OpError('Location not found.')
+  if (l.archived) throw new OpError(`${l.name} is archived.`)
+  return l
+}
+
+function isInt(n: number) {
+  return Number.isInteger(n) && n >= 0
+}
+
+/** Make sure a product has a stock row (layout slot + min/max) at a location. */
+function ensureStock(s: DbState, locationId: ID, productId: ID): Stock {
+  let st = s.stock.find((x) => x.locationId === locationId && x.productId === productId)
+  if (!st) {
+    const sorts = s.stock.filter((x) => x.locationId === locationId).map((x) => x.sort)
+    st = { id: newId(), locationId, productId, sectionId: null, sort: sorts.length ? Math.max(...sorts) + 1 : 0, qty: 0, min: 0, max: 0, binBarcode: '' }
+    s.stock.push(st)
+  }
+  return st
+}
+
+// ---------------------------------------------------------------- transfers
+
+export interface TransferInput {
+  requestId: ID
+  employeeId: ID
+  fromLocationId: ID
+  toLocationId: ID
+  bulk: { productId: ID; qty: number }[]
+  itemIds: ID[]
+  note?: string
+}
+
+export function transfer(prev: DbState, inp: TransferInput): DbState {
+  const s = structuredClone(prev)
+  actor(s, inp.employeeId, 'inventory.transfer')
+  if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('This transfer was already completed.')
+  const from = activeLoc(s, inp.fromLocationId)
+  const to = activeLoc(s, inp.toLocationId)
+  if (from.id === to.id) throw new OpError('Origin and destination must be different.')
+
+  // Merge duplicate bulk lines for the same product
+  const bulk = new Map<ID, number>()
+  for (const l of inp.bulk) {
+    if (!isInt(l.qty) || l.qty === 0) throw new OpError('Quantities must be whole numbers greater than zero.')
+    bulk.set(l.productId, (bulk.get(l.productId) ?? 0) + l.qty)
+  }
+  if (!bulk.size && !inp.itemIds.length) throw new OpError('Nothing to transfer.')
+
+  for (const [productId, qty] of bulk) {
+    const p = s.products.find((x) => x.id === productId)
+    if (!p) throw new OpError('Product not found.')
+    if (p.tracking !== 'bulk') throw new OpError(`${p.name} is individually tracked — each unit must be scanned.`)
+    const st = s.stock.find((x) => x.locationId === from.id && x.productId === productId)
+    const avail = st?.qty ?? 0
+    if (qty > avail) throw new OpError(`Only ${avail} ${p.name} available at ${from.name}.`)
+  }
+
+  if (new Set(inp.itemIds).size !== inp.itemIds.length) throw new OpError('The same unit was scanned more than once.')
+  const items = inp.itemIds.map((id) => {
+    const it = s.items.find((x) => x.id === id)
+    if (!it) throw new OpError('Unit not found.')
+    if (it.status !== 'in_stock') throw new OpError(`${it.uid} is no longer in stock.`)
+    if (it.locationId !== from.id) throw new OpError(`${it.uid} is not at ${from.name}. It may have already been transferred.`)
+    return it
+  })
+
+  // --- all checks passed: apply
+  const lines: TxLine[] = []
+  for (const [productId, qty] of bulk) {
+    s.stock.find((x) => x.locationId === from.id && x.productId === productId)!.qty -= qty
+    ensureStock(s, to.id, productId).qty += qty
+    lines.push({ productId, qty, itemIds: [] })
+  }
+  const byProduct = new Map<ID, ID[]>()
+  for (const it of items) {
+    it.locationId = to.id
+    ensureStock(s, to.id, it.productId)
+    byProduct.set(it.productId, [...(byProduct.get(it.productId) ?? []), it.id])
+  }
+  for (const [productId, ids] of byProduct) lines.push({ productId, qty: ids.length, itemIds: ids })
+
+  const tx: Transaction = {
+    id: newId(),
+    requestId: inp.requestId,
+    type: 'transfer',
+    at: new Date().toISOString(),
+    employeeId: inp.employeeId,
+    fromLocationId: from.id,
+    toLocationId: to.id,
+    lines,
+    reason: inp.note?.trim() ?? '',
+  }
+  s.transactions.push(tx)
+  return s
+}
+
+// ---------------------------------------------------------------- adjustments
+
+export function adjustQuantity(prev: DbState, inp: { requestId: ID; employeeId: ID; locationId: ID; productId: ID; newQty: number; reason: string }): DbState {
+  const s = structuredClone(prev)
+  actor(s, inp.employeeId, 'inventory.adjust')
+  if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('Already saved.')
+  if (!inp.reason.trim()) throw new OpError('A reason is required for every adjustment.')
+  if (!isInt(inp.newQty)) throw new OpError('Quantity must be a whole number, zero or more.')
+  const loc = activeLoc(s, inp.locationId)
+  const p = s.products.find((x) => x.id === inp.productId)
+  if (!p) throw new OpError('Product not found.')
+  if (p.tracking !== 'bulk') throw new OpError('Individually tracked units are adjusted one unit at a time.')
+  const st = ensureStock(s, loc.id, p.id)
+  const diff = inp.newQty - st.qty
+  if (diff === 0) throw new OpError('Quantity is unchanged.')
+  st.qty = inp.newQty
+  s.transactions.push({
+    id: newId(), requestId: inp.requestId, type: 'adjust', at: new Date().toISOString(), employeeId: inp.employeeId,
+    fromLocationId: diff < 0 ? loc.id : null, toLocationId: diff > 0 ? loc.id : null,
+    lines: [{ productId: p.id, qty: Math.abs(diff), itemIds: [] }], reason: inp.reason.trim(),
+  })
+  return s
+}
+
+/** Remove one individually tracked unit from inventory (e.g. broken vial). History is kept. */
+export function removeItem(prev: DbState, inp: { requestId: ID; employeeId: ID; itemId: ID; status: 'disposed' | 'removed'; reason: string }): DbState {
+  const s = structuredClone(prev)
+  actor(s, inp.employeeId, 'inventory.adjust')
+  if (!inp.reason.trim()) throw new OpError('A reason is required.')
+  const it = s.items.find((x) => x.id === inp.itemId)
+  if (!it || it.status !== 'in_stock') throw new OpError('Unit is not in stock.')
+  const p = s.products.find((x) => x.id === it.productId)
+  if (p?.controlled) throw new OpError('Controlled substances must be handled in the Narcotics module.')
+  it.status = inp.status
+  s.transactions.push({
+    id: newId(), requestId: inp.requestId, type: 'adjust', at: new Date().toISOString(), employeeId: inp.employeeId,
+    fromLocationId: it.locationId, toLocationId: null, lines: [{ productId: it.productId, qty: 1, itemIds: [it.id] }], reason: inp.reason.trim(),
+  })
+  return s
+}
+
+// ---------------------------------------------------------------- layout
+
+export interface LayoutDraft {
+  sections: { id: ID; name: string }[] // in order
+  /** every product slot at this location, in order; sectionId null = unassigned */
+  slots: { stockId: ID | null; productId: ID; sectionId: ID | null }[]
+}
+
+/**
+ * Save a location's physical layout. Only names, order and placement change —
+ * quantities, lots, expirations and unit ids are never touched.
+ */
+export function saveLayout(prev: DbState, employeeId: ID, locationId: ID, draft: LayoutDraft): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'layout.edit')
+  const loc = activeLoc(s, locationId)
+  const names = draft.sections.map((x) => x.name.trim())
+  if (names.some((n) => !n)) throw new OpError('Every section needs a name.')
+  if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) throw new OpError('Section names must be unique within a location.')
+  const productIds = draft.slots.map((x) => x.productId)
+  if (new Set(productIds).size !== productIds.length) throw new OpError('A product can only appear once per location.')
+
+  // Sections removed from the draft must be empty
+  const keep = new Set(draft.sections.map((x) => x.id))
+  const draftSec = new Set(draft.slots.map((x) => x.sectionId))
+  for (const old of s.sections.filter((x) => x.locationId === loc.id && !keep.has(x.id))) {
+    if (draftSec.has(old.id)) throw new OpError(`Section "${old.name}" still has supplies.`)
+  }
+  s.sections = s.sections.filter((x) => x.locationId !== loc.id || keep.has(x.id))
+  draft.sections.forEach((d, i) => {
+    const ex = s.sections.find((x) => x.id === d.id)
+    if (ex) Object.assign(ex, { name: d.name.trim(), sort: i })
+    else s.sections.push({ id: d.id, locationId: loc.id, name: d.name.trim(), sort: i })
+  })
+
+  // Existing stock rows must all still be present (layout can't delete inventory)
+  const existing = s.stock.filter((x) => x.locationId === loc.id)
+  for (const st of existing) if (!draft.slots.some((d) => d.stockId === st.id)) throw new OpError('Layout is out of date — reopen the editor.')
+  draft.slots.forEach((d, i) => {
+    if (d.sectionId && !keep.has(d.sectionId)) throw new OpError('Supply placed in an unknown section.')
+    const st = d.stockId ? existing.find((x) => x.id === d.stockId) : ensureStock(s, loc.id, d.productId)
+    if (!st || st.productId !== d.productId) throw new OpError('Layout is out of date — reopen the editor.')
+    st.sectionId = d.sectionId
+    st.sort = i
+  })
+  audit(s, employeeId, 'layout.save', `${loc.name}: ${draft.sections.length} sections, ${draft.slots.length} supplies`)
+  return s
+}
+
+// ---------------------------------------------------------------- catalog & barcodes
+
+function checkCodeFree(s: DbState, code: string, productId: ID) {
+  const others = productsUsingCode(s, code).filter((id) => id !== productId)
+  if (others.length) {
+    const p = s.products.find((x) => x.id === others[0])
+    throw new OpError(`Barcode ${code} is already assigned to ${p?.name ?? 'another product'}.`)
+  }
+  if (s.items.some((i) => i.uid === code.trim().toUpperCase())) throw new OpError('That code is a medication unit label.')
+}
+
+export function saveProduct(prev: DbState, employeeId: ID, p: Product): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'catalog.edit')
+  if (!p.name.trim()) throw new OpError('Product name is required.')
+  for (const n of [p.unitCost, p.packageQty, p.caseQty]) if (!(n >= 0) || !Number.isFinite(n)) throw new OpError('Costs and quantities must be zero or more.')
+  const codes = [p.barcode, ...p.barcodeAliases].map((c) => c.trim()).filter(Boolean)
+  if (new Set(codes).size !== codes.length) throw new OpError('The same barcode is listed twice.')
+  for (const c of codes) checkCodeFree(s, c, p.id)
+  const existing = s.products.find((x) => x.id === p.id)
+  if (existing?.tracking === 'individual' && p.tracking === 'bulk' && s.items.some((i) => i.productId === p.id && i.status === 'in_stock'))
+    throw new OpError('Units of this product are tracked individually; it cannot be switched to bulk while units are in stock.')
+  if (existing?.tracking === 'bulk' && p.tracking === 'individual' && s.stock.some((x) => x.productId === p.id && x.qty > 0))
+    throw new OpError('Bulk quantity is on hand; it cannot be switched to individual tracking until it is zero.')
+  const clean: Product = { ...p, name: p.name.trim(), barcode: p.barcode.trim(), barcodeAliases: p.barcodeAliases.map((c) => c.trim()).filter(Boolean) }
+  if (existing) Object.assign(existing, clean)
+  else s.products.push(clean)
+  audit(s, employeeId, existing ? 'catalog.update' : 'catalog.create', clean.name)
+  return s
+}
+
+export function updateStock(prev: DbState, employeeId: ID, stockId: ID, patch: { min?: number; max?: number; binBarcode?: string }): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'catalog.edit')
+  const st = s.stock.find((x) => x.id === stockId)
+  if (!st) throw new OpError('Not found.')
+  const min = patch.min ?? st.min
+  const max = patch.max ?? st.max
+  if (!isInt(min) || !isInt(max)) throw new OpError('Min and max must be whole numbers.')
+  if (max && min > max) throw new OpError('Minimum cannot be greater than maximum.')
+  if (patch.binBarcode !== undefined && patch.binBarcode.trim()) checkCodeFree(s, patch.binBarcode, st.productId)
+  Object.assign(st, { min, max, binBarcode: patch.binBarcode !== undefined ? patch.binBarcode.trim() : st.binBarcode })
+  const p = s.products.find((x) => x.id === st.productId)
+  const l = s.locations.find((x) => x.id === st.locationId)
+  audit(s, employeeId, 'stock.update', `${p?.name} @ ${l?.name}: min ${min}, max ${max}${patch.binBarcode !== undefined ? `, bin barcode "${patch.binBarcode.trim()}"` : ''}`)
+  return s
+}
+
+/** Assign a product to a location (creates its layout slot with zero quantity). */
+export function addProductToLocation(prev: DbState, employeeId: ID, locationId: ID, productId: ID): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'layout.edit')
+  activeLoc(s, locationId)
+  ensureStock(s, locationId, productId)
+  return s
+}
+
+// ---------------------------------------------------------------- locations & admin
+
+export function saveLocation(prev: DbState, employeeId: ID, loc: { id?: ID; name: string; kind: Location['kind'] }): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'locations.manage')
+  const name = loc.name.trim()
+  if (!name) throw new OpError('Location name is required.')
+  if (s.locations.some((x) => x.id !== loc.id && !x.archived && x.name.toLowerCase() === name.toLowerCase())) throw new OpError('A location with that name already exists.')
+  const ex = loc.id ? s.locations.find((x) => x.id === loc.id) : undefined
+  if (ex) Object.assign(ex, { name, kind: loc.kind })
+  else s.locations.push({ id: newId(), departmentId: s.department.id, name, kind: loc.kind, archived: false, sort: Math.max(0, ...s.locations.map((x) => x.sort)) + 1 })
+  audit(s, employeeId, ex ? 'location.update' : 'location.create', name)
+  return s
+}
+
+export function setLocationArchived(prev: DbState, employeeId: ID, locationId: ID, archived: boolean): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'locations.manage')
+  const l = s.locations.find((x) => x.id === locationId)
+  if (!l) throw new OpError('Location not found.')
+  if (archived) {
+    const hasStock = s.stock.some((x) => x.locationId === l.id && x.qty > 0) || s.items.some((i) => i.locationId === l.id && i.status === 'in_stock')
+    if (hasStock) throw new OpError(`${l.name} still holds inventory. Transfer it out before archiving.`)
+  }
+  l.archived = archived
+  audit(s, employeeId, archived ? 'location.archive' : 'location.restore', l.name)
+  return s
+}
+
+export function setEmployeeRole(prev: DbState, employeeId: ID, targetId: ID, role: Employee['role']): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'employees.manage')
+  const t = s.employees.find((x) => x.id === targetId)
+  if (!t) throw new OpError('Employee not found.')
+  if (t.role === 'admin' && role !== 'admin' && s.employees.filter((x) => x.role === 'admin' && x.active).length === 1)
+    throw new OpError('At least one administrator is required.')
+  t.role = role
+  audit(s, employeeId, 'employee.role', `${t.name} → ${role}`)
+  return s
+}
+
+export function resetDemoData(prev: DbState, employeeId: ID): DbState {
+  actor(prev, employeeId, 'data.reset')
+  const s = createSeed()
+  audit(s, employeeId, 'data.reset', 'Fictional test data reset')
+  return s
+}
