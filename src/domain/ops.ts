@@ -429,6 +429,8 @@ export interface CheckoffInput {
   equipment: { name: string; ok: boolean; note: string }[]
   notes: string
   replenish: { productId: ID; qty: number }[]
+  /** Supply closet to request from — required when anything is requested. */
+  sourceLocationId?: ID | null
 }
 
 export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
@@ -452,8 +454,11 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
   const repl = inp.replenish.filter((r) => Number.isInteger(r.qty) && r.qty > 0)
   let replenishmentId: ID | null = null
   if (repl.length) {
+    const src = inp.sourceLocationId ? s.locations.find((l) => l.id === inp.sourceLocationId && !l.archived) : undefined
+    if (!src) throw new OpError('Choose which supply closet to request from.')
+    if (src.id === loc.id) throw new OpError('A unit cannot request supplies from itself.')
     replenishmentId = newId()
-    s.replenishments.push({ id: replenishmentId, locationId: loc.id, employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, lines: repl, status: 'open', closedAt: null, closedBy: null, note: '' })
+    s.replenishments.push({ id: replenishmentId, locationId: loc.id, employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, sourceLocationId: src.id, lines: repl, status: 'open', closedAt: null, closedBy: null, note: '' })
   }
   s.checkoffs.push({ id: inp.id, locationId: loc.id, employeeId: inp.employeeId, startedAt: inp.startedAt, completedAt: now, signature: inp.signature.trim(), lines, equipment: inp.equipment, notes: inp.notes.trim(), replenishmentId })
   const issues = lines.filter((l) => l.status !== 'ok').length + inp.equipment.filter((e) => !e.ok).length

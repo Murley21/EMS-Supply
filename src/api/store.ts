@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import { can, type Permission } from '../domain/permissions'
-import { createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
+import { applyDemoPar, createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
 import { newId } from '../domain/util'
 import { LocalStorageBackend, type Backend } from './backend'
@@ -73,6 +73,12 @@ function upgrade(s: DbState): DbState {
     const p = s.products.find((x) => x.id === pid)
     if (p && !p.barcode && !s.products.some((x) => x.barcode === code || x.barcodeAliases.includes(code))) p.barcode = code
   }
+  s.migrations ??= []
+  if (!s.migrations.includes('demo-micu-par-5')) {
+    applyDemoPar(s)
+    s.migrations.push('demo-micu-par-5')
+  }
+  for (const r of s.replenishments ?? []) if (r.sourceLocationId === undefined) r.sourceLocationId = 'loc-main'
   s.checkoffs ??= []
   s.replenishments ??= []
   return s

@@ -168,6 +168,8 @@ export interface Replenishment {
   employeeId: ID
   createdAt: string
   checkoffId: ID | null
+  /** Supply closet the request is sent to (Main Inventory, Station 1 or Station 2). */
+  sourceLocationId: ID | null
   lines: { productId: ID; qty: number }[]
   status: 'open' | 'filled' | 'cancelled'
   closedAt: string | null
@@ -188,6 +190,8 @@ export interface DbState {
   audit: AuditEntry[]
   checkoffs: Checkoff[]
   replenishments: Replenishment[]
+  /** One-time data updates already applied to this saved data (see store.ts upgrade()). */
+  migrations?: string[]
 }
 
 export const ROLE_LABELS: Record<Role, string> = {

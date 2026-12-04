@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, suggestedQty, usable } from '../domain/checkoff'
 import { canTransferFrom } from '../domain/ops'
-import { activeLocations, locationById, lotsAt, matchLot, productById, type LotGroup } from '../domain/queries'
+import { activeLocations, locationById, lotsAt, onHand, matchLot, productById, type LotGroup } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Item, Location } from '../domain/types'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
@@ -11,6 +11,7 @@ import { Badge, Button, Card, ConfirmDialog, done, Empty, Field, Icon, inputCls,
 import { Scanner } from '../ui/Scanner'
 import { simSamples } from '../ui/samples'
 import { setTransferPreset } from './Transfers'
+import { closetLabel, SECTIONS } from './InventoryLocations'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -38,7 +39,6 @@ function Overview() {
   const locs = activeLocations(db).filter((l) => showAll || l.kind === 'ambulance')
   const open = db.replenishments.filter((r) => r.status === 'open')
   const history = [...db.checkoffs].reverse().slice(0, 20)
-  const main = db.locations.find((l) => l.id === 'loc-main' && !l.archived)
   const who = (id: ID) => db.employees.find((e) => e.id === id)?.name ?? '?'
 
   return (
@@ -77,21 +77,22 @@ function Overview() {
       </section>
 
       <Card>
-        <h2 className="border-b border-slate-200 px-4 py-3 text-lg font-bold dark:border-slate-800">Open replenishment requests ({open.length})</h2>
-        {open.length === 0 ? <p className="px-4 py-4 text-slate-500">None. Requests are created when a checkoff finds items below minimum, missing or expired.</p> : (
+        <h2 className="border-b border-slate-200 px-4 py-3 text-lg font-bold dark:border-slate-800">Open supply requests ({open.length})</h2>
+        {open.length === 0 ? <p className="px-4 py-4 text-slate-500">None. A request is made when a finished checkoff finds supplies below par or expired.</p> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {open.map((r) => {
               const l = locationById(db, r.locationId)
+              const src = locationById(db, r.sourceLocationId ?? 'loc-main')
               return (
                 <li key={r.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-semibold">{l?.name}</div>
+                    <div className="font-semibold">{l?.name} <span className="font-normal text-slate-500">requests from</span> {closetLabel(db, r.sourceLocationId)}</div>
                     <div className="text-sm text-slate-500">{who(r.employeeId)} · {fmtDateTime(r.createdAt)}</div>
                   </div>
                   <ul className="mt-1 text-sm">{r.lines.map((x) => <li key={x.productId}><b className="num">{x.qty}</b> × {productById(db, x.productId)?.name}</li>)}</ul>
                   {canManage && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {main && l && canTransferFrom(db, me.id, main) && <Button size="sm" variant="primary" icon="swap" onClick={() => { setTransferPreset(main.id, l.id); go('transfers') }}>Transfer from {main.name}</Button>}
+                      {src && l && canTransferFrom(db, me.id, src) && <Button size="sm" variant="primary" icon="swap" onClick={() => { setTransferPreset(src.id, l.id); go('transfers') }}>Transfer from {closetLabel(db, src.id)}</Button>}
                       <Button size="sm" variant="success" icon="check" onClick={() => done(api.setReplenishmentStatus(r.id, 'filled'), 'Marked as filled')}>Mark filled</Button>
                       <Button size="sm" variant="ghost" onClick={() => done(api.setReplenishmentStatus(r.id, 'cancelled'), 'Request cancelled')}>Cancel request</Button>
                     </div>
@@ -397,12 +398,16 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
   const [notes, setNotes] = useState('')
   const issues = scored.filter((x) => x.status !== 'ok')
   const equipIssues = equipment.filter((e) => !e.ok)
+  const [source, setSource] = useState<ID | null>(null)
+  const requesting = Object.values(repl).some((q) => q > 0)
+  const closets = SECTIONS.map((c) => locationById(db, c.id)).filter((c): c is Location => !!c && !c.archived)
+  const shortAt = (cid: ID) => Object.entries(repl).filter(([pid, q]) => q > 0 && onHand(db, cid, pid) < q).length
   const submit = () => {
-    const err = api.completeCheckoff({ id, locationId: loc.id, startedAt, signature, lines, equipment, notes, replenish: Object.entries(repl).map(([productId, qty]) => ({ productId, qty })) })
+    const err = api.completeCheckoff({ id, locationId: loc.id, startedAt, signature, lines, equipment, notes, sourceLocationId: requesting ? source : null, replenish: Object.entries(repl).map(([productId, qty]) => ({ productId, qty })) })
     if (done(err, `${loc.name} checkoff completed`)) go('checkoffs')
   }
   return (
-    <Modal open onClose={onClose} wide title={`Review & sign: ${loc.name}`} footer={<><Button onClick={onClose}>Back</Button><Button variant="success" size="lg" icon="check" disabled={!signature.trim() || !certify} onClick={submit}>Complete checkoff</Button></>}>
+    <Modal open onClose={onClose} wide title={`Review & sign: ${loc.name}`} footer={<><Button onClick={onClose}>Back</Button><Button variant="success" size="lg" icon="check" disabled={!signature.trim() || !certify || (requesting && !source)} onClick={submit}>Complete checkoff</Button></>}>
       <div className="space-y-5">
         <div>
           <h3 className="mb-1 font-bold">Issues found ({issues.length + equipIssues.length})</h3>
@@ -416,18 +421,36 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
         </div>
 
         <div>
-          <h3 className="mb-1 font-bold">Request replenishment</h3>
+          <h3 className="mb-1 font-bold">Supply request</h3>
           {scored.filter((x) => x.l.mode !== 'confirm' || x.suggest).length === 0 ? <p className="text-sm text-slate-500">Nothing to request.</p> : (
             <ul className="space-y-1.5">
               {scored.map(({ l, suggest }) => (repl[l.productId] !== undefined || suggest > 0) && (
                 <li key={l.productId} className="flex items-center justify-between gap-2">
                   <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={(repl[l.productId] ?? 0) > 0} onChange={(e) => setRepl((r) => ({ ...r, [l.productId]: e.target.checked ? Math.max(1, suggest) : 0 }))} />{productById(db, l.productId)?.name}</label>
+                  {source && requesting && (repl[l.productId] ?? 0) > 0 && <span className={`ml-auto text-xs ${onHand(db, source, l.productId) < (repl[l.productId] ?? 0) ? 'font-semibold text-amber-600' : 'text-slate-500'}`}>{onHand(db, source, l.productId)} at {closetLabel(db, source)}</span>}
                   <input inputMode="numeric" aria-label="Quantity requested" className="num h-10 w-20 rounded-lg text-center ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600" value={String(repl[l.productId] ?? 0)} onChange={(e) => setRepl((r) => ({ ...r, [l.productId]: Number(e.target.value.replace(/\D/g, '') || 0) }))} />
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-1 text-xs text-slate-500">Suggested amounts restock to par. Supply managers see open requests on the Daily Checkoffs page.</p>
+          {requesting && (
+            <div className="mt-3">
+              <div className="mb-1.5 text-sm font-semibold">Request from <span className="text-red-700 dark:text-red-400">*</span></div>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Request from">
+                {closets.map((c) => {
+                  const short = shortAt(c.id)
+                  const on = source === c.id
+                  return (
+                    <button key={c.id} role="radio" aria-checked={on} onClick={() => setSource(c.id)} className={`min-h-16 rounded-xl px-2 py-2 text-center ring-2 ${on ? 'bg-red-50 ring-red-700 dark:bg-red-950/40' : 'ring-slate-200 dark:ring-slate-700'}`}>
+                      <span className="block font-bold leading-tight">{closetLabel(db, c.id)}</span>
+                      <span className={`block text-xs ${short ? 'text-amber-600' : 'text-emerald-700 dark:text-emerald-400'}`}>{short ? `short on ${short}` : 'has everything'}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          <p className="mt-2 text-xs text-slate-500">One request for this whole checkoff. Suggested amounts restock to par. Supply managers see open requests on the Daily Checkoffs page.</p>
         </div>
 
         <Field label="Notes (optional)"><textarea className={`${inputCls} min-h-20 py-2`} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>

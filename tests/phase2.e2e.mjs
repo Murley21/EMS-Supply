@@ -118,17 +118,22 @@ await page.getByRole('button', { name: 'Review & sign' }).click()
 await page.screenshot({ path: `${shots}/14-checkoff-sign.png` })
 await modal().getByPlaceholder('Riley Medic').fill('Riley Medic')
 await modal().getByRole('checkbox').last().check()
+check('Must choose a closet before completing', await modal().getByRole('button', { name: 'Complete checkoff' }).isDisabled())
+await modal().getByRole('radio', { name: /Station 1/ }).click()
+await page.screenshot({ path: `${shots}/14b-checkoff-request-from.png` })
 await modal().getByRole('button', { name: 'Complete checkoff' }).click()
 await page.getByRole('heading', { name: 'Daily Checkoffs' }).waitFor()
 s = await db()
 const c = s.checkoffs[0]
 check('Checkoff saved with signature, employee and time', c?.signature === 'Riley Medic' && c.employeeId === 'emp-medic' && !!c.completedAt)
 check('Checklist followed layout and scored lines', c.lines.length === 5 && c.equipment.length === 0 && c.lines.find((l) => l.productId === 'prod-iv16').status === 'ok' && c.lines.find((l) => l.productId === 'prod-epi').status === 'expired', JSON.stringify(c.lines.map((l) => [l.productId, l.status, l.found])))
-check('Replenishment request created for expired epi', s.replenishments.length === 1 && s.replenishments[0].lines[0].productId === 'prod-epi')
+const rq = s.replenishments[0]
+check('One supply request from Station 1 restocks to par 5', s.replenishments.length === 1 && rq.sourceLocationId === 'loc-st1' && rq.lines.find((l) => l.productId === 'prod-epi')?.qty === 5 && rq.lines.find((l) => l.productId === 'prod-nc')?.qty === 5 && !rq.lines.some((l) => l.productId === 'prod-iv16'), JSON.stringify(rq?.lines))
 check('M101 shows done today', (await m101.getByText(/^Done/).count()) === 1)
 
 // supply manager fills the request
 await asUser('emp-supply')
+check('Request shows the chosen closet', (await page.getByText('requests from').first().textContent()) !== null && (await page.getByRole('button', { name: 'Transfer from Station 1' }).count()) === 1)
 await page.getByRole('button', { name: 'Mark filled' }).click()
 s = await db()
 check('Supply manager marks request filled', s.replenishments[0].status === 'filled')

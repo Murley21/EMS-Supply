@@ -187,6 +187,7 @@ create table replenishment_requests (
   location_id uuid not null references locations(id),
   employee_id uuid not null references employees(id),
   checkoff_id uuid references checkoffs(id),
+  source_location_id uuid not null references locations(id), -- supply closet the request goes to
   created_at timestamptz not null default now(),
   lines jsonb not null,        -- [{product_id, qty}]
   status text not null default 'open' check (status in ('open','filled','cancelled')),

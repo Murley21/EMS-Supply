@@ -3,9 +3,9 @@
 ## Automated tests (all passing as of 2026-12-04)
 | Command | What it checks | Result |
 |---|---|---|
-| `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 28/28 pass |
+| `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 29/29 pass |
 | `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 24/24 checks pass |
-| `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, 5 supplies listed, no equipment section, signature, replenishment filled, phone width) | 16/16 checks pass |
+| `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, 5 supplies listed, no equipment section, signature, replenishment filled, phone width) | 19/19 checks pass |
 | `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history, receiving (bulk + unique unit IDs, permission), checkoff signed only as yourself | 19/19 pass |
 
 ## Manual test script (your acceptance tests)
@@ -31,8 +31,8 @@ R1. Receiving (as Administrator or Sam Supply) → **Add without scanning** → 
 R2. Add Zofran → lot + expiration → 5 units → **Complete receiving** (no labels needed; optional QR labels available).
 C1. Pick **Riley Medic** → Daily Checkoffs → M101 → **Start checkoff**.
 C2. Count the 5 supplies; medications are counted per lot (scan the vial barcode or tap +/−).
-C3. **Review & sign** → type name → tick the box → Complete. Shortages become a replenishment request.
-C4. Switch to Sam Supply → Daily Checkoffs → **Transfer from Main Closet** or **Mark filled**.
+C3. **Review & sign** → choose **Request from** (Main Inventory / Station 1 / Station 2) → type name → tick the box → Complete. One supply request is made.
+C4. Switch to Sam Supply → Daily Checkoffs → **Transfer from <closet>** or **Mark filled**.
 Reset anytime: Administration → Reset fictional test data (Administrator only).
 
 ## Known issues / limitations

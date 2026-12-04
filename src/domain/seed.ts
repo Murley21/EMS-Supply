@@ -34,6 +34,27 @@ function product(p: Partial<Product> & Pick<Product, 'id' | 'name' | 'category' 
   }
 }
 
+/**
+ * Demonstration par levels (owner request 2026-12-04): every supply on every MICU has par 5.
+ * Below par counts as short on a checkoff and is suggested for restock; above par is fine.
+ */
+export const DEMO_MICU_PAR = 5
+export function applyDemoPar(s: DbState): DbState {
+  for (const loc of s.locations.filter((l) => l.kind === 'ambulance' && !l.archived)) {
+    for (const p of s.products.filter((x) => !x.archived)) {
+      let st = s.stock.find((x) => x.locationId === loc.id && x.productId === p.id)
+      if (!st) {
+        const sorts = s.stock.filter((x) => x.locationId === loc.id).map((x) => x.sort)
+        st = { id: `st-${loc.id}-${p.id}`, locationId: loc.id, productId: p.id, sectionId: null, sort: sorts.length ? Math.max(...sorts) + 1 : 0, qty: 0, min: 0, max: 0, binBarcode: '', checkMode: defaultCheckMode(p) }
+        s.stock.push(st)
+      }
+      st.min = DEMO_MICU_PAR
+      st.max = DEMO_MICU_PAR
+    }
+  }
+  return s
+}
+
 export function createSeed(today = todayLocal()): DbState {
   const now = new Date().toISOString()
   const locations: Location[] = [
@@ -98,7 +119,7 @@ export function createSeed(today = todayLocal()): DbState {
     }
   }
 
-  return {
+  return applyDemoPar({
     schemaVersion: SCHEMA_VERSION,
     department: { id: DEPT, name: 'Demo Fire Rescue' },
     employees: [
@@ -117,6 +138,7 @@ export function createSeed(today = todayLocal()): DbState {
     transactions: [],
     checkoffs: [],
     replenishments: [],
+    migrations: ['demo-micu-par-5'],
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
-  }
+  })
 }

@@ -272,6 +272,7 @@ describe('daily checkoffs', () => {
       { stockId: st.find((x) => x.productId === 'prod-nc')!.id, productId: 'prod-nc', sectionId: 'm1-a' },
       { stockId: st.find((x) => x.productId === 'prod-iv16')!.id, productId: 'prod-iv16', sectionId: 'm1-a' },
       { stockId: st.find((x) => x.productId === 'prod-epi')!.id, productId: 'prod-epi', sectionId: 'm1-b' },
+      ...st.filter((x) => !['prod-nc', 'prod-iv16', 'prod-epi'].includes(x.productId)).map((x) => ({ stockId: x.id, productId: x.productId, sectionId: null })),
     ] })
     for (const x of s.stock.filter((y) => y.locationId === 'loc-m101')) s = updateStock(s, ADMIN, x.id, { min: 2, max: 4 })
     return s
@@ -283,9 +284,12 @@ describe('daily checkoffs', () => {
     expect(cl.map((l) => [l.sectionName, l.productId, l.mode])).toEqual([
       ['Airway Bag', 'prod-nc', 'count'], ['Airway Bag', 'prod-iv16', 'count'], ['Drug Box', 'prod-epi', 'scan'],
       // every catalog supply is on the checklist, even when the unit isn't stocked with it
-      ['Not stocked on this unit yet', 'prod-iv18', 'count'], ['Not stocked on this unit yet', 'prod-zofran', 'scan'],
+      ['Not assigned to a section', 'prod-iv18', 'count'], ['Not assigned to a section', 'prod-zofran', 'scan'],
     ])
-    expect(cl.filter((l) => l.sectionName.startsWith('Not stocked')).every((l) => l.expected === 0 && lineStatus({ ...l }, 0) === 'ok')).toBe(true)
+    // a supply this unit isn't stocked with at all still appears (expected 0)
+    const s2 = createSeed()
+    s2.stock = s2.stock.filter((x) => !(x.locationId === 'loc-m102' && x.productId === 'prod-nc'))
+    expect(buildChecklist(s2, 'loc-m102').find((l) => l.productId === 'prod-nc')).toMatchObject({ sectionName: 'Not stocked on this unit yet', expected: 0 })
   })
 
   it('scores lines, suggests replenishment and saves a signed checkoff', () => {
@@ -303,16 +307,30 @@ describe('daily checkoffs', () => {
     expect(suggestedQty(lines[0], 2)).toBe(3)
     expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: ' ', lines, equipment: [], notes: '', replenish: [] })).toThrow(/Sign/)
     expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines, equipment: [{ name: 'Suction', ok: false, note: '' }], notes: '', replenish: [] })).toThrow(/Describe/)
-    s = completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines, equipment: [{ name: 'Suction', ok: false, note: 'Weak suction' }], notes: '', replenish: [{ productId: 'prod-nc', qty: 3 }] })
+    const base = { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines, equipment: [], notes: '', replenish: [{ productId: 'prod-nc', qty: 3 }] }
+    expect(() => completeCheckoff(s, base)).toThrow(/which supply closet/)
+    expect(() => completeCheckoff(s, { ...base, sourceLocationId: 'loc-m101' })).toThrow(/itself/)
+    s = completeCheckoff(s, { ...base, sourceLocationId: 'loc-st1' })
     expect(checkoffDoneToday(s, 'loc-m101')?.signature).toBe('Riley Medic')
     expect(checkoffDoneToday(s, 'loc-m102')).toBeUndefined()
     const r = s.replenishments[0]
-    expect(r).toMatchObject({ locationId: 'loc-m101', status: 'open', lines: [{ productId: 'prod-nc', qty: 3 }] })
+    expect(r).toMatchObject({ locationId: 'loc-m101', sourceLocationId: 'loc-st1', status: 'open', lines: [{ productId: 'prod-nc', qty: 3 }] })
+    expect(s.replenishments.filter((x) => x.checkoffId === 'c1')).toHaveLength(1) // one request per checkoff
     expect(onHand(s, 'loc-m101', 'prod-nc')).toBe(2) // a checkoff never silently changes inventory
     expect(() => setReplenishmentStatus(s, MEDIC, r.id, 'filled')).toThrow(/permission/)
     s = setReplenishmentStatus(s, SUPPLY, r.id, 'filled')
     expect(s.replenishments[0].status).toBe('filled')
     expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [], equipment: [], notes: '', replenish: [] })).toThrow(/already submitted/)
+  })
+
+  it('demo data: every MICU has par 5 for all five supplies; below par is short and restocks to 5', () => {
+    const s = createSeed()
+    for (const loc of ['loc-m101', 'loc-m102', 'loc-m103'])
+      expect(s.stock.filter((x) => x.locationId === loc).map((x) => [x.productId, x.max]).sort()).toEqual([['prod-epi', 5], ['prod-iv16', 5], ['prod-iv18', 5], ['prod-nc', 5], ['prod-zofran', 5]])
+    const line = { ...buildChecklist(s, 'loc-m101').find((l) => l.productId === 'prod-iv16')!, found: 3 }
+    expect(line.par).toBe(5)
+    expect(lineStatus(line, 5)).toBe('short')
+    expect(suggestedQty(line, 5)).toBe(2)
   })
 
   it('overstocking a medic unit above par is allowed and is not flagged or restocked', () => {

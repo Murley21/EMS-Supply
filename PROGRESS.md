@@ -60,6 +60,12 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   shift — as many as the closet sends. Never blocked, never flagged as a problem, no restock
   suggestion; shown as a neutral blue "Over par +N" tag (transfer screen, location list, checkoff).
 - [x] Checkoff lines show only **Par** (no "System" or "Min"); the Damaged checkbox was removed.
+- [x] Demo par levels: every supply on M101, M102 and M103 has **par 5** (applied once to existing
+  preview data too). Below par = short → suggested restock up to 5.
+- [x] Finishing a MICU checkoff makes **one supply request** for the whole checkoff, and the medic
+  chooses which closet it goes to: **Main Inventory, Station 1 or Station 2** (each shows "has
+  everything" / "short on N"). Supply managers see "M101 requests from Station 1" with a
+  "Transfer from Station 1" button, Mark filled, or Cancel.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

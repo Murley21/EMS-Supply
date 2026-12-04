@@ -10,11 +10,14 @@ import { StockDetail } from './StockDetail'
 import { setTransferPreset } from './Transfers'
 
 /** The three supply-room sections shown on the Inventory page (owner decision 2026-12-04). */
-const SECTIONS: { id: ID; label: string }[] = [
+export const SECTIONS: { id: ID; label: string }[] = [
   { id: 'loc-main', label: 'Main Inventory' },
   { id: 'loc-st1', label: 'Station 1' },
   { id: 'loc-st2', label: 'Station 2' },
 ]
+
+/** Display name for a supply closet ("Main Inventory" for the Main Closet). */
+export const closetLabel = (db: DbState, id: ID | null) => SECTIONS.find((x) => x.id === id)?.label ?? (id ? locationById(db, id)?.name : undefined) ?? '—'
 
 function rows(db: DbState, locationId: ID) {
   return db.stock
