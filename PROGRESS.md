@@ -80,9 +80,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 Native iOS/Android (Expo), Face ID, push notifications, offline sync, RFID, multi-department subscriptions.
 
 ## Open questions for the owner
-1. GitHub: which private repository should this be pushed to? (Not yet pushed — see below.)
+1. (none right now)
 
 ## GitHub status
-Code is committed in a local git repo in the Claude session. **Not yet pushed**: GitHub is
-linked but the Claude GitHub app can't see any repository yet. Owner to create a private
-repo named `EMS-Supply` and install the Claude GitHub app on it. Once GitHub is connected, push to the owner's private repo.
+Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
