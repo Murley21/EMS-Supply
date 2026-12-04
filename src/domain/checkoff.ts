@@ -1,6 +1,7 @@
 // Daily checkoff helpers: build the checklist from the saved layout and score each line.
 import { itemsAt, layoutOf, onHand, productById } from './queries'
 import type { CheckoffLine, CheckStatus, DbState, ID } from './types'
+import { defaultCheckMode } from './seed'
 import { daysUntil, todayLocal } from './util'
 
 /** The checklist in physical order: sections in layout order, supplies in shelf order. */
@@ -27,6 +28,11 @@ export function buildChecklist(s: DbState, locationId: ID): CheckoffLine[] {
         expiredItemIds: [],
       })
     }
+  }
+  // Every catalog supply is on the checklist, even if this unit isn't stocked with it yet.
+  for (const p of s.products) {
+    if (p.archived || s.stock.some((x) => x.locationId === locationId && x.productId === p.id)) continue
+    lines.push({ productId: p.id, sectionName: 'Not stocked on this unit yet', mode: defaultCheckMode(p), expected: 0, par: 0, found: 0, status: 'ok', damaged: false, note: '', scannedItemIds: [], expiredItemIds: [] })
   }
   return lines
 }

@@ -61,7 +61,7 @@ function subscribe(l: () => void) {
 function upgrade(s: DbState): DbState {
   for (const l of s.locations) {
     if (l.restricted === undefined) l.restricted = l.id === 'loc-main'
-    if (!l.equipmentChecks) l.equipmentChecks = l.kind === 'ambulance' ? [...DEFAULT_AMBULANCE_EQUIPMENT] : []
+    l.equipmentChecks = [...DEFAULT_AMBULANCE_EQUIPMENT] // equipment checks removed (owner decision)
   }
   for (const st of s.stock) {
     if (!st.checkMode) {

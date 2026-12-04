@@ -61,7 +61,7 @@ function Overview() {
                   <Icon name={l.kind === 'ambulance' ? 'ambulance' : 'closet'} className="size-8 text-red-700 dark:text-red-400" />
                   <div className="min-w-0 flex-1">
                     <div className="text-xl font-bold">{l.name}</div>
-                    <div className="text-sm text-slate-500">{items} items · {l.equipmentChecks.length} equipment checks</div>
+                    <div className="text-sm text-slate-500">{items} supplies</div>
                   </div>
                   {d ? <Badge tone={issues ? 'amber' : 'green'}>{issues ? `Done · ${issues} issue${issues > 1 ? 's' : ''}` : 'Done'}</Badge> : <Badge tone="red">Not done today</Badge>}
                 </div>
@@ -158,10 +158,9 @@ function CheckoffDetail({ c, onClose }: { c: Checkoff; onClose: () => void }) {
 
 function ConfigModal({ location, onClose }: { location: Location; onClose: () => void }) {
   const db = useDb()
-  const [names, setNames] = useState(location.equipmentChecks.join('\n'))
   const stock = buildChecklistAll(db, location.id)
   return (
-    <Modal open onClose={onClose} wide title={`Configure checkoff: ${location.name}`} footer={<><Button onClick={onClose}>Close</Button><Button variant="primary" onClick={() => done(api.saveEquipmentChecks(location.id, names.split('\n')), 'Equipment checks saved') && onClose()}>Save equipment checks</Button></>}>
+    <Modal open onClose={onClose} wide title={`Configure checkoff: ${location.name}`} footer={<Button onClick={onClose}>Close</Button>}>
       <h3 className="mb-1 font-bold">Supplies — how each one is checked</h3>
       <p className="mb-2 text-sm text-slate-500">Order follows the layout. Change the order in Edit layout. Changes here save immediately.</p>
       <ul className="mb-5 divide-y divide-slate-100 dark:divide-slate-800">
@@ -181,9 +180,6 @@ function ConfigModal({ location, onClose }: { location: Location; onClose: () =>
         })}
         {stock.length === 0 && <li className="py-2 text-sm text-slate-500">No supplies assigned to {location.name} yet.</li>}
       </ul>
-      <Field label="Equipment readiness checks (one per line)" hint="Each one is marked OK or Problem on the checkoff; a problem needs a description.">
-        <textarea className={`${inputCls} min-h-48 py-2`} value={names} onChange={(e) => setNames(e.target.value)} />
-      </Field>
     </Modal>
   )
 }
@@ -203,7 +199,6 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const [startedAt] = useState(() => new Date().toISOString())
   const [lines, setLines] = useState<CheckoffLine[]>(() => buildChecklist(db, locationId))
   const [touched, setTouched] = useState<Set<number>>(new Set())
-  const [equipment, setEquipment] = useState(() => (loc?.equipmentChecks ?? []).map((name) => ({ name, ok: null as boolean | null, note: '' })))
   const [scanFor, setScanFor] = useState<number | 'any' | null>(null)
   const [finish, setFinish] = useState(false)
   const [leave, setLeave] = useState(false)
@@ -213,8 +208,8 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
     setTouched((t) => new Set(t).add(i))
   }
-  const doneCount = touched.size + equipment.filter((e) => e.ok !== null).length
-  const totalCount = lines.length + equipment.length
+  const doneCount = touched.size
+  const totalCount = lines.length
   const groups = groupBySection(lines)
 
   const onScan = (code: string) => {
@@ -275,25 +270,6 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
           </Card>
         ))}
 
-        {equipment.length > 0 && (
-          <Card className="overflow-hidden">
-            <h2 className="bg-slate-800 px-4 py-2.5 font-bold text-white">Equipment readiness</h2>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {equipment.map((e, i) => (
-                <li key={e.name} data-unchecked={e.ok === null ? '' : undefined} className="px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">{e.name}</span>
-                    <div className="flex gap-2">
-                      <Toggle on={e.ok === true} tone="ok" onClick={() => setEquipment((x) => x.map((y, j) => (j === i ? { ...y, ok: true } : y)))}>OK</Toggle>
-                      <Toggle on={e.ok === false} tone="bad" onClick={() => setEquipment((x) => x.map((y, j) => (j === i ? { ...y, ok: false } : y)))}>Problem</Toggle>
-                    </div>
-                  </div>
-                  {e.ok === false && <input className={`${inputCls} mt-2`} placeholder="Describe the problem (required)" value={e.note} onChange={(ev) => setEquipment((x) => x.map((y, j) => (j === i ? { ...y, note: ev.target.value } : y)))} />}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
       </div>
 
       <div className="sticky bottom-20 mt-4 lg:bottom-4">
@@ -307,7 +283,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
       </div>
 
       <Scanner open={scanFor !== null} keepOpen onClose={() => setScanFor(null)} title={typeof scanFor === 'number' ? `Scan ${productById(db, lines[scanFor].productId)?.name} vials` : `Scan vials on ${loc.name}`} samples={simSamples(db, locationId).filter((x) => x.label.startsWith('Vial'))} onScan={onScan} />
-      {finish && <FinishModal loc={loc} id={id} startedAt={startedAt} lines={lines} equipment={equipment.map((e) => ({ ...e, ok: !!e.ok }))} onClose={() => setFinish(false)} />}
+      {finish && <FinishModal loc={loc} id={id} startedAt={startedAt} lines={lines} onClose={() => setFinish(false)} />}
       <ConfirmDialog open={leave} onClose={() => setLeave(false)} title="Leave this checkoff?" body="Your progress on this checkoff will be lost." confirmLabel="Leave" danger onConfirm={() => go('checkoffs')} />
     </div>
   )
@@ -408,7 +384,8 @@ function withLots(db: ReturnType<typeof useDb>, line: CheckoffLine, lots: LotGro
   return { scannedItemIds: ids, found: ids.length, expiredItemIds: expired }
 }
 
-function FinishModal({ loc, id, startedAt, lines, equipment, onClose }: { loc: Location; id: ID; startedAt: string; lines: CheckoffLine[]; equipment: { name: string; ok: boolean; note: string }[]; onClose: () => void }) {
+function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id: ID; startedAt: string; lines: CheckoffLine[]; onClose: () => void }) {
+  const equipment: { name: string; ok: boolean; note: string }[] = []
   const db = useDb()
   const me = useMe()
   const scored = useMemo(() => lines.map((l) => {

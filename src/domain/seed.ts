@@ -7,17 +7,8 @@ export const DEMO_MED_BARCODES: Record<string, string> = { 'prod-zofran': '20000
 
 export const SCHEMA_VERSION = 1
 
-/** Starting equipment readiness checks for ambulances (fully editable per unit). */
-export const DEFAULT_AMBULANCE_EQUIPMENT = [
-  'Cardiac monitor/defibrillator: powers on, self-test passed',
-  'Monitor batteries charged (spare present)',
-  'Suction unit: powers on, adequate suction',
-  'Main oxygen tank ≥ 1000 psi',
-  'Portable oxygen tanks full',
-  'Stretcher: operates, straps intact',
-  'Stair chair: operates',
-  'Radios and mobile data terminal working',
-]
+/** Equipment readiness checks were removed from checkoffs (owner decision 2026-12-04). */
+export const DEFAULT_AMBULANCE_EQUIPMENT: string[] = []
 
 export const defaultCheckMode = (p: Pick<Product, 'tracking'>): CheckMode => (p.tracking === 'individual' ? 'scan' : 'count')
 const DEPT = 'dept-demo'

@@ -53,6 +53,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] "Transfers" removed from the menu and bottom tabs; it's the **Transfer supplies** button on
   Inventory (plus "Transfer from here" on each location). Phone tabs: Dashboard, Inventory,
   Receiving, Checkoffs, More.
+- [x] Daily checkoffs: equipment readiness removed entirely (owner request). The checklist always
+  lists the 5 catalog supplies; ones not stocked on that unit appear under "Not stocked on this
+  unit yet" with 0 expected.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode
@@ -73,7 +76,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
       unit with a Print button. Supply managers/admins only.
 - [x] Daily ambulance checkoffs: checklist follows the saved layout order; per-item mode
       (count / scan each unit / confirm present / skip) set in Configure; expired units flagged;
-      damaged + notes; equipment readiness list (OK / Problem with required note); typed
+      damaged + notes; ~~equipment readiness~~ (removed 2026-12-04); typed
       signature + certification; saved history with detail view.
 - [x] Replenishment requests created from checkoff shortages (editable quantities); supply
       manager can open a pre-filled transfer from Main Closet, mark filled, or cancel.
