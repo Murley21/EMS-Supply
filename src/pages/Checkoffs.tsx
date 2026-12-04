@@ -78,7 +78,7 @@ function Overview() {
 
       <Card>
         <h2 className="border-b border-slate-200 px-4 py-3 text-lg font-bold dark:border-slate-800">Open replenishment requests ({open.length})</h2>
-        {open.length === 0 ? <p className="px-4 py-4 text-slate-500">None. Requests are created when a checkoff finds items below minimum, missing, expired or damaged.</p> : (
+        {open.length === 0 ? <p className="px-4 py-4 text-slate-500">None. Requests are created when a checkoff finds items below minimum, missing or expired.</p> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {open.map((r) => {
               const l = locationById(db, r.locationId)
@@ -231,7 +231,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
     } else {
       const remaining = lots.map((g) => ({ ...g, items: g.items.filter((u) => !l.scannedItemIds.includes(u.id)) })).filter((g) => g.items.length)
       const m = matchLot(remaining, r.gs1)
-      if (m.notFound) return toast(r.gs1?.lot ? `Lot ${r.gs1.lot}: the system shows no more of this lot on ${loc.name}. Add a note.` : `All ${l.expected} ${r.product.name} are already counted. Extra vials? Add a note.`, 'warn')
+      if (m.notFound) return toast(r.gs1?.lot ? `Lot ${r.gs1.lot}: no more of this lot is expected on ${loc.name}. Add a note when you sign.` : `All ${l.expected} ${r.product.name} are already counted. Extra vials? Add a note when you sign.`, 'warn')
       pick = m.group!.items[0]
       if (m.ambiguous) toast(`Counted under lot ${pick.lot} (earliest expiration). If the vial shows another lot, fix it with − / + on that lot.`, 'warn')
     }
@@ -316,7 +316,7 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-semibold">{p.name}</div>
-          <div className="text-sm text-slate-500">{line.mode === 'confirm' ? 'Confirm present' : `System: ${line.expected} · Min ${min} · Par ${line.par}`}</div>
+          <div className="text-sm text-slate-500">{line.mode === 'confirm' ? 'Confirm present' : `Par ${line.par}`}</div>
         </div>
         <span className="flex flex-wrap justify-end gap-1">
           {touched && line.par > 0 && usable(line) > line.par && <Badge tone="blue">Over par +{usable(line) - line.par}</Badge>}
@@ -332,7 +332,7 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
             <input inputMode="numeric" aria-label={`${p.name} count`} className="num h-11 w-20 rounded-xl text-center text-lg font-bold ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600" value={touched ? String(line.found) : ''} placeholder="count" onChange={(e) => set({ found: Number(e.target.value.replace(/\D/g, '') || 0) })} />
             <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="More" onClick={() => set({ found: (touched ? line.found : line.expected) + 1 })}><Icon name="plus" /></button>
           </div>
-          {touched && discrepancy(line) !== 0 && <span className="text-sm font-semibold text-amber-600">{discrepancy(line) > 0 ? '+' : ''}{discrepancy(line)} vs system</span>}
+          {touched && discrepancy(line) !== 0 && <span className="text-sm font-semibold text-amber-600">{discrepancy(line) > 0 ? '+' : ''}{discrepancy(line)} vs expected</span>}
         </div>
       )}
 
@@ -350,7 +350,7 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
               const setN = (k: number) => set(withLots(db, line, lots, counts.map((c, j) => (j === gi ? Math.max(0, Math.min(g.items.length, k)) : c))))
               return (
                 <li key={g.key} className={`flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 ring-1 ${exp ? 'bg-red-50 ring-red-200 dark:bg-red-950/30 dark:ring-red-900' : 'ring-slate-200 dark:ring-slate-700'}`}>
-                  <span className="min-w-0 flex-1 text-sm"><b>Lot {g.lot}</b> · Exp {fmtDate(g.expiration)} {exp && <Badge tone="red">Expired</Badge>}<span className="block text-slate-500">System: {g.items.length}</span></span>
+                  <span className="min-w-0 flex-1 text-sm"><b>Lot {g.lot}</b> · Exp {fmtDate(g.expiration)} {exp && <Badge tone="red">Expired</Badge>}</span>
                   <span className="flex items-center gap-1">
                     <button className="grid size-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label={`Fewer lot ${g.lot}`} onClick={() => setN(n - 1)}><Icon name="minus" /></button>
                     <span className="num w-10 text-center text-lg font-bold" aria-label={`Lot ${g.lot} count`}>{touched ? n : '–'}</span>
@@ -360,7 +360,7 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
               )
             })}
           </ul>
-          {lots.length > 0 && <p className="mt-1 text-xs text-slate-500">Found extra vials the system doesn't know about? Add a note — a supervisor can adjust inventory.</p>}
+          {lots.length > 0 && <p className="mt-1 text-xs text-slate-500">Found extra vials? Add them in the notes when you sign — a supervisor can adjust inventory.</p>}
         </div>
       )}
 
@@ -371,10 +371,6 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-        <label className="flex items-center gap-1.5"><input type="checkbox" className="size-4" checked={line.damaged} onChange={(e) => set({ damaged: e.target.checked })} /> Damaged</label>
-        {(line.damaged || line.note) && <input className="min-h-9 flex-1 rounded-lg px-2 ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600" placeholder="Note" value={line.note} onChange={(e) => set({ note: e.target.value })} />}
-      </div>
     </li>
   )
 }

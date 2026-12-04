@@ -59,6 +59,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] Overstocking medic units is allowed (owner decision): e.g. par 5 but load extra before a busy
   shift — as many as the closet sends. Never blocked, never flagged as a problem, no restock
   suggestion; shown as a neutral blue "Over par +N" tag (transfer screen, location list, checkoff).
+- [x] Checkoff lines show only **Par** (no "System" or "Min"); the Damaged checkbox was removed.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode
