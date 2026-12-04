@@ -2,6 +2,7 @@ import type { Role } from './types'
 
 export type Permission =
   | 'inventory.transfer'
+  | 'inventory.transfer_restricted' // transfer out of restricted stockrooms (Main Closet)
   | 'inventory.adjust'
   | 'layout.edit'
   | 'catalog.edit'
@@ -13,8 +14,8 @@ export type Permission =
 // hidden in the UI). In the Supabase phase the same matrix lives in a table and
 // is enforced by row-level security + database functions.
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  admin: ['inventory.transfer', 'inventory.adjust', 'layout.edit', 'catalog.edit', 'locations.manage', 'employees.manage', 'data.reset'],
-  supply_manager: ['inventory.transfer', 'inventory.adjust', 'layout.edit', 'catalog.edit'],
+  admin: ['inventory.transfer', 'inventory.transfer_restricted', 'inventory.adjust', 'layout.edit', 'catalog.edit', 'locations.manage', 'employees.manage', 'data.reset'],
+  supply_manager: ['inventory.transfer', 'inventory.transfer_restricted', 'inventory.adjust', 'layout.edit', 'catalog.edit'],
   supervisor: ['inventory.transfer', 'inventory.adjust', 'layout.edit'],
   paramedic: ['inventory.transfer'],
   emt: ['inventory.transfer'],

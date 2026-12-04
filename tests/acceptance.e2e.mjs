@@ -147,6 +147,17 @@ const m101 = await p2.locator('main').textContent()
 check('18. Data persists after reopening', m101.includes('16g IV catheter') && m101.includes('Zofran'))
 await p2.screenshot({ path: `${shots}/07-m101.png`, fullPage: true })
 
+// role rule: paramedics cannot pull from the Main Closet (restricted stockroom)
+await p2.locator('aside select').selectOption('emp-medic')
+await p2.goto(url.split('#')[0] + '#transfers')
+const fromMain = p2.locator('main button', { hasText: 'Main Closet' }).first()
+const fromM101 = p2.locator('main button', { hasText: 'M101' }).first()
+check('Paramedic: Main Closet locked as origin, M101 allowed', (await fromMain.isDisabled()) && !(await fromM101.isDisabled()) && (await fromMain.textContent()).includes('Supply managers only'))
+await p2.screenshot({ path: `${shots}/10-medic-transfer-locked.png` })
+await p2.goto(url.split('#')[0] + '#loc-loc-main')
+check('Paramedic: no "Transfer from here" on Main Closet', (await p2.getByRole('button', { name: 'Transfer from here' }).count()) === 0)
+await p2.locator('aside select').selectOption('emp-admin')
+
 // mobile + dark mode screenshots
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const mp = await phone.newPage()

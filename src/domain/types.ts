@@ -26,6 +26,8 @@ export interface Location {
   name: string
   kind: LocationKind
   archived: boolean
+  /** Stockroom: only roles with 'inventory.transfer_restricted' may transfer OUT of it. */
+  restricted: boolean
   sort: number
 }
 

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { api, useCan, useDb } from '../api/store'
+import { api, useCan, useDb, useMe } from '../api/store'
+import { canTransferFrom } from '../domain/ops'
 import { activeLocations, itemsAt, locationById, onHand, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { ID, Location } from '../domain/types'
@@ -20,10 +21,13 @@ type Step = 'pick' | 'scan' | 'done'
 export default function TransfersPage() {
   const db = useDb()
   const allowed = useCan('inventory.transfer')
+  const me = useMe()
+  const mayPull = (l: Location) => canTransferFrom(db, me.id, l)
   const [from, setFrom] = useState<ID | null>(() => {
     const p = preset
     preset = null
-    return p
+    const l = p ? locationById(db, p) : undefined
+    return l && mayPull(l) ? p : null
   })
   const [to, setTo] = useState<ID | null>(null)
   const [step, setStep] = useState<Step>('pick')
@@ -135,7 +139,7 @@ export default function TransfersPage() {
       <div>
         <PageHeader title="Transfers" subtitle="Move supplies between locations." />
         <Card className="p-4 sm:p-6">
-          <LocPicker label="1. From" locs={locs} value={from} onChange={(id) => { setFrom(id); if (id === to) setTo(null) }} />
+          <LocPicker label="1. From" locs={locs} value={from} locked={(l) => !mayPull(l)} onChange={(id) => { setFrom(id); if (id === to) setTo(null) }} />
           <div className="my-5" />
           <LocPicker label="2. To" locs={locs} value={to} disabled={from} onChange={setTo} />
           <Button variant="primary" size="lg" className="mt-6 w-full" disabled={!from || !to} onClick={() => { reset(); setStep('scan') }}>
@@ -272,7 +276,7 @@ function groupItems(db: ReturnType<typeof useDb>, ids: ID[]) {
   return [...m.values()]
 }
 
-function LocPicker({ label, locs, value, onChange, disabled }: { label: string; locs: Location[]; value: ID | null; onChange: (id: ID) => void; disabled?: ID | null }) {
+function LocPicker({ label, locs, value, onChange, disabled, locked }: { label: string; locs: Location[]; value: ID | null; onChange: (id: ID) => void; disabled?: ID | null; locked?: (l: Location) => boolean }) {
   return (
     <div>
       <div className="mb-2 font-bold">{label}</div>
@@ -280,12 +284,17 @@ function LocPicker({ label, locs, value, onChange, disabled }: { label: string; 
         {locs.map((l) => (
           <button
             key={l.id}
-            disabled={l.id === disabled}
+            disabled={l.id === disabled || !!locked?.(l)}
+            title={locked?.(l) ? 'Only supply managers and administrators can transfer out of this location' : undefined}
             onClick={() => onChange(l.id)}
             className={`flex min-h-14 items-center gap-2 rounded-xl px-3 text-left font-semibold ring-1 transition disabled:opacity-30 ${value === l.id ? 'bg-red-700 text-white ring-red-700' : 'bg-white ring-slate-300 hover:ring-red-400 dark:bg-slate-800 dark:ring-slate-600'}`}
           >
             <Icon name={l.kind === 'ambulance' ? 'ambulance' : 'closet'} className="size-6 shrink-0" />
-            <span className="truncate">{l.name}</span>
+            <span className="min-w-0">
+              <span className="block truncate">{l.name}</span>
+              {locked?.(l) && <span className="block text-xs font-normal">Supply managers only</span>}
+            </span>
+            {locked?.(l) && <Icon name="lock" className="ml-auto size-4 shrink-0" />}
           </button>
         ))}
       </div>

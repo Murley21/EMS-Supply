@@ -27,14 +27,14 @@ export async function initStore(b?: Backend) {
     backend = new LocalStorageBackend() // preview store unreachable: fall back to this device
     loaded = await backend.load()
   }
-  if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = loaded
+  if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
   else {
     state = createSeed()
     await backend.save(state)
   }
   backend.watch?.((remote) => {
     if (remote.schemaVersion !== SCHEMA_VERSION) return
-    state = remote
+    state = upgrade(remote)
     emit()
   })
   try {
@@ -55,6 +55,12 @@ function commit(next: DbState) {
 function subscribe(l: () => void) {
   listeners.add(l)
   return () => listeners.delete(l)
+}
+
+/** Fills in fields added after data was first saved (keeps existing data). */
+function upgrade(s: DbState): DbState {
+  for (const l of s.locations) if (l.restricted === undefined) l.restricted = l.id === 'loc-main'
+  return s
 }
 
 export function useDb(): DbState {
@@ -104,7 +110,7 @@ export const api = {
   saveProduct: (p: Product) => run((s) => ops.saveProduct(s, userId, p)),
   updateStock: (stockId: ID, patch: { min?: number; max?: number; binBarcode?: string }) => run((s) => ops.updateStock(s, userId, stockId, patch)),
   addProductToLocation: (locationId: ID, productId: ID) => run((s) => ops.addProductToLocation(s, userId, locationId, productId)),
-  saveLocation: (loc: { id?: ID; name: string; kind: Location['kind'] }) => run((s) => ops.saveLocation(s, userId, loc)),
+  saveLocation: (loc: { id?: ID; name: string; kind: Location['kind']; restricted?: boolean }) => run((s) => ops.saveLocation(s, userId, loc)),
   setLocationArchived: (id: ID, archived: boolean) => run((s) => ops.setLocationArchived(s, userId, id, archived)),
   setEmployeeRole: (id: ID, role: Employee['role']) => run((s) => ops.setEmployeeRole(s, userId, id, role)),
   resetDemoData: () => run((s) => ops.resetDemoData(s, userId)),

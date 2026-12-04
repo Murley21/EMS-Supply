@@ -34,12 +34,21 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] Supabase schema with RLS, department isolation, atomic transfer/adjust functions,
       append-only history — written and tested on local Postgres, **not deployed**
 
-## Phase 2 — next
-- [ ] Supabase project + real login (needs owner authorization; free tier)
+## Owner decisions (2026-12-04)
+- **Expired medications:** transfers are ALLOWED with a red warning (MICUs sometimes carry
+  expired meds during shortages). Do not block.
+- **Main Closet is a restricted stockroom:** only Supply managers and Administrators can
+  transfer OUT of it. Anyone with transfer permission can transfer INTO it. Admins can mark
+  any location restricted (Administration → Locations → Edit). ✅ built + tested.
+- **Login is ON HOLD.** Keep the demo-user picker; build a working prototype first.
+  Supabase/auth comes later, only when the owner says so.
+
+## Phase 2 — next (login deferred)
 - [ ] Receiving workflow (GS1 auto-fill, reuse lot/exp, QR label batch printing, POs, partials)
 - [ ] Daily ambulance checkoffs (follow layout order; count / scan / confirm per item)
 - [ ] Bulk-supply lot/expiration capture
 - [ ] Printable label sheets
+- [ ] (Deferred by owner) Supabase project + real login
 ## Phase 3
 - [ ] Replenishment requests & proposed POs, approvals, export (Bound Tree integration only with real access)
 - [ ] Narcotics module (demo only), dual authentication
@@ -48,9 +57,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 Native iOS/Android (Expo), Face ID, push notifications, offline sync, RFID, multi-department subscriptions.
 
 ## Open questions for the owner
-1. Should transferring an **expired** medication be blocked, or allowed with a warning (current)?
-2. Should paramedics/EMTs be allowed to transfer **out of the Main Closet**, or only supply managers?
-3. GitHub: which private repository should this be pushed to? (Not yet pushed — see below.)
+1. GitHub: which private repository should this be pushed to? (Not yet pushed — see below.)
 
 ## GitHub status
 Code is committed in a local git repo in the Claude session. **Not yet pushed**: this

@@ -35,7 +35,7 @@ export function createSeed(today = todayLocal()): DbState {
     ['loc-m101', 'M101', 'ambulance'],
     ['loc-m102', 'M102', 'ambulance'],
     ['loc-m103', 'M103', 'ambulance'],
-  ].map(([id, name, kind], i) => ({ id, name, kind: kind as Location['kind'], departmentId: DEPT, archived: false, sort: i }))
+  ].map(([id, name, kind], i) => ({ id, name, kind: kind as Location['kind'], departmentId: DEPT, archived: false, restricted: id === 'loc-main', sort: i }))
 
   const products: Product[] = [
     product({ id: 'prod-iv16', name: '16g IV catheter', category: 'IV supplies', tracking: 'bulk', manufacturer: 'Demo Medical Co.', manufacturerPart: 'DM-IV16', vendorItem: 'DEMO-1016', unitCost: 2.15, packageQty: 50, caseQty: 200 }),

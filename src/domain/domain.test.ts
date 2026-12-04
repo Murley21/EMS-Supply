@@ -7,6 +7,7 @@ import { createSeed } from './seed'
 
 const ADMIN = 'emp-admin'
 const MEDIC = 'emp-medic'
+const SUPPLY = 'emp-supply'
 const AUDITOR = 'emp-audit'
 let n = 0
 const rid = () => `req-${++n}`
@@ -71,23 +72,35 @@ describe('acceptance: bulk transfer by bin barcode', () => {
     expect(r.kind).toBe('bulk')
     if (r.kind !== 'bulk') return
     expect(r.product.id).toBe('prod-iv16')
-    s = transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 5 }], itemIds: [] })
+    s = transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 5 }], itemIds: [] })
     expect(onHand(s, 'loc-main', 'prod-iv16')).toBe(95)
     expect(onHand(s, 'loc-m101', 'prod-iv16')).toBe(5)
   })
 
   it('prevents negative inventory and duplicate requests', () => {
     let s = createSeed()
-    expect(() => transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 101 }], itemIds: [] })).toThrow(/Only 100/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 101 }], itemIds: [] })).toThrow(/Only 100/)
     const id = rid()
-    s = transfer(s, { requestId: id, employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })
-    expect(() => transfer(s, { requestId: id, employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/already/)
+    s = transfer(s, { requestId: id, employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })
+    expect(() => transfer(s, { requestId: id, employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/already/)
     expect(onHand(s, 'loc-main', 'prod-iv16')).toBe(99)
   })
 
   it('blocks bulk quantity entry for medications', () => {
     const s = createSeed()
-    expect(() => transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-zofran', qty: 5 }], itemIds: [] })).toThrow(/individually/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-zofran', qty: 5 }], itemIds: [] })).toThrow(/individually/)
+  })
+
+  it('only supply managers/admins can transfer out of the Main Closet', () => {
+    let s = createSeed()
+    expect(() => transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/Only supply managers/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: 'emp-emt', fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/Only supply managers/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: 'emp-sup', fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/Only supply managers/)
+    s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 10 }], itemIds: [] })
+    // paramedics can still move stock between other locations, and INTO the Main Closet
+    s = transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-m101', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-iv16', qty: 4 }], itemIds: [] })
+    s = transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-m101', toLocationId: 'loc-main', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })
+    expect([onHand(s, 'loc-main', 'prod-iv16'), onHand(s, 'loc-m101', 'prod-iv16'), onHand(s, 'loc-m102', 'prod-iv16')]).toEqual([91, 5, 4])
   })
 
   it('blocks read-only auditors', () => {
@@ -99,7 +112,7 @@ describe('acceptance: bulk transfer by bin barcode', () => {
     const s = createSeed()
     const vial = itemsAt(s, 'loc-main', 'prod-zofran')[0]
     expect(() =>
-      transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 5 }, { productId: 'prod-nc', qty: 999 }], itemIds: [vial.id] }),
+      transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 5 }, { productId: 'prod-nc', qty: 999 }], itemIds: [vial.id] }),
     ).toThrow()
     expect(onHand(s, 'loc-main', 'prod-iv16')).toBe(100)
     expect(s.items.find((i) => i.id === vial.id)!.locationId).toBe('loc-main')
@@ -113,7 +126,7 @@ describe('acceptance: individual medication transfer', () => {
     const before = { ...vial }
     const r = resolveScan(s, vial.uid, 'loc-main')
     expect(r.kind).toBe('item')
-    s = transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [], itemIds: [vial.id] })
+    s = transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [], itemIds: [vial.id] })
     const after = s.items.find((i) => i.id === vial.id)!
     expect(after.locationId).toBe('loc-m101')
     expect(after.uid).toBe(before.uid)
@@ -122,10 +135,10 @@ describe('acceptance: individual medication transfer', () => {
     expect(onHand(s, 'loc-main', 'prod-zofran')).toBe(29)
     expect(onHand(s, 'loc-m101', 'prod-zofran')).toBe(1)
     // second attempt from Main Closet fails: the vial is not there anymore
-    expect(() => transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [], itemIds: [vial.id] })).toThrow(/not at Main Closet/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [], itemIds: [vial.id] })).toThrow(/not at Main Closet/)
     // duplicate scan in a single transfer
     const v2 = itemsAt(s, 'loc-main', 'prod-zofran')[0]
-    expect(() => transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [], itemIds: [v2.id, v2.id] })).toThrow(/more than once/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [], itemIds: [v2.id, v2.id] })).toThrow(/more than once/)
   })
 
   it('product-level scan of a medication does not allow bulk entry', () => {

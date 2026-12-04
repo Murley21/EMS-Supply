@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useCan, useDb } from '../api/store'
+import { useCan, useDb, useMe } from '../api/store'
+import { canTransferFrom } from '../domain/ops'
 import { itemsAt, layoutOf, locationById, locationSummary, onHand, productById } from '../domain/queries'
 import type { Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
@@ -14,6 +15,7 @@ export default function LocationPage({ route }: { route: string }) {
   const locationId = route.replace(/^(loc|layout)-/, '')
   const db = useDb()
   const canLayout = useCan('layout.edit')
+  const me = useMe()
   const [detail, setDetail] = useState<Stock | null>(null)
   const loc = locationById(db, locationId)
 
@@ -32,7 +34,7 @@ export default function LocationPage({ route }: { route: string }) {
         subtitle={`${loc.kind === 'ambulance' ? 'Ambulance' : 'Supply closet'} · ${sum.units} units · ${sum.products} products · ${sum.sections} sections`}
         actions={
           <>
-            <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>
+            {canTransferFrom(db, me.id, loc) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
             {canLayout && <Button variant="primary" icon="edit" onClick={() => go(`layout-${loc.id}`)}>Edit layout</Button>}
           </>
         }

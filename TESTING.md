@@ -3,9 +3,9 @@
 ## Automated tests (all passing as of 2026-12-04)
 | Command | What it checks | Result |
 |---|---|---|
-| `npm test` | 18 unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 18/18 pass |
-| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 15/15 checks pass |
-| `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history | 12/12 pass |
+| `npm test` | 18 unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 19/19 pass |
+| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 17/17 checks pass |
+| `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history | 14/14 pass |
 
 ## Manual test script (your acceptance tests)
 1. Open the preview → Dashboard shows six location cards.
@@ -16,6 +16,7 @@
 7. Drag one supply above another inside the same section.
 8. **Save layout**; leave and come back → order is kept.
 9. Tap **16g IV catheter** → **Assign Barcode** → *Photo* (iPhone camera) or *Simulate*.
+(Steps 10–17 need an Administrator or Supply manager — only they can pull from the Main Closet.)
 10–12. **Transfer from here** → To **M101** → Start scanning → **Scan item** → choose the
     bin (or photograph it) → press **5** → Add to transfer.
 14–15. Still scanning: choose a **Zofran unit** (Simulate tab, or photograph its QR label
@@ -41,5 +42,6 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 - Bulk-supply lot/expiration tracking is stored as a setting but not yet captured
   (arrives with Receiving in Phase 2).
 - Receiving, Daily Checkoffs, Purchasing, Narcotics show "Not built yet" pages.
-- Transferring an **expired** medication is allowed with a red warning (see open
-  question in PROGRESS.md).
+- Transferring an **expired** medication is allowed with a red warning — by design (owner decision).
+- Only Supply managers / Administrators can transfer out of the Main Closet. To test as a
+  paramedic, pick "Riley Medic" in the Demo user menu: Main Closet shows a lock.

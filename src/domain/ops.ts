@@ -13,6 +13,12 @@ import { newId } from './util'
 
 export class OpError extends Error {}
 
+/** Can this employee transfer out of this location? */
+export function canTransferFrom(s: DbState, employeeId: ID, loc: Location): boolean {
+  const e = s.employees.find((x) => x.id === employeeId)
+  return !!e && can(e.role, 'inventory.transfer') && (!loc.restricted || can(e.role, 'inventory.transfer_restricted'))
+}
+
 function actor(s: DbState, employeeId: ID, perm?: Permission): Employee {
   const e = s.employees.find((x) => x.id === employeeId && x.active)
   if (!e) throw new OpError('Unknown or inactive employee.')
@@ -64,6 +70,7 @@ export function transfer(prev: DbState, inp: TransferInput): DbState {
   if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('This transfer was already completed.')
   const from = activeLoc(s, inp.fromLocationId)
   const to = activeLoc(s, inp.toLocationId)
+  if (!canTransferFrom(s, inp.employeeId, from)) throw new OpError(`Only supply managers and administrators can transfer out of ${from.name}.`)
   if (from.id === to.id) throw new OpError('Origin and destination must be different.')
 
   // Merge duplicate bulk lines for the same product
@@ -271,15 +278,16 @@ export function addProductToLocation(prev: DbState, employeeId: ID, locationId: 
 
 // ---------------------------------------------------------------- locations & admin
 
-export function saveLocation(prev: DbState, employeeId: ID, loc: { id?: ID; name: string; kind: Location['kind'] }): DbState {
+export function saveLocation(prev: DbState, employeeId: ID, loc: { id?: ID; name: string; kind: Location['kind']; restricted?: boolean }): DbState {
   const s = structuredClone(prev)
   actor(s, employeeId, 'locations.manage')
   const name = loc.name.trim()
   if (!name) throw new OpError('Location name is required.')
   if (s.locations.some((x) => x.id !== loc.id && !x.archived && x.name.toLowerCase() === name.toLowerCase())) throw new OpError('A location with that name already exists.')
   const ex = loc.id ? s.locations.find((x) => x.id === loc.id) : undefined
-  if (ex) Object.assign(ex, { name, kind: loc.kind })
-  else s.locations.push({ id: newId(), departmentId: s.department.id, name, kind: loc.kind, archived: false, sort: Math.max(0, ...s.locations.map((x) => x.sort)) + 1 })
+  const restricted = loc.restricted ?? ex?.restricted ?? false
+  if (ex) Object.assign(ex, { name, kind: loc.kind, restricted })
+  else s.locations.push({ id: newId(), departmentId: s.department.id, name, kind: loc.kind, archived: false, restricted, sort: Math.max(0, ...s.locations.map((x) => x.sort)) + 1 })
   audit(s, employeeId, ex ? 'location.update' : 'location.create', name)
   return s
 }

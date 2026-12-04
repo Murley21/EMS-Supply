@@ -62,6 +62,7 @@ create table locations (
   name text not null,
   kind text not null check (kind in ('closet','ambulance')),
   archived boolean not null default false,
+  restricted boolean not null default false,   -- stockroom: only 'inventory.transfer_restricted' may transfer out
   sort int not null default 0
 );
 create unique index locations_name_active on locations(department_id, lower(name)) where not archived;
@@ -227,6 +228,9 @@ begin
   if not exists (select 1 from locations where id = p_from and department_id = me.department_id and not archived)
      or not exists (select 1 from locations where id = p_to and department_id = me.department_id and not archived) then
     raise exception 'Location not found.';
+  end if;
+  if (select restricted from locations where id = p_from) and not app_can('inventory.transfer_restricted') then
+    raise exception 'Only supply managers and administrators can transfer out of this location.';
   end if;
 
   -- idempotency: the same request can only ever apply once
