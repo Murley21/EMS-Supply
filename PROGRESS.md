@@ -1,4 +1,4 @@
-# Progress
+# Progress — EMS-Supply
 
 _Last updated: 2026-12-04_
 
@@ -43,14 +43,27 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - **Login is ON HOLD.** Keep the demo-user picker; build a working prototype first.
   Supabase/auth comes later, only when the owner says so.
 
-## Phase 2 — next (login deferred)
-- [ ] Receiving workflow (GS1 auto-fill, reuse lot/exp, QR label batch printing, POs, partials)
-- [ ] Daily ambulance checkoffs (follow layout order; count / scan / confirm per item)
+## Phase 2 — Receiving & Daily Checkoffs (login deferred)
+- [x] Receiving: pick location + packing-slip reference; scan or add without scanning; bulk
+      quantities with package/case buttons; medications registered unit-by-unit with lot +
+      expiration (remembered for the next batch); GS1 DataMatrix auto-fills lot/exp/serial;
+      unknown barcode → assign to a product; choose shelf section; QR labels for every new
+      unit with a Print button. Supply managers/admins only.
+- [x] Daily ambulance checkoffs: checklist follows the saved layout order; per-item mode
+      (count / scan each unit / confirm present / skip) set in Configure; expired units flagged;
+      damaged + notes; equipment readiness list (OK / Problem with required note); typed
+      signature + certification; saved history with detail view.
+- [x] Replenishment requests created from checkoff shortages (editable quantities); supply
+      manager can open a pre-filled transfer from Main Closet, mark filled, or cancel.
+- [x] Dashboard: "Checkoffs not done today", "Open replenishment requests", "Checkoff due" badges.
+- [x] Supabase schema: checkoffs (append-only), replenishment_requests, receive_inventory()
+      function, check_mode + equipment_checks columns — tested locally, **not deployed**.
+- [ ] Purchase orders / partial receipts against a PO (Phase 3, with Purchasing)
 - [ ] Bulk-supply lot/expiration capture
-- [ ] Printable label sheets
+- [ ] Printable full-page label sheets (current: on-screen QR grid + browser print)
 - [ ] (Deferred by owner) Supabase project + real login
 ## Phase 3
-- [ ] Replenishment requests & proposed POs, approvals, export (Bound Tree integration only with real access)
+- [ ] Proposed POs from replenishment requests, approvals, export (Bound Tree integration only with real access)
 - [ ] Narcotics module (demo only), dual authentication
 - [ ] Full report set with filters
 ## Future
@@ -60,5 +73,6 @@ Native iOS/Android (Expo), Face ID, push notifications, offline sync, RFID, mult
 1. GitHub: which private repository should this be pushed to? (Not yet pushed — see below.)
 
 ## GitHub status
-Code is committed in a local git repo in the Claude session. **Not yet pushed**: this
-session had no GitHub access. Once GitHub is connected, push to the owner's private repo.
+Code is committed in a local git repo in the Claude session. **Not yet pushed**: GitHub is
+linked but the Claude GitHub app can't see any repository yet. Owner to create a private
+repo named `EMS-Supply` and install the Claude GitHub app on it. Once GitHub is connected, push to the owner's private repo.

@@ -11,6 +11,7 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
   const db = useDb()
   const canCatalog = useCan('catalog.edit')
   const canAdjust = useCan('inventory.adjust')
+  const canLayout = useCan('layout.edit')
   const st = stock ? db.stock.find((x) => x.id === stock.id) ?? null : null
   const [min, setMin] = useState('0')
   const [max, setMax] = useState('0')
@@ -67,6 +68,15 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
             </div>
           </div>
         )}
+
+        <Field label="Daily checkoff" hint="How this item is verified on the daily checklist for this location.">
+          <select className={`${inputCls} sm:max-w-xs`} value={st.checkMode} disabled={!canLayout} onChange={(e) => done(api.setCheckMode(st.id, e.target.value as Stock['checkMode']), 'Checkoff setting saved')}>
+            {p.tracking === 'bulk' && <option value="count">Count quantity</option>}
+            {p.tracking === 'individual' && <option value="scan">Scan each unit</option>}
+            <option value="confirm">Confirm present</option>
+            <option value="skip">Not on checklist</option>
+          </select>
+        </Field>
 
         {p.tracking === 'bulk' && canAdjust && <Button icon="edit" onClick={() => setAdjust(true)}>Adjust quantity (count correction)</Button>}
 

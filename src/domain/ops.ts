@@ -7,9 +7,10 @@
 
 import { can, type Permission } from './permissions'
 import { productsUsingCode } from './scan'
-import { createSeed } from './seed'
-import type { DbState, Employee, ID, Location, Product, Stock, Transaction, TxLine } from './types'
-import { newId } from './util'
+import { createSeed, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode } from './seed'
+import { lineStatus, minFor } from './checkoff'
+import type { CheckMode, CheckoffLine, DbState, Employee, ID, Location, Product, Stock, Transaction, TxLine } from './types'
+import { newId, newItemUid } from './util'
 
 export class OpError extends Error {}
 
@@ -46,7 +47,8 @@ function ensureStock(s: DbState, locationId: ID, productId: ID): Stock {
   let st = s.stock.find((x) => x.locationId === locationId && x.productId === productId)
   if (!st) {
     const sorts = s.stock.filter((x) => x.locationId === locationId).map((x) => x.sort)
-    st = { id: newId(), locationId, productId, sectionId: null, sort: sorts.length ? Math.max(...sorts) + 1 : 0, qty: 0, min: 0, max: 0, binBarcode: '' }
+    const p = s.products.find((x) => x.id === productId)
+    st = { id: newId(), locationId, productId, sectionId: null, sort: sorts.length ? Math.max(...sorts) + 1 : 0, qty: 0, min: 0, max: 0, binBarcode: '', checkMode: p ? defaultCheckMode(p) : 'count' }
     s.stock.push(st)
   }
   return st
@@ -287,7 +289,7 @@ export function saveLocation(prev: DbState, employeeId: ID, loc: { id?: ID; name
   const ex = loc.id ? s.locations.find((x) => x.id === loc.id) : undefined
   const restricted = loc.restricted ?? ex?.restricted ?? false
   if (ex) Object.assign(ex, { name, kind: loc.kind, restricted })
-  else s.locations.push({ id: newId(), departmentId: s.department.id, name, kind: loc.kind, archived: false, restricted, sort: Math.max(0, ...s.locations.map((x) => x.sort)) + 1 })
+  else s.locations.push({ id: newId(), departmentId: s.department.id, name, kind: loc.kind, archived: false, restricted, equipmentChecks: loc.kind === 'ambulance' ? [...DEFAULT_AMBULANCE_EQUIPMENT] : [], sort: Math.max(0, ...s.locations.map((x) => x.sort)) + 1 })
   audit(s, employeeId, ex ? 'location.update' : 'location.create', name)
   return s
 }
@@ -322,5 +324,173 @@ export function resetDemoData(prev: DbState, employeeId: ID): DbState {
   actor(prev, employeeId, 'data.reset')
   const s = createSeed()
   audit(s, employeeId, 'data.reset', 'Fictional test data reset')
+  return s
+}
+
+// ---------------------------------------------------------------- receiving
+
+export interface ReceiveUnits {
+  productId: ID
+  count: number // how many units share this lot/expiration
+  lot: string
+  expiration: string // YYYY-MM-DD
+  serial: string // only when count === 1
+  manufacturerBarcode: string
+}
+
+export interface ReceiveInput {
+  requestId: ID
+  employeeId: ID
+  locationId: ID
+  reference: string // packing slip / invoice #
+  bulk: { productId: ID; qty: number }[]
+  units: ReceiveUnits[]
+  placements: Record<ID, ID> // productId → sectionId (only used if not yet placed here)
+}
+
+const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().startsWith(d)
+
+/** Receive a shipment. Every medication unit gets its own record and QR label id. */
+export function receive(prev: DbState, inp: ReceiveInput): DbState {
+  const s = structuredClone(prev)
+  actor(s, inp.employeeId, 'inventory.receive')
+  if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('This shipment was already received.')
+  const loc = activeLoc(s, inp.locationId)
+  if (!inp.bulk.length && !inp.units.length) throw new OpError('Nothing to receive.')
+
+  const bulk = new Map<ID, number>()
+  for (const b of inp.bulk) {
+    const p = s.products.find((x) => x.id === b.productId)
+    if (!p) throw new OpError('Product not found.')
+    if (p.tracking !== 'bulk') throw new OpError(`${p.name} is tracked per unit — register each unit.`)
+    if (!Number.isInteger(b.qty) || b.qty <= 0) throw new OpError('Quantities must be whole numbers greater than zero.')
+    bulk.set(p.id, (bulk.get(p.id) ?? 0) + b.qty)
+  }
+  const serials = new Set<string>()
+  for (const u of inp.units) {
+    const p = s.products.find((x) => x.id === u.productId)
+    if (!p) throw new OpError('Product not found.')
+    if (p.tracking !== 'individual') throw new OpError(`${p.name} is a bulk item — enter a quantity instead.`)
+    if (!Number.isInteger(u.count) || u.count <= 0 || u.count > 500) throw new OpError('Unit count must be between 1 and 500.')
+    if (p.trackExpiration && !u.expiration) throw new OpError(`${p.name}: expiration date is required.`)
+    if (u.expiration && !isDate(u.expiration)) throw new OpError(`${p.name}: invalid expiration date.`)
+    if (p.trackLot && !u.lot.trim()) throw new OpError(`${p.name}: lot number is required.`)
+    if (u.serial.trim()) {
+      if (u.count !== 1) throw new OpError('A serial number identifies exactly one unit.')
+      const key = `${p.id}|${u.serial.trim()}`
+      if (serials.has(key) || s.items.some((i) => i.productId === p.id && i.serial === u.serial.trim())) throw new OpError(`${p.name} serial ${u.serial} is already registered.`)
+      serials.add(key)
+    }
+  }
+  for (const [pid, sid] of Object.entries(inp.placements)) {
+    if (sid && !s.sections.some((c) => c.id === sid && c.locationId === loc.id)) throw new OpError('Storage section not found at this location.')
+    void pid
+  }
+
+  // --- apply
+  const lines: TxLine[] = []
+  const place = (productId: ID) => {
+    const st = ensureStock(s, loc.id, productId)
+    const sid = inp.placements[productId]
+    if (sid && !st.sectionId) st.sectionId = sid
+    return st
+  }
+  for (const [productId, qty] of bulk) {
+    place(productId).qty += qty
+    lines.push({ productId, qty, itemIds: [] })
+  }
+  const uids = new Set(s.items.map((i) => i.uid))
+  const now = new Date().toISOString()
+  const byProduct = new Map<ID, ID[]>()
+  for (const u of inp.units) {
+    place(u.productId)
+    for (let i = 0; i < u.count; i++) {
+      const uid = newItemUid(uids)
+      uids.add(uid)
+      const id = newId()
+      s.items.push({ id, uid, productId: u.productId, locationId: loc.id, status: 'in_stock', lot: u.lot.trim(), expiration: u.expiration, serial: u.serial.trim(), manufacturerBarcode: u.manufacturerBarcode.trim(), rfidEpc: null, receivedAt: now })
+      byProduct.set(u.productId, [...(byProduct.get(u.productId) ?? []), id])
+    }
+  }
+  for (const [productId, ids] of byProduct) lines.push({ productId, qty: ids.length, itemIds: ids })
+  s.transactions.push({ id: newId(), requestId: inp.requestId, type: 'receive', at: now, employeeId: inp.employeeId, fromLocationId: null, toLocationId: loc.id, lines, reason: inp.reference.trim() ? `Ref ${inp.reference.trim()}` : '' })
+  return s
+}
+
+// ---------------------------------------------------------------- daily checkoffs
+
+export interface CheckoffInput {
+  id: ID
+  employeeId: ID
+  locationId: ID
+  startedAt: string
+  signature: string
+  lines: CheckoffLine[]
+  equipment: { name: string; ok: boolean; note: string }[]
+  notes: string
+  replenish: { productId: ID; qty: number }[]
+}
+
+export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
+  const s = structuredClone(prev)
+  actor(s, inp.employeeId, 'checkoff.perform')
+  if (s.checkoffs.some((c) => c.id === inp.id)) throw new OpError('This checkoff was already submitted.')
+  const loc = activeLoc(s, inp.locationId)
+  if (!inp.signature.trim()) throw new OpError('Sign the checkoff by typing your full name.')
+  for (const l of inp.lines) {
+    if (!s.products.some((p) => p.id === l.productId)) throw new OpError('Unknown product on checklist.')
+    if (!Number.isInteger(l.found) || l.found < 0) throw new OpError('Counts must be whole numbers, zero or more.')
+    for (const id of l.scannedItemIds) {
+      const it = s.items.find((i) => i.id === id)
+      if (!it || it.locationId !== loc.id || it.status !== 'in_stock') throw new OpError('A scanned unit is not at this location.')
+    }
+    if (new Set(l.scannedItemIds).size !== l.scannedItemIds.length) throw new OpError('A unit was scanned twice.')
+  }
+  for (const e of inp.equipment) if (!e.ok && !e.note.trim()) throw new OpError(`Describe the problem with: ${e.name}`)
+  const lines = inp.lines.map((l) => ({ ...l, status: lineStatus(l, minFor(s, loc.id, l.productId)) }))
+  const now = new Date().toISOString()
+  const repl = inp.replenish.filter((r) => Number.isInteger(r.qty) && r.qty > 0)
+  let replenishmentId: ID | null = null
+  if (repl.length) {
+    replenishmentId = newId()
+    s.replenishments.push({ id: replenishmentId, locationId: loc.id, employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, lines: repl, status: 'open', closedAt: null, closedBy: null, note: '' })
+  }
+  s.checkoffs.push({ id: inp.id, locationId: loc.id, employeeId: inp.employeeId, startedAt: inp.startedAt, completedAt: now, signature: inp.signature.trim(), lines, equipment: inp.equipment, notes: inp.notes.trim(), replenishmentId })
+  const issues = lines.filter((l) => l.status !== 'ok').length + inp.equipment.filter((e) => !e.ok).length
+  audit(s, inp.employeeId, 'checkoff.complete', `${loc.name}: ${issues} issue(s)${repl.length ? `, replenishment requested (${repl.length} items)` : ''}`)
+  return s
+}
+
+export function setReplenishmentStatus(prev: DbState, employeeId: ID, id: ID, status: 'filled' | 'cancelled', note = ''): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'replenishment.manage')
+  const r = s.replenishments.find((x) => x.id === id)
+  if (!r) throw new OpError('Request not found.')
+  if (r.status !== 'open') throw new OpError('This request is already closed.')
+  Object.assign(r, { status, closedAt: new Date().toISOString(), closedBy: employeeId, note: note.trim() })
+  audit(s, employeeId, `replenishment.${status}`, s.locations.find((l) => l.id === r.locationId)?.name ?? '')
+  return s
+}
+
+export function setCheckMode(prev: DbState, employeeId: ID, stockId: ID, mode: CheckMode): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'layout.edit')
+  const st = s.stock.find((x) => x.id === stockId)
+  if (!st) throw new OpError('Not found.')
+  const p = s.products.find((x) => x.id === st.productId)
+  if (p?.tracking === 'individual' && mode === 'count') throw new OpError('Medications are checked by scanning each unit.')
+  if (p?.tracking === 'bulk' && mode === 'scan') throw new OpError('Bulk supplies are counted, not scanned unit by unit.')
+  st.checkMode = mode
+  return s
+}
+
+export function saveEquipmentChecks(prev: DbState, employeeId: ID, locationId: ID, names: string[]): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'layout.edit')
+  const loc = activeLoc(s, locationId)
+  const clean = names.map((n) => n.trim()).filter(Boolean)
+  if (new Set(clean.map((n) => n.toLowerCase())).size !== clean.length) throw new OpError('Each equipment check must be listed once.')
+  loc.equipmentChecks = clean
+  audit(s, employeeId, 'checkoff.equipment', `${loc.name}: ${clean.length} equipment checks`)
   return s
 }

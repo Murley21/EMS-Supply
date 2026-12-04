@@ -1,8 +1,22 @@
-import type { DbState, Item, Location, Product, Stock } from './types'
+import type { CheckMode, DbState, Item, Location, Product, Stock } from './types'
 import { addDays, newItemUid, todayLocal } from './util'
 
 // FICTIONAL demonstration data only. Lot numbers, dates and people are made up.
 export const SCHEMA_VERSION = 1
+
+/** Starting equipment readiness checks for ambulances (fully editable per unit). */
+export const DEFAULT_AMBULANCE_EQUIPMENT = [
+  'Cardiac monitor/defibrillator: powers on, self-test passed',
+  'Monitor batteries charged (spare present)',
+  'Suction unit: powers on, adequate suction',
+  'Main oxygen tank ≥ 1000 psi',
+  'Portable oxygen tanks full',
+  'Stretcher: operates, straps intact',
+  'Stair chair: operates',
+  'Radios and mobile data terminal working',
+]
+
+export const defaultCheckMode = (p: Pick<Product, 'tracking'>): CheckMode => (p.tracking === 'individual' ? 'scan' : 'count')
 const DEPT = 'dept-demo'
 
 function product(p: Partial<Product> & Pick<Product, 'id' | 'name' | 'category' | 'tracking'>): Product {
@@ -35,7 +49,7 @@ export function createSeed(today = todayLocal()): DbState {
     ['loc-m101', 'M101', 'ambulance'],
     ['loc-m102', 'M102', 'ambulance'],
     ['loc-m103', 'M103', 'ambulance'],
-  ].map(([id, name, kind], i) => ({ id, name, kind: kind as Location['kind'], departmentId: DEPT, archived: false, restricted: id === 'loc-main', sort: i }))
+  ].map(([id, name, kind], i) => ({ id, name, kind: kind as Location['kind'], departmentId: DEPT, archived: false, restricted: id === 'loc-main', equipmentChecks: kind === 'ambulance' ? [...DEFAULT_AMBULANCE_EQUIPMENT] : [], sort: i }))
 
   const products: Product[] = [
     product({ id: 'prod-iv16', name: '16g IV catheter', category: 'IV supplies', tracking: 'bulk', manufacturer: 'Demo Medical Co.', manufacturerPart: 'DM-IV16', vendorItem: 'DEMO-1016', unitCost: 2.15, packageQty: 50, caseQty: 200 }),
@@ -57,6 +71,7 @@ export function createSeed(today = todayLocal()): DbState {
     min: mins[p.id][0],
     max: mins[p.id][1],
     binBarcode: '',
+    checkMode: defaultCheckMode(p),
   }))
 
   // Medication batches: [product, count, lot, days until expiration]
@@ -106,6 +121,8 @@ export function createSeed(today = todayLocal()): DbState {
     stock,
     items,
     transactions: [],
+    checkoffs: [],
+    replenishments: [],
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
   }
 }

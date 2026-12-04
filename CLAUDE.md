@@ -1,6 +1,6 @@
 # CLAUDE.md — project instructions
 
-EMS inventory & operations platform (long-term goal: compete with Operative IQ).
+**EMS-Supply** — EMS inventory & operations platform (long-term goal: compete with Operative IQ).
 Owner: a firefighter/paramedic with deep EMS knowledge and limited programming
 experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromebook.
 
@@ -38,9 +38,12 @@ Future mobile: React Native + Expo sharing the same backend.
 - Routing: plain hash names (`#inventory`, `#loc-<id>`, `#layout-<id>`) — must stay
   plain names so they work inside the artifact preview.
 - Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
-  Checklists must follow `layoutOf()` order. Layout changes never touch quantities.
+  Checklists must follow `layoutOf()` order (`domain/checkoff.ts`). Layout changes never touch quantities.
 - Two tracking methods: `bulk` (stock.qty) and `individual` (one `Item` per unit
   with uid/lot/expiration/serial/rfidEpc). Bulk entry must never bypass unit scanning.
+
+- `useMe()` must subscribe to the demo user id (not read a module variable) or screens
+  won't re-render when the demo user changes.
 
 ## Commands
 - `npm run dev` — dev server · `npm test` — unit tests · `npm run test:e2e` — browser

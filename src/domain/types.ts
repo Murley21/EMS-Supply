@@ -28,6 +28,8 @@ export interface Location {
   archived: boolean
   /** Stockroom: only roles with 'inventory.transfer_restricted' may transfer OUT of it. */
   restricted: boolean
+  /** Equipment readiness checks on this location's daily checkoff (e.g. "Cardiac monitor"). */
+  equipmentChecks: string[]
   sort: number
 }
 
@@ -78,8 +80,13 @@ export interface Stock {
   qty: number // bulk only; ignored for individual products
   min: number
   max: number
-  binBarcode: string // barcode label on the physical bin (bulk)
+  binBarcode: string
+  /** How this item is verified on the daily checkoff. */
+  checkMode: CheckMode // barcode label on the physical bin (bulk)
 }
+
+/** count = enter a quantity; scan = scan every unit; confirm = present yes/no; skip = not on checklist */
+export type CheckMode = 'count' | 'scan' | 'confirm' | 'skip'
 
 export type ItemStatus = 'in_stock' | 'administered' | 'wasted' | 'disposed' | 'removed'
 
@@ -126,6 +133,48 @@ export interface AuditEntry {
   detail: string
 }
 
+export type CheckStatus = 'ok' | 'short' | 'missing' | 'expired' | 'damaged'
+
+export interface CheckoffLine {
+  productId: ID
+  sectionName: string
+  mode: CheckMode
+  expected: number // system on-hand when the check started
+  par: number // stock max (or min if no max)
+  found: number
+  status: CheckStatus
+  damaged: boolean
+  note: string
+  scannedItemIds: ID[]
+  expiredItemIds: ID[]
+}
+
+export interface Checkoff {
+  id: ID
+  locationId: ID
+  employeeId: ID
+  startedAt: string
+  completedAt: string
+  signature: string // typed full name
+  lines: CheckoffLine[]
+  equipment: { name: string; ok: boolean; note: string }[]
+  notes: string
+  replenishmentId: ID | null
+}
+
+export interface Replenishment {
+  id: ID
+  locationId: ID
+  employeeId: ID
+  createdAt: string
+  checkoffId: ID | null
+  lines: { productId: ID; qty: number }[]
+  status: 'open' | 'filled' | 'cancelled'
+  closedAt: string | null
+  closedBy: ID | null
+  note: string
+}
+
 export interface DbState {
   schemaVersion: number
   department: Department
@@ -137,6 +186,8 @@ export interface DbState {
   items: Item[]
   transactions: Transaction[]
   audit: AuditEntry[]
+  checkoffs: Checkoff[]
+  replenishments: Replenishment[]
 }
 
 export const ROLE_LABELS: Record<Role, string> = {

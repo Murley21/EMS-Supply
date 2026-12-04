@@ -11,9 +11,11 @@ import { Scanner, sourceLabel } from '../ui/Scanner'
 import { simSamples } from '../ui/samples'
 
 let preset: ID | null = null
-/** Lets the location page open Transfers with the origin pre-selected. */
-export function setTransferPreset(fromId: ID) {
+let presetTo: ID | null = null
+/** Lets other pages open Transfers with origin (and destination) pre-selected. */
+export function setTransferPreset(fromId: ID, toId?: ID) {
   preset = fromId
+  presetTo = toId ?? null
 }
 
 type Step = 'pick' | 'scan' | 'done'
@@ -29,7 +31,11 @@ export default function TransfersPage() {
     const l = p ? locationById(db, p) : undefined
     return l && mayPull(l) ? p : null
   })
-  const [to, setTo] = useState<ID | null>(null)
+  const [to, setTo] = useState<ID | null>(() => {
+    const t = presetTo
+    presetTo = null
+    return t
+  })
   const [step, setStep] = useState<Step>('pick')
   const [bulk, setBulk] = useState<Record<ID, number>>({})
   const [itemIds, setItemIds] = useState<ID[]>([])

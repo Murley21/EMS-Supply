@@ -194,7 +194,7 @@ export function Toaster() {
   }, [])
   return (
     <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-3" aria-live="polite">
-      {list.map((t) => (
+      {list.slice(-3).map((t) => (
         <div
           key={t.id}
           className={`pointer-events-auto flex max-w-md items-start gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-lg ${

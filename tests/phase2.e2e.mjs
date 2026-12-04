@@ -1,0 +1,147 @@
+// Browser tests for Receiving and Daily Checkoffs.
+// Usage: npm run build:single && node tests/phase2.e2e.mjs [url]
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import path from 'node:path'
+const { chromium } = createRequire(import.meta.url)('playwright')
+
+const url = (process.argv[2] ?? pathToFileURL(path.resolve('dist/index.html')).href).split('#')[0]
+const shots = path.resolve('tests/screenshots')
+mkdirSync(shots, { recursive: true })
+const results = []
+const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }
+
+const browser = await chromium.launch()
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+await page.goto(url)
+await page.evaluate(() => localStorage.clear())
+await page.reload()
+await page.getByRole('heading', { name: 'Locations' }).waitFor()
+const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')))
+const onHand = (s, loc, pid) => s.products.find((p) => p.id === pid).tracking === 'bulk'
+  ? (s.stock.find((x) => x.locationId === loc && x.productId === pid)?.qty ?? 0)
+  : s.items.filter((i) => i.locationId === loc && i.productId === pid && i.status === 'in_stock').length
+const asUser = (id) => page.locator('aside select').selectOption(id)
+const modal = () => page.getByRole('dialog')
+
+// ---------------------------------------------------------------- receiving
+await page.goto(url + '#receiving')
+await page.getByRole('button', { name: 'Add without scanning' }).click()
+await modal().getByRole('button', { name: /Adult nasal cannula/ }).click()
+await modal().getByRole('button', { name: '50', exact: true }).click()
+await modal().getByRole('button', { name: 'Add to shipment' }).click()
+
+await page.getByRole('button', { name: 'Add without scanning' }).click()
+await modal().getByRole('button', { name: /Zofran/ }).click()
+await modal().locator('input').nth(0).fill('ZF-TEST-9')
+await modal().locator('input[type=date]').fill('2028-05-31')
+await modal().getByRole('button', { name: '5', exact: true }).click()
+await modal().getByRole('button', { name: 'Add 5 units' }).click()
+
+await page.getByRole('button', { name: /More units of Zofran/ }).click()
+const reusedLot = await modal().locator('input').nth(0).inputValue()
+const reusedExp = await modal().locator('input[type=date]').inputValue()
+check('Receiving reuses lot and expiration for the next batch', reusedLot === 'ZF-TEST-9' && reusedExp === '2028-05-31', `${reusedLot} ${reusedExp}`)
+await modal().getByRole('button', { name: 'Add 1 unit' }).click()
+
+// GS1 DataMatrix for an unknown product code → assign to Zofran → lot/exp/serial auto-filled
+await page.getByRole('button', { name: 'Scan incoming item' }).click()
+await page.getByPlaceholder('Scan or type a barcode…').fill('(01)00312345678906(17)290131(10)GS1LOT(21)SN0042')
+await page.keyboard.press('Enter')
+await page.getByText('Unknown barcode').waitFor()
+await modal().getByRole('button', { name: /Zofran/ }).click()
+await page.getByText('SN SN0042').first().waitFor()
+check('GS1 barcode fills lot, expiration and serial', (await page.locator('main').textContent()).includes('Lot GS1LOT'))
+await page.screenshot({ path: `${shots}/11-receiving.png`, fullPage: true })
+await page.getByRole('button', { name: /Complete receiving/ }).click()
+await page.getByRole('heading', { name: 'Shipment received' }).waitFor()
+const labels = await page.locator('.print-area img').count()
+check('7 QR labels generated for 7 new units', labels === 7, `labels=${labels}`)
+await page.screenshot({ path: `${shots}/12-labels.png`, fullPage: true })
+let s = await db()
+check('Main Closet: nasal cannula 100, Zofran 37', onHand(s, 'loc-main', 'prod-nc') === 100 && onHand(s, 'loc-main', 'prod-zofran') === 37)
+const sn = s.items.find((i) => i.serial === 'SN0042')
+check('Serialized unit stored with its GS1 data', sn?.lot === 'GS1LOT' && sn?.expiration === '2029-01-31')
+
+// paramedic cannot receive
+await asUser('emp-medic')
+check('Paramedic cannot receive', (await page.getByText('Receiving is done by supply managers').count()) === 1)
+await asUser('emp-admin')
+
+// ---------------------------------------------------------------- stock M101 for the checkoff
+await page.goto(url + '#transfers')
+await page.locator('main button', { hasText: 'Main Closet' }).first().click()
+await page.locator('main button', { hasText: 'M101' }).nth(1).click()
+await page.getByRole('button', { name: /Start scanning/ }).click()
+await page.getByRole('button', { name: 'Add bulk item without scanning' }).click()
+await modal().getByRole('button', { name: /16g IV catheter/ }).click()
+await modal().getByRole('button', { name: '5', exact: true }).click()
+await modal().getByRole('button', { name: 'Add to transfer' }).click()
+await page.getByRole('button', { name: 'Simulate' }).click()
+const epis = page.getByRole('button', { name: /Unit: Epinephrine/ })
+await epis.nth(0).click()
+await epis.nth(1).click()
+await page.getByRole('button', { name: 'Done scanning' }).click()
+await page.getByRole('button', { name: /Review transfer/ }).click()
+await page.getByRole('button', { name: 'Complete transfer' }).click()
+await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
+
+// ---------------------------------------------------------------- checkoff as paramedic
+await asUser('emp-medic')
+await page.goto(url + '#dashboard')
+check('Dashboard shows checkoffs due', (await page.getByText('Checkoffs not done today').count()) === 1 && (await page.getByText('Checkoff due').count()) === 3)
+await page.goto(url + '#checkoffs')
+const m101 = page.locator('main .rounded-2xl', { has: page.getByText('M101', { exact: true }) }).first()
+await m101.getByRole('button', { name: 'Start checkoff' }).click()
+await page.getByRole('heading', { name: 'M101 checkoff' }).waitFor()
+await page.getByRole('button', { name: 'All 5 present' }).click()
+await page.getByRole('button', { name: /Scan units \(0\/2\)/ }).click()
+await page.getByRole('button', { name: 'Simulate' }).click()
+const units = page.getByRole('dialog').getByRole('button', { name: /Unit: Epinephrine/ })
+await units.nth(0).click()
+await units.nth(1).click()
+await units.nth(1).click() // duplicate scan is ignored
+await page.getByRole('button', { name: 'Done scanning' }).click()
+const okButtons = page.getByRole('button', { name: 'OK', exact: true })
+const n = await okButtons.count()
+for (let i = 0; i < n; i++) await okButtons.nth(i).click()
+await page.getByRole('button', { name: 'Problem' }).first().click()
+await page.getByPlaceholder('Describe the problem (required)').fill('Spare battery missing')
+await page.screenshot({ path: `${shots}/13-checkoff.png`, fullPage: true })
+await page.getByRole('button', { name: 'Review & sign' }).click()
+await page.screenshot({ path: `${shots}/14-checkoff-sign.png` })
+await modal().getByPlaceholder('Riley Medic').fill('Riley Medic')
+await modal().getByRole('checkbox').last().check()
+await modal().getByRole('button', { name: 'Complete checkoff' }).click()
+await page.getByRole('heading', { name: 'Daily Checkoffs' }).waitFor()
+s = await db()
+const c = s.checkoffs[0]
+check('Checkoff saved with signature, employee and time', c?.signature === 'Riley Medic' && c.employeeId === 'emp-medic' && !!c.completedAt)
+check('Checklist followed layout and scored lines', c.lines.length === 2 && c.lines.find((l) => l.productId === 'prod-iv16').status === 'ok' && c.lines.find((l) => l.productId === 'prod-epi').status === 'expired', JSON.stringify(c.lines.map((l) => [l.productId, l.status, l.found])))
+check('Equipment problem recorded', c.equipment.some((e) => !e.ok && e.note === 'Spare battery missing'))
+check('Replenishment request created for expired epi', s.replenishments.length === 1 && s.replenishments[0].lines[0].productId === 'prod-epi')
+check('M101 shows done today', (await m101.getByText(/^Done/).count()) === 1)
+
+// supply manager fills the request
+await asUser('emp-supply')
+await page.getByRole('button', { name: 'Mark filled' }).click()
+s = await db()
+check('Supply manager marks request filled', s.replenishments[0].status === 'filled')
+await page.screenshot({ path: `${shots}/15-checkoffs-overview.png`, fullPage: true })
+
+// phone view of a checkoff
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+const mp = await phone.newPage()
+await mp.goto(url + '#checkoff-loc-m102')
+await mp.getByRole('heading', { name: 'M102 checkoff' }).waitFor()
+await mp.screenshot({ path: `${shots}/16-phone-checkoff.png` })
+check('No page wider than phone screen', (await mp.evaluate(() => document.documentElement.scrollWidth)) <= 390)
+
+check('No JavaScript errors', errors.length === 0, errors.join(' | '))
+await browser.close()
+const failed = results.filter((r) => !r.ok).length
+console.log(`\n${results.length - failed}/${results.length} checks passed`)
+process.exit(failed ? 1 : 0)

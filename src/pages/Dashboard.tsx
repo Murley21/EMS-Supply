@@ -1,4 +1,5 @@
 import { useDb, useMe } from '../api/store'
+import { checkoffDoneToday } from '../domain/checkoff'
 import { activeLocations, expirationRows, locationSummary, lowStock } from '../domain/queries'
 import { fmtDate } from '../domain/util'
 import { go } from '../router'
@@ -12,6 +13,8 @@ export default function Dashboard() {
   const exp = expirationRows(db, 30)
   const expired = exp.filter((r) => r.days < 0)
   const soon = exp.filter((r) => r.days >= 0)
+  const due = locs.filter((l) => l.kind === 'ambulance' && !checkoffDoneToday(db, l.id))
+  const openRepl = db.replenishments.filter((r) => r.status === 'open')
 
   return (
     <div className="space-y-6">
@@ -26,11 +29,12 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <Stat label="Below minimum" value={low.length} tone={low.length ? 'amber' : 'green'} onClick={() => document.getElementById('low')?.scrollIntoView({ behavior: 'smooth' })} />
         <Stat label="Expired units" value={expired.length} tone={expired.length ? 'red' : 'green'} onClick={() => go('expirations')} />
         <Stat label="Expiring ≤ 30 days" value={soon.length} tone={soon.length ? 'amber' : 'green'} onClick={() => go('expirations')} />
-        <Stat label="Open replenishment / checkoffs" value="—" tone="slate" sub="Coming in Phase 2–3" />
+        <Stat label="Checkoffs not done today" value={due.length} tone={due.length ? 'red' : 'green'} sub={due.map((l) => l.name).join(', ') || 'All units checked'} onClick={() => go('checkoffs')} />
+        <Stat label="Open replenishment requests" value={openRepl.length} tone={openRepl.length ? 'amber' : 'green'} onClick={() => go('checkoffs')} />
       </div>
 
       <section>
@@ -59,7 +63,8 @@ export default function Dashboard() {
                     {s.low > 0 && <Badge tone="amber">{s.low} low</Badge>}
                     {s.expired > 0 && <Badge tone="red">{s.expired} expired</Badge>}
                     {s.expiringSoon > 0 && <Badge tone="amber">{s.expiringSoon} exp ≤30d</Badge>}
-                    {!s.low && !s.expired && !s.expiringSoon && <Badge tone="green">OK</Badge>}
+                    {l.kind === 'ambulance' && !checkoffDoneToday(db, l.id) && <Badge tone="red">Checkoff due</Badge>}
+                    {!s.low && !s.expired && !s.expiringSoon && (l.kind !== 'ambulance' || checkoffDoneToday(db, l.id)) && <Badge tone="green">OK</Badge>}
                   </div>
                 </div>
               </button>

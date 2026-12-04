@@ -63,6 +63,7 @@ create table locations (
   kind text not null check (kind in ('closet','ambulance')),
   archived boolean not null default false,
   restricted boolean not null default false,   -- stockroom: only 'inventory.transfer_restricted' may transfer out
+  equipment_checks text[] not null default '{}', -- equipment readiness items on the daily checkoff
   sort int not null default 0
 );
 create unique index locations_name_active on locations(department_id, lower(name)) where not archived;
@@ -119,6 +120,7 @@ create table stock (
   min_qty int not null default 0 check (min_qty >= 0),
   max_qty int not null default 0 check (max_qty >= 0),
   bin_barcode text not null default '',
+  check_mode text not null default 'count' check (check_mode in ('count','scan','confirm','skip')),
   unique (location_id, product_id)
 );
 
@@ -164,6 +166,35 @@ create table transaction_lines (
   item_ids uuid[] not null default '{}'
 );
 
+-- Daily checkoffs (append-only) and replenishment requests
+create table checkoffs (
+  id uuid primary key,
+  department_id uuid not null references departments(id),
+  location_id uuid not null references locations(id),
+  employee_id uuid not null references employees(id),
+  started_at timestamptz not null,
+  completed_at timestamptz not null default now(),
+  signature text not null check (length(trim(signature)) > 0),
+  lines jsonb not null,        -- [{product_id, mode, expected, found, status, damaged, note, scanned_item_ids, expired_item_ids}]
+  equipment jsonb not null,    -- [{name, ok, note}]
+  notes text not null default ''
+);
+create index on checkoffs(location_id, completed_at);
+
+create table replenishment_requests (
+  id uuid primary key default gen_random_uuid(),
+  department_id uuid not null references departments(id),
+  location_id uuid not null references locations(id),
+  employee_id uuid not null references employees(id),
+  checkoff_id uuid references checkoffs(id),
+  created_at timestamptz not null default now(),
+  lines jsonb not null,        -- [{product_id, qty}]
+  status text not null default 'open' check (status in ('open','filled','cancelled')),
+  closed_at timestamptz,
+  closed_by uuid references employees(id),
+  note text not null default ''
+);
+
 create table audit_log (
   id bigserial primary key,
   department_id uuid not null references departments(id),
@@ -179,13 +210,14 @@ begin
 end $$;
 create trigger transactions_append_only before update or delete on transactions for each row execute function forbid_change();
 create trigger transaction_lines_append_only before update or delete on transaction_lines for each row execute function forbid_change();
+create trigger checkoffs_append_only before update or delete on checkoffs for each row execute function forbid_change();
 create trigger audit_append_only before update or delete on audit_log for each row execute function forbid_change();
 
 -- ------------------------------------------------------------------ row-level security
 do $$
 declare t text;
 begin
-  foreach t in array array['employees','role_permissions','locations','sections','products','product_barcodes','stock','items','transactions','audit_log'] loop
+  foreach t in array array['employees','role_permissions','locations','sections','products','product_barcodes','stock','items','transactions','audit_log','checkoffs','replenishment_requests'] loop
     execute format('alter table %I enable row level security', t);
     execute format('create policy %I on %I for select to authenticated using (department_id = app_department_id())', t || '_read', t);
   end loop;
@@ -209,6 +241,13 @@ create policy locations_write on locations for all to authenticated
 create policy sections_write on sections for all to authenticated
   using (department_id = app_department_id() and app_can('layout.edit'))
   with check (department_id = app_department_id() and app_can('layout.edit'));
+create policy checkoffs_insert on checkoffs for insert to authenticated
+  with check (department_id = app_department_id() and app_can('checkoff.perform') and employee_id = (app_employee()).id);
+create policy replenishment_insert on replenishment_requests for insert to authenticated
+  with check (department_id = app_department_id() and app_can('checkoff.perform') and employee_id = (app_employee()).id);
+create policy replenishment_close on replenishment_requests for update to authenticated
+  using (department_id = app_department_id() and app_can('replenishment.manage') and status = 'open')
+  with check (department_id = app_department_id());
 -- stock, items, transactions, audit_log: NO direct write policies. Use the functions below.
 
 -- ------------------------------------------------------------------ atomic transfer
@@ -318,5 +357,70 @@ begin
     where id = p_stock and department_id = app_department_id();
 end $$;
 
-revoke all on function transfer_inventory, adjust_quantity, save_layout_slot from public;
-grant execute on function transfer_inventory, adjust_quantity, save_layout_slot to authenticated;
+-- ------------------------------------------------------------------ receiving
+-- p_bulk: [{"product_id","qty"}]; p_units: [{"product_id","count","lot","expiration","serial","manufacturer_barcode"}]
+create or replace function receive_inventory(p_request_id uuid, p_location uuid, p_reference text, p_bulk jsonb, p_units jsonb)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  me employees := app_employee();
+  tx_id uuid;
+  line record;
+  u record;
+  prod products;
+  ids uuid[];
+  i int;
+  new_uid text;
+begin
+  if me.id is null or not app_can('inventory.receive') then raise exception 'You do not have permission to do that.'; end if;
+  if not exists (select 1 from locations where id = p_location and department_id = me.department_id and not archived) then raise exception 'Location not found.'; end if;
+  insert into transactions(department_id, request_id, type, employee_id, to_location_id, reason)
+  values (me.department_id, p_request_id, 'receive', me.id, p_location, coalesce(nullif(trim(p_reference), ''), ''))
+  on conflict (department_id, request_id) do nothing returning id into tx_id;
+  if tx_id is null then raise exception 'This shipment was already received.'; end if;
+
+  for line in select (b->>'product_id')::uuid as product_id, sum((b->>'qty')::int) as qty from jsonb_array_elements(coalesce(p_bulk, '[]')) b group by 1 loop
+    select * into prod from products where id = line.product_id and department_id = me.department_id;
+    if prod.id is null then raise exception 'Product not found.'; end if;
+    if prod.tracking <> 'bulk' then raise exception '% is tracked per unit — register each unit.', prod.name; end if;
+    if line.qty is null or line.qty <= 0 then raise exception 'Quantities must be whole numbers greater than zero.'; end if;
+    insert into stock(department_id, location_id, product_id, qty) values (me.department_id, p_location, line.product_id, line.qty)
+      on conflict (location_id, product_id) do update set qty = stock.qty + excluded.qty;
+    insert into transaction_lines(transaction_id, product_id, qty) values (tx_id, line.product_id, line.qty);
+  end loop;
+
+  for u in select (x->>'product_id')::uuid as product_id, (x->>'count')::int as cnt, coalesce(x->>'lot', '') as lot,
+                  nullif(x->>'expiration', '')::date as expiration, coalesce(x->>'serial', '') as serial, coalesce(x->>'manufacturer_barcode', '') as mfr
+           from jsonb_array_elements(coalesce(p_units, '[]')) x loop
+    select * into prod from products where id = u.product_id and department_id = me.department_id;
+    if prod.id is null then raise exception 'Product not found.'; end if;
+    if prod.tracking <> 'individual' then raise exception '% is a bulk item — enter a quantity instead.', prod.name; end if;
+    if u.cnt is null or u.cnt < 1 or u.cnt > 500 then raise exception 'Unit count must be between 1 and 500.'; end if;
+    if prod.track_expiration and u.expiration is null then raise exception '%: expiration date is required.', prod.name; end if;
+    if prod.track_lot and trim(u.lot) = '' then raise exception '%: lot number is required.', prod.name; end if;
+    if u.serial <> '' then
+      if u.cnt <> 1 then raise exception 'A serial number identifies exactly one unit.'; end if;
+      if exists (select 1 from items where product_id = u.product_id and serial = u.serial) then raise exception '% serial % is already registered.', prod.name, u.serial; end if;
+    end if;
+    insert into stock(department_id, location_id, product_id) values (me.department_id, p_location, u.product_id)
+      on conflict (location_id, product_id) do nothing;
+    ids := '{}';
+    for i in 1..u.cnt loop
+      loop -- unique human-readable unit id
+        new_uid := 'MED-' || (select string_agg(substr('23456789ABCDEFGHJKLMNPQRSTUVWXYZ', 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 6));
+        exit when not exists (select 1 from items where department_id = me.department_id and uid = new_uid);
+      end loop;
+      insert into items(department_id, uid, product_id, location_id, lot, expiration, serial, manufacturer_barcode)
+      values (me.department_id, new_uid, u.product_id, p_location, trim(u.lot), u.expiration, u.serial, u.mfr)
+      returning id into tx_id;  -- reuse var briefly
+      ids := ids || tx_id;
+    end loop;
+    select id into tx_id from transactions where department_id = me.department_id and request_id = p_request_id;
+    insert into transaction_lines(transaction_id, product_id, qty, item_ids) values (tx_id, u.product_id, u.cnt, ids);
+  end loop;
+
+  if not exists (select 1 from transaction_lines where transaction_id = tx_id) then raise exception 'Nothing to receive.'; end if;
+  return tx_id;
+end $$;
+
+revoke all on function transfer_inventory, adjust_quantity, save_layout_slot, receive_inventory from public;
+grant execute on function transfer_inventory, adjust_quantity, save_layout_slot, receive_inventory to authenticated;

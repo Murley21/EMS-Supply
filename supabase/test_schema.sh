@@ -28,7 +28,8 @@ insert into employees(id, department_id, user_id, name, role) values
  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a3', 'Auditor A', 'auditor'),
  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a4', 'Supply A', 'supply_manager');
 insert into role_permissions values ('00000000-0000-0000-0000-00000000000a', 'paramedic', 'inventory.transfer'), ('00000000-0000-0000-0000-00000000000b', 'paramedic', 'inventory.transfer'),
- ('00000000-0000-0000-0000-00000000000a', 'supply_manager', 'inventory.transfer'), ('00000000-0000-0000-0000-00000000000a', 'supply_manager', 'inventory.transfer_restricted');
+ ('00000000-0000-0000-0000-00000000000a', 'supply_manager', 'inventory.transfer'), ('00000000-0000-0000-0000-00000000000a', 'supply_manager', 'inventory.transfer_restricted'),
+ ('00000000-0000-0000-0000-00000000000a', 'supply_manager', 'inventory.receive'), ('00000000-0000-0000-0000-00000000000a', 'paramedic', 'checkoff.perform');
 insert into locations(id, department_id, name, kind, restricted) values
  ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000000a', 'Main Closet', 'closet', true),
  ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-00000000000a', 'M101', 'ambulance', false);
@@ -79,9 +80,20 @@ out=$(run_as $B "select transfer_inventory(gen_random_uuid(), '$MAIN', '$M101', 
 expect "department B cannot move department A's stock" "Location not found" "$out"
 out=$(run_as $A "select transfer_inventory(gen_random_uuid(), '$M101', '$MAIN', '[{\"product_id\":\"$IV\",\"qty\":1}]', '{}') is not null")
 expect "paramedic can transfer from M101 back to Main Closet" "t" "$out"
+ZOF=00000000-0000-0000-0000-000000000202
+out=$(run_as $SUP "select receive_inventory(gen_random_uuid(), '$MAIN', 'PS-1', '[{\"product_id\":\"$IV\",\"qty\":10}]', '[{\"product_id\":\"$ZOF\",\"count\":3,\"lot\":\"L9\",\"expiration\":\"2028-05-31\"}]') is not null")
+expect "receive bulk + 3 individually registered units" "t" "$out"
+out=$(run_as $A "select count(distinct uid) || '/' || count(*) from items where lot = 'L9' and location_id = '$MAIN'")
+expect "3 units with unique ids share the lot" "3/3" "$out"
+out=$(run_as $A "select receive_inventory(gen_random_uuid(), '$MAIN', '', '[{\"product_id\":\"$IV\",\"qty\":1}]', '[]')")
+expect "paramedic cannot receive" "permission" "$out"
+out=$(run_as $A "insert into checkoffs(id, department_id, location_id, employee_id, started_at, signature, lines, equipment) values (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a', '$M101', '00000000-0000-0000-0000-0000000000e1', now(), 'Medic A', '[]', '[]') returning 'ok'")
+expect "paramedic can save own checkoff" "ok" "$out"
+out=$(run_as $A "insert into checkoffs(id, department_id, location_id, employee_id, started_at, signature, lines, equipment) values (gen_random_uuid(), '00000000-0000-0000-0000-00000000000a', '$M101', '00000000-0000-0000-0000-0000000000e4', now(), 'Someone Else', '[]', '[]') returning 'ok'")
+expect "cannot sign a checkoff as another employee" "row-level security" "$out"
 run_as $A "update stock set qty = 1000" >/dev/null
 out=$(run_as $A "select max(qty) from stock")
-expect "no direct quantity edits (RLS)" "96" "$out"
+expect "no direct quantity edits (RLS)" "106" "$out"
 out=$($PSQL -tA -c "delete from transactions" 2>&1 || true)
 expect "transaction history is append-only" "append-only" "$out"
 

@@ -12,20 +12,22 @@ import ExpirationsPage from './pages/Expirations'
 import AdminPage from './pages/Admin'
 import ReportsPage from './pages/Reports'
 import { Placeholder } from './pages/Placeholder'
+import ReceivingPage from './pages/Receiving'
+import CheckoffsPage from './pages/Checkoffs'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: 'home' },
   { route: 'inventory', label: 'Inventory', icon: 'box' },
   { route: 'transfers', label: 'Transfers', icon: 'swap' },
-  { route: 'receiving', label: 'Receiving', icon: 'truck', soon: true },
-  { route: 'checkoffs', label: 'Daily Checkoffs', icon: 'clipboard', soon: true },
+  { route: 'receiving', label: 'Receiving', icon: 'truck' },
+  { route: 'checkoffs', label: 'Daily Checkoffs', icon: 'clipboard' },
   { route: 'expirations', label: 'Expirations', icon: 'clock' },
   { route: 'purchasing', label: 'Purchasing', icon: 'cart', soon: true },
   { route: 'narcotics', label: 'Narcotics', icon: 'lock', soon: true },
   { route: 'reports', label: 'Reports', icon: 'chart' },
   { route: 'admin', label: 'Administration', icon: 'gear' },
 ]
-const MOBILE_TABS = ['dashboard', 'inventory', 'transfers', 'expirations']
+const MOBILE_TABS = ['dashboard', 'transfers', 'checkoffs', 'inventory']
 
 function useTheme() {
   const [dark, setDark] = useState(() => {
@@ -50,6 +52,7 @@ function useTheme() {
 
 function Page({ route }: { route: string }) {
   if (route.startsWith('loc-') || route.startsWith('layout-')) return <LocationPage route={route} />
+  if (route === 'checkoffs' || route.startsWith('checkoff-')) return <CheckoffsPage route={route} />
   switch (route) {
     case 'inventory':
       return <InventoryPage />
@@ -62,7 +65,7 @@ function Page({ route }: { route: string }) {
     case 'admin':
       return <AdminPage />
     case 'receiving':
-    case 'checkoffs':
+      return <ReceivingPage />
     case 'purchasing':
     case 'narcotics':
       return <Placeholder route={route} />
@@ -78,7 +81,7 @@ export default function App() {
   const [lookup, setLookup] = useState(false)
   const me = useMe()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') ? 'dashboard' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') ? 'dashboard' : route.startsWith('checkoff-') ? 'checkoffs' : route
 
   const navLink = (n: (typeof NAV)[number], onClick?: () => void) => (
     <a
@@ -152,7 +155,7 @@ export default function App() {
           return (
             <button key={r} onClick={() => go(r)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${section === r ? 'text-red-700 dark:text-red-400' : 'text-slate-500'}`}>
               <Icon name={n.icon} className="size-6" />
-              {n.label}
+              {n.route === 'checkoffs' ? 'Checkoffs' : n.label}
             </button>
           )
         })}
@@ -173,7 +176,7 @@ function Brand({ dept, compact }: { dept: string; compact?: boolean }) {
         <svg viewBox="0 0 24 24" className="size-5" fill="currentColor"><path d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z" /></svg>
       </span>
       <span className="leading-tight">
-        <span className="block font-extrabold">EMS Inventory</span>
+        <span className="block font-extrabold">EMS-Supply</span>
         {!compact && <span className="block text-xs text-slate-500">{dept}</span>}
       </span>
     </a>

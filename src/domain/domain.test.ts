@@ -193,3 +193,103 @@ describe('GS1 parsing', () => {
     expect(sameBarcode('ABC', 'abc')).toBe(false)
   })
 })
+
+import { receive, completeCheckoff, setReplenishmentStatus, setCheckMode, saveEquipmentChecks } from './ops'
+import { buildChecklist, lineStatus, suggestedQty, checkoffDoneToday } from './checkoff'
+
+describe('receiving', () => {
+  it('receives bulk quantity and individually registered medication units sharing a lot', () => {
+    let s = createSeed()
+    const rq = rid()
+    s = receive(s, {
+      requestId: rq, employeeId: SUPPLY, locationId: 'loc-main', reference: 'PS-1001',
+      bulk: [{ productId: 'prod-nc', qty: 50 }],
+      units: [{ productId: 'prod-zofran', count: 10, lot: 'ZF-NEW-1', expiration: '2028-03-31', serial: '', manufacturerBarcode: '' }],
+      placements: {},
+    })
+    expect(onHand(s, 'loc-main', 'prod-nc')).toBe(100)
+    expect(onHand(s, 'loc-main', 'prod-zofran')).toBe(40)
+    const tx = s.transactions.find((t) => t.requestId === rq)!
+    const ids = tx.lines.find((l) => l.productId === 'prod-zofran')!.itemIds
+    expect(ids).toHaveLength(10)
+    const units = s.items.filter((i) => ids.includes(i.id))
+    expect(new Set(units.map((u) => u.uid)).size).toBe(10)
+    expect(units.every((u) => u.lot === 'ZF-NEW-1' && u.expiration === '2028-03-31')).toBe(true)
+    expect(() => receive(s, { requestId: rq, employeeId: SUPPLY, locationId: 'loc-main', reference: '', bulk: [{ productId: 'prod-nc', qty: 1 }], units: [], placements: {} })).toThrow(/already received/)
+  })
+
+  it('requires lot and expiration for medications, blocks wrong tracking and duplicate serials', () => {
+    let s = createSeed()
+    const base = { employeeId: SUPPLY, locationId: 'loc-main', reference: '', placements: {} }
+    expect(() => receive(s, { ...base, requestId: rid(), bulk: [], units: [{ productId: 'prod-epi', count: 1, lot: '', expiration: '2028-01-31', serial: '', manufacturerBarcode: '' }] })).toThrow(/lot/)
+    expect(() => receive(s, { ...base, requestId: rid(), bulk: [], units: [{ productId: 'prod-epi', count: 1, lot: 'X', expiration: '2028-02-30', serial: '', manufacturerBarcode: '' }] })).toThrow(/invalid expiration/)
+    expect(() => receive(s, { ...base, requestId: rid(), bulk: [{ productId: 'prod-epi', qty: 5 }], units: [] })).toThrow(/per unit/)
+    expect(() => receive(s, { ...base, requestId: rid(), bulk: [], units: [{ productId: 'prod-iv16', count: 5, lot: '', expiration: '', serial: '', manufacturerBarcode: '' }] })).toThrow(/bulk item/)
+    expect(() => receive(s, { ...base, requestId: rid(), bulk: [], units: [{ productId: 'prod-epi', count: 2, lot: 'X', expiration: '2028-01-31', serial: 'S1', manufacturerBarcode: '' }] })).toThrow(/exactly one/)
+    s = receive(s, { ...base, requestId: rid(), bulk: [], units: [{ productId: 'prod-epi', count: 1, lot: 'X', expiration: '2028-01-31', serial: 'S1', manufacturerBarcode: '' }] })
+    expect(() => receive(s, { ...base, requestId: rid(), bulk: [], units: [{ productId: 'prod-epi', count: 1, lot: 'X', expiration: '2028-01-31', serial: 'S1', manufacturerBarcode: '' }] })).toThrow(/already registered/)
+    expect(() => receive(s, { ...base, employeeId: MEDIC, requestId: rid(), bulk: [{ productId: 'prod-nc', qty: 1 }], units: [] })).toThrow(/permission/)
+  })
+})
+
+describe('daily checkoffs', () => {
+  function stocked() {
+    let s = createSeed()
+    s = transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 4 }, { productId: 'prod-nc', qty: 2 }], itemIds: itemsAt(s, 'loc-main', 'prod-epi').slice(0, 3).map((i) => i.id) })
+    const st = s.stock.filter((x) => x.locationId === 'loc-m101')
+    s = saveLayout(s, ADMIN, 'loc-m101', { sections: [{ id: 'm1-a', name: 'Airway Bag' }, { id: 'm1-b', name: 'Drug Box' }], slots: [
+      { stockId: st.find((x) => x.productId === 'prod-nc')!.id, productId: 'prod-nc', sectionId: 'm1-a' },
+      { stockId: st.find((x) => x.productId === 'prod-iv16')!.id, productId: 'prod-iv16', sectionId: 'm1-a' },
+      { stockId: st.find((x) => x.productId === 'prod-epi')!.id, productId: 'prod-epi', sectionId: 'm1-b' },
+    ] })
+    for (const x of s.stock.filter((y) => y.locationId === 'loc-m101')) s = updateStock(s, ADMIN, x.id, { min: 2, max: 4 })
+    return s
+  }
+
+  it('checklist follows the layout order and uses the right check mode', () => {
+    const s = stocked()
+    const cl = buildChecklist(s, 'loc-m101')
+    expect(cl.map((l) => [l.sectionName, l.productId, l.mode])).toEqual([
+      ['Airway Bag', 'prod-nc', 'count'], ['Airway Bag', 'prod-iv16', 'count'], ['Drug Box', 'prod-epi', 'scan'],
+    ])
+  })
+
+  it('scores lines, suggests replenishment and saves a signed checkoff', () => {
+    let s = stocked()
+    const cl = buildChecklist(s, 'loc-m101')
+    const epiUnits = itemsAt(s, 'loc-m101', 'prod-epi')
+    const lines = cl.map((l) => {
+      if (l.productId === 'prod-nc') return { ...l, found: 1 } // short (min 2)
+      if (l.productId === 'prod-iv16') return { ...l, found: 4 } // ok
+      return { ...l, found: epiUnits.length, scannedItemIds: epiUnits.map((u) => u.id), expiredItemIds: epiUnits.filter((u) => u.lot === 'EP-DEMO-1093').map((u) => u.id) }
+    })
+    expect(lineStatus(lines[0], 2)).toBe('short')
+    expect(lineStatus(lines[1], 2)).toBe('ok')
+    expect(lineStatus(lines[2], 2)).toBe('expired') // seed's first epi units are the expired lot
+    expect(suggestedQty(lines[0], 2)).toBe(3)
+    expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: ' ', lines, equipment: [], notes: '', replenish: [] })).toThrow(/Sign/)
+    expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines, equipment: [{ name: 'Suction', ok: false, note: '' }], notes: '', replenish: [] })).toThrow(/Describe/)
+    s = completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines, equipment: [{ name: 'Suction', ok: false, note: 'Weak suction' }], notes: '', replenish: [{ productId: 'prod-nc', qty: 3 }] })
+    expect(checkoffDoneToday(s, 'loc-m101')?.signature).toBe('Riley Medic')
+    expect(checkoffDoneToday(s, 'loc-m102')).toBeUndefined()
+    const r = s.replenishments[0]
+    expect(r).toMatchObject({ locationId: 'loc-m101', status: 'open', lines: [{ productId: 'prod-nc', qty: 3 }] })
+    expect(onHand(s, 'loc-m101', 'prod-nc')).toBe(2) // a checkoff never silently changes inventory
+    expect(() => setReplenishmentStatus(s, MEDIC, r.id, 'filled')).toThrow(/permission/)
+    s = setReplenishmentStatus(s, SUPPLY, r.id, 'filled')
+    expect(s.replenishments[0].status).toBe('filled')
+    expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [], equipment: [], notes: '', replenish: [] })).toThrow(/already submitted/)
+  })
+
+  it('check modes and equipment lists are configurable', () => {
+    let s = stocked()
+    const nc = s.stock.find((x) => x.locationId === 'loc-m101' && x.productId === 'prod-nc')!
+    const epi = s.stock.find((x) => x.locationId === 'loc-m101' && x.productId === 'prod-epi')!
+    s = setCheckMode(s, ADMIN, nc.id, 'confirm')
+    expect(() => setCheckMode(s, ADMIN, epi.id, 'count')).toThrow(/scanning/)
+    s = setCheckMode(s, ADMIN, epi.id, 'skip')
+    expect(buildChecklist(s, 'loc-m101').map((l) => [l.productId, l.mode])).toEqual([['prod-nc', 'confirm'], ['prod-iv16', 'count']])
+    s = saveEquipmentChecks(s, ADMIN, 'loc-m101', ['Monitor', ' Suction ', ''])
+    expect(s.locations.find((l) => l.id === 'loc-m101')!.equipmentChecks).toEqual(['Monitor', 'Suction'])
+  })
+})

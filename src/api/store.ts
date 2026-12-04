@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import { can, type Permission } from '../domain/permissions'
-import { createSeed, SCHEMA_VERSION } from '../domain/seed'
-import type { DbState, Employee, ID, Location, Product } from '../domain/types'
+import { createSeed, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
+import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
 import { newId } from '../domain/util'
 import { LocalStorageBackend, type Backend } from './backend'
 
@@ -59,7 +59,18 @@ function subscribe(l: () => void) {
 
 /** Fills in fields added after data was first saved (keeps existing data). */
 function upgrade(s: DbState): DbState {
-  for (const l of s.locations) if (l.restricted === undefined) l.restricted = l.id === 'loc-main'
+  for (const l of s.locations) {
+    if (l.restricted === undefined) l.restricted = l.id === 'loc-main'
+    if (!l.equipmentChecks) l.equipmentChecks = l.kind === 'ambulance' ? [...DEFAULT_AMBULANCE_EQUIPMENT] : []
+  }
+  for (const st of s.stock) {
+    if (!st.checkMode) {
+      const p = s.products.find((x) => x.id === st.productId)
+      st.checkMode = p ? defaultCheckMode(p) : 'count'
+    }
+  }
+  s.checkoffs ??= []
+  s.replenishments ??= []
   return s
 }
 
@@ -69,7 +80,8 @@ export function useDb(): DbState {
 
 export function useMe(): Employee {
   const s = useDb()
-  return s.employees.find((e) => e.id === userId) ?? s.employees[0]
+  const uid = useSyncExternalStore(subscribe, () => userId)
+  return s.employees.find((e) => e.id === uid) ?? s.employees[0]
 }
 
 export function useCan(p: Permission): boolean {
@@ -114,4 +126,9 @@ export const api = {
   setLocationArchived: (id: ID, archived: boolean) => run((s) => ops.setLocationArchived(s, userId, id, archived)),
   setEmployeeRole: (id: ID, role: Employee['role']) => run((s) => ops.setEmployeeRole(s, userId, id, role)),
   resetDemoData: () => run((s) => ops.resetDemoData(s, userId)),
+  receive: (inp: Omit<ops.ReceiveInput, 'employeeId'>) => run((s) => ops.receive(s, { ...inp, employeeId: userId })),
+  completeCheckoff: (inp: Omit<ops.CheckoffInput, 'employeeId'>) => run((s) => ops.completeCheckoff(s, { ...inp, employeeId: userId })),
+  setReplenishmentStatus: (id: ID, status: 'filled' | 'cancelled', note?: string) => run((s) => ops.setReplenishmentStatus(s, userId, id, status, note)),
+  setCheckMode: (stockId: ID, mode: CheckMode) => run((s) => ops.setCheckMode(s, userId, stockId, mode)),
+  saveEquipmentChecks: (locationId: ID, names: string[]) => run((s) => ops.saveEquipmentChecks(s, userId, locationId, names)),
 }

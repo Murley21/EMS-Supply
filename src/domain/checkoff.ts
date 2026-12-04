@@ -1,0 +1,70 @@
+// Daily checkoff helpers: build the checklist from the saved layout and score each line.
+import { itemsAt, layoutOf, onHand, productById } from './queries'
+import type { CheckoffLine, CheckStatus, DbState, ID } from './types'
+import { daysUntil, todayLocal } from './util'
+
+/** The checklist in physical order: sections in layout order, supplies in shelf order. */
+export function buildChecklist(s: DbState, locationId: ID): CheckoffLine[] {
+  const lay = layoutOf(s, locationId)
+  const groups = [...lay.sections.map((g) => ({ name: g.section.name, stock: g.stock })), { name: 'Not assigned to a section', stock: lay.unassigned }]
+  const lines: CheckoffLine[] = []
+  for (const g of groups) {
+    for (const st of g.stock) {
+      const p = productById(s, st.productId)
+      if (!p || p.archived || st.checkMode === 'skip') continue
+      const mode = p.tracking === 'individual' && st.checkMode === 'count' ? 'scan' : p.tracking === 'bulk' && st.checkMode === 'scan' ? 'count' : st.checkMode
+      lines.push({
+        productId: p.id,
+        sectionName: g.name,
+        mode,
+        expected: onHand(s, locationId, p.id),
+        par: st.max || st.min,
+        found: 0,
+        status: 'ok',
+        damaged: false,
+        note: '',
+        scannedItemIds: [],
+        expiredItemIds: [],
+      })
+    }
+  }
+  return lines
+}
+
+export function minFor(s: DbState, locationId: ID, productId: ID): number {
+  return s.stock.find((x) => x.locationId === locationId && x.productId === productId)?.min ?? 0
+}
+
+/** Units of a product at a location that are past their expiration date. */
+export function expiredUnits(s: DbState, locationId: ID, productId: ID): ID[] {
+  return itemsAt(s, locationId, productId).filter((i) => daysUntil(i.expiration) < 0).map((i) => i.id)
+}
+
+/** Priority: damaged > expired > missing > short > ok. */
+export function lineStatus(line: CheckoffLine, min: number): CheckStatus {
+  if (line.damaged) return 'damaged'
+  if (line.expiredItemIds.length) return 'expired'
+  const need = Math.max(min, line.mode === 'confirm' ? 1 : 0)
+  if (line.found === 0 && (need > 0 || line.expected > 0 || line.par > 0)) return 'missing'
+  if (line.found < min) return 'short'
+  return 'ok'
+}
+
+/** Usable units found (expired ones don't count toward par). */
+export const usable = (l: CheckoffLine) => Math.max(0, l.found - l.expiredItemIds.length)
+
+/** Suggested restock quantity: back up to par when below minimum, expired, damaged or missing. */
+export function suggestedQty(line: CheckoffLine, min: number): number {
+  const st = lineStatus(line, min)
+  if (st === 'ok') return 0
+  if (line.mode === 'confirm') return line.found ? 0 : 1
+  const target = Math.max(line.par, min, 1)
+  return Math.max(0, target - usable(line))
+}
+
+/** Count discrepancy against what the system expected to be there. */
+export const discrepancy = (l: CheckoffLine) => (l.mode === 'confirm' ? 0 : l.found - l.expected)
+
+export function checkoffDoneToday(s: DbState, locationId: ID, today = todayLocal()) {
+  return s.checkoffs.filter((c) => c.locationId === locationId && todayLocal(new Date(c.completedAt)) === today).at(-1)
+}
