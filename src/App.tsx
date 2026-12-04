@@ -19,7 +19,6 @@ import CheckoffsPage from './pages/Checkoffs'
 export const NAV: { route: string; label: string; icon: string; soon?: boolean }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: 'home' },
   { route: 'inventory', label: 'Inventory', icon: 'box' },
-  { route: 'transfers', label: 'Transfers', icon: 'swap' },
   { route: 'receiving', label: 'Receiving', icon: 'truck' },
   { route: 'checkoffs', label: 'Daily Checkoffs', icon: 'clipboard' },
   { route: 'expirations', label: 'Expirations', icon: 'clock' },
@@ -28,7 +27,7 @@ export const NAV: { route: string; label: string; icon: string; soon?: boolean }
   { route: 'reports', label: 'Reports', icon: 'chart' },
   { route: 'admin', label: 'Administration', icon: 'gear' },
 ]
-const MOBILE_TABS = ['dashboard', 'transfers', 'checkoffs', 'inventory']
+const MOBILE_TABS = ['dashboard', 'inventory', 'receiving', 'checkoffs']
 
 function useTheme() {
   const [dark, setDark] = useState(() => {
@@ -85,7 +84,7 @@ export default function App() {
   const [lookup, setLookup] = useState(false)
   const me = useMe()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route === 'catalog' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route === 'catalog' || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
 
   const navLink = (n: (typeof NAV)[number], onClick?: () => void) => (
     <a

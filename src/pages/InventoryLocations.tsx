@@ -37,10 +37,10 @@ function rows(db: DbState, locationId: ID) {
 export default function InventoryHome() {
   const db = useDb()
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
-  const ambulances = db.locations.filter((l) => l.kind === 'ambulance' && !l.archived).sort((a, b) => a.sort - b.sort)
   return (
     <div>
       <PageHeader title="Inventory" actions={<Button icon="box" onClick={() => go('catalog')}>Product catalog</Button>} />
+      <Button variant="primary" size="lg" icon="swap" className="mb-4 w-full sm:w-auto" onClick={() => go('transfers')}>Transfer supplies</Button>
       <div className="grid gap-3 sm:grid-cols-3">
         {sections.map((s) => {
           const r = rows(db, s.id)
@@ -62,14 +62,6 @@ export default function InventoryHome() {
           )
         })}
       </div>
-      {ambulances.length > 0 && (
-        <div className="mt-6">
-          <div className="mb-2 text-sm font-semibold text-slate-500">Ambulances</div>
-          <div className="flex flex-wrap gap-2">
-            {ambulances.map((l) => <Button key={l.id} icon="ambulance" onClick={() => go(`inv-${l.id}`)}>{l.name}</Button>)}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

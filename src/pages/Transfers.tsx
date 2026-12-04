@@ -112,7 +112,7 @@ export default function TransfersPage() {
   if (!allowed)
     return (
       <div>
-        <PageHeader title="Transfers" />
+        <PageHeader back={() => go('inventory')} title="Transfers" />
         <Card><Empty icon="lock" title="Your role can't transfer inventory">Switch to another demo user in the menu.</Empty></Card>
         <History />
       </div>
@@ -150,7 +150,7 @@ export default function TransfersPage() {
   if (step === 'pick')
     return (
       <div>
-        <PageHeader title="Transfers" subtitle="Move supplies between locations." />
+        <PageHeader back={() => go('inventory')} title="Transfers" subtitle="Move supplies between locations." />
         <Card className="p-4 sm:p-6">
           <LocPicker label="1. From" locs={locs} value={from} locked={(l) => !mayPull(l)} onChange={(id) => { setFrom(id); if (id === to) setTo(null) }} />
           <div className="my-5" />

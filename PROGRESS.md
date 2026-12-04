@@ -47,9 +47,12 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] Dashboard cleared — kept in the menu but blank; widgets get added back as the owner decides.
   (The old overview code is in git history: commit a3e95e6 `src/pages/Dashboard.tsx`.)
 - [x] Inventory page = three sections: **Main Inventory** (Main Closet), **Station 1**, **Station 2**,
-  plus small ambulance buttons (M101–M103). Tapping one lists every supply there: on hand,
+  (ambulance links removed at owner request). Tapping one lists every supply there: on hand,
   min/max, "need N" to reach max, low/expired flags, next expiration; supplies not stocked
   there show 0 with a "Stock here" button. Tap a supply for details/adjust/barcode.
+- [x] "Transfers" removed from the menu and bottom tabs; it's the **Transfer supplies** button on
+  Inventory (plus "Transfer from here" on each location). Phone tabs: Dashboard, Inventory,
+  Receiving, Checkoffs, More.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

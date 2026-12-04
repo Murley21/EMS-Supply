@@ -27,10 +27,14 @@ await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
 check('Dashboard is blank for now', (await page.getByText("Blank for now").count()) === 1)
 await page.goto(url.split('#')[0] + '#inventory')
 await page.getByRole('heading', { name: 'Inventory' }).waitFor()
-const cards = ['Main Inventory', 'Station 1', 'Station 2', 'M101', 'M102', 'M103']
+const cards = ['Main Inventory', 'Station 1', 'Station 2']
 let all = true
 for (const c of cards) all &&= (await page.locator('main button', { hasText: c }).count()) > 0
-check('1. Inventory shows the three sections and all six locations', all)
+check('1. Inventory shows Main Inventory, Station 1, Station 2 (no ambulance links)', all && (await page.locator('main button', { hasText: 'M101' }).count()) === 0)
+check('Transfer is a button on Inventory, not in the menu', (await page.getByRole('button', { name: 'Transfer supplies' }).count()) === 1 && (await page.locator('aside nav button, aside nav a', { hasText: 'Transfers' }).count()) === 0)
+await page.getByRole('button', { name: 'Transfer supplies' }).click()
+await page.getByRole('heading', { name: 'Transfers', exact: true }).waitFor()
+await page.goto(url.split('#')[0] + '#inventory')
 await page.screenshot({ path: `${shots}/01-inventory.png` })
 await page.locator('main button', { hasText: 'Station 1' }).click()
 await page.getByRole('heading', { name: 'Station 1' }).waitFor()
