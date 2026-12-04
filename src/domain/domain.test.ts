@@ -282,7 +282,10 @@ describe('daily checkoffs', () => {
     const cl = buildChecklist(s, 'loc-m101')
     expect(cl.map((l) => [l.sectionName, l.productId, l.mode])).toEqual([
       ['Airway Bag', 'prod-nc', 'count'], ['Airway Bag', 'prod-iv16', 'count'], ['Drug Box', 'prod-epi', 'scan'],
+      // every catalog supply is on the checklist, even when the unit isn't stocked with it
+      ['Not stocked on this unit yet', 'prod-iv18', 'count'], ['Not stocked on this unit yet', 'prod-zofran', 'scan'],
     ])
+    expect(cl.filter((l) => l.sectionName.startsWith('Not stocked')).every((l) => l.expected === 0 && lineStatus({ ...l }, 0) === 'ok')).toBe(true)
   })
 
   it('scores lines, suggests replenishment and saves a signed checkoff', () => {
@@ -319,7 +322,7 @@ describe('daily checkoffs', () => {
     s = setCheckMode(s, ADMIN, nc.id, 'confirm')
     expect(() => setCheckMode(s, ADMIN, epi.id, 'count')).toThrow(/scanning/)
     s = setCheckMode(s, ADMIN, epi.id, 'skip')
-    expect(buildChecklist(s, 'loc-m101').map((l) => [l.productId, l.mode])).toEqual([['prod-nc', 'confirm'], ['prod-iv16', 'count']])
+    expect(buildChecklist(s, 'loc-m101').map((l) => [l.productId, l.mode])).toEqual([['prod-nc', 'confirm'], ['prod-iv16', 'count'], ['prod-iv18', 'count'], ['prod-zofran', 'scan']])
     s = saveEquipmentChecks(s, ADMIN, 'loc-m101', ['Monitor', ' Suction ', ''])
     expect(s.locations.find((l) => l.id === 'loc-m101')!.equipmentChecks).toEqual(['Monitor', 'Suction'])
   })
