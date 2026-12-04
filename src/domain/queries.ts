@@ -115,3 +115,30 @@ export function locationSummary(s: DbState, locationId: ID) {
     sections: s.sections.filter((c) => c.locationId === locationId).length,
   }
 }
+
+/** Units of one medication at a location, grouped by lot + expiration (earliest expiration first). */
+export interface LotGroup { key: string; lot: string; expiration: string; items: Item[] }
+export function lotsAt(s: DbState, locationId: ID, productId: ID, exclude: readonly ID[] = []): LotGroup[] {
+  const m = new Map<string, LotGroup>()
+  for (const it of itemsAt(s, locationId, productId)) {
+    if (exclude.includes(it.id)) continue
+    const key = `${it.lot}|${it.expiration}`
+    const g = m.get(key) ?? { key, lot: it.lot, expiration: it.expiration, items: [] }
+    g.items.push(it)
+    m.set(key, g)
+  }
+  return [...m.values()]
+}
+
+/**
+ * Which lot a scanned manufacturer barcode most likely refers to.
+ * A 2D (GS1) code carries lot/expiration → that lot. A plain barcode only names the
+ * product → earliest-expiring lot (FEFO); `ambiguous` tells the screen to let the user change it.
+ */
+export function matchLot(groups: LotGroup[], gs1: { lot?: string; expiration?: string } | null): { group?: LotGroup; ambiguous: boolean; notFound: boolean } {
+  if (gs1?.lot || gs1?.expiration) {
+    const g = groups.find((x) => (!gs1.lot || x.lot.toUpperCase() === gs1.lot.toUpperCase()) && (!gs1.expiration || x.expiration === gs1.expiration))
+    return { group: g, ambiguous: false, notFound: !g }
+  }
+  return { group: groups[0], ambiguous: groups.length > 1, notFound: groups.length === 0 }
+}

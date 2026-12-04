@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import { can, type Permission } from '../domain/permissions'
-import { createSeed, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
+import { createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
 import { newId } from '../domain/util'
 import { LocalStorageBackend, type Backend } from './backend'
@@ -68,6 +68,10 @@ function upgrade(s: DbState): DbState {
       const p = s.products.find((x) => x.id === st.productId)
       st.checkMode = p ? defaultCheckMode(p) : 'count'
     }
+  }
+  for (const [pid, code] of Object.entries(DEMO_MED_BARCODES)) {
+    const p = s.products.find((x) => x.id === pid)
+    if (p && !p.barcode && !s.products.some((x) => x.barcode === code || x.barcodeAliases.includes(code))) p.barcode = code
   }
   s.checkoffs ??= []
   s.replenishments ??= []

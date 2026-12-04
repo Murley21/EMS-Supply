@@ -43,6 +43,16 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - **Login is ON HOLD.** Keep the demo-user picker; build a working prototype first.
   Supabase/auth comes later, only when the owner says so.
 
+## Owner decision (2026-12-04): medications use the MANUFACTURER barcode
+- No internal QR label per vial. Scan the barcode/2D code that comes on the vial.
+- Plain barcode (same on every vial) → earliest-expiring lot pre-selected, user confirms/changes
+  the lot and enters how many. 2D (GS1) code → its lot is selected automatically.
+- Owner: fine as long as all vials of one lot share an expiration (they do).
+- Each unit is still stored with lot + expiration behind the scenes (needed for narcotics later).
+- **Narcotics will need individual vial tracking — discuss with the owner before building.**
+- Our own QR labels remain optional (Receiving → "Optional: our own QR labels"; Stock → Label).
+- Daily checkoff for medications = "Count by lot" (scan vials or tap +/− per lot).
+
 ## Phase 2 — Receiving & Daily Checkoffs (login deferred)
 - [x] Receiving: pick location + packing-slip reference; scan or add without scanning; bulk
       quantities with package/case buttons; medications registered unit-by-unit with lot +

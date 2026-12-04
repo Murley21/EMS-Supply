@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseGs1, gs1Date, sameBarcode } from './gs1'
 import { adjustQuantity, OpError, saveLayout, saveProduct, transfer, updateStock, setLocationArchived } from './ops'
-import { itemsAt, layoutOf, lowStock, onHand } from './queries'
+import { itemsAt, layoutOf, lotsAt, lowStock, matchLot, onHand } from './queries'
 import { resolveScan } from './scan'
 import { createSeed } from './seed'
 
@@ -147,6 +147,37 @@ describe('acceptance: individual medication transfer', () => {
     s = saveProduct(s, ADMIN, { ...p, barcode: '00312345678906' })
     const r = resolveScan(s, '312345678906', 'loc-main') // UPC-A form of same GTIN
     expect(r.kind).toBe('individual-product')
+  })
+})
+
+describe('manufacturer barcodes on medications (no internal labels)', () => {
+  it('plain vial barcode resolves to the product; lots are grouped earliest-expiring first', () => {
+    const s = createSeed()
+    const r = resolveScan(s, '200000001018', 'loc-main')
+    expect(r.kind).toBe('individual-product')
+    const lots = lotsAt(s, 'loc-main', 'prod-zofran')
+    expect(lots.map((g) => [g.lot, g.items.length])).toEqual([['ZF-DEMO-4471', 15], ['ZF-DEMO-5820', 15]])
+    const m = matchLot(lots, null)
+    expect(m.group!.lot).toBe('ZF-DEMO-4471')
+    expect(m.ambiguous).toBe(true)
+  })
+  it('a 2D code picks its own lot; an unknown lot is reported', () => {
+    const s = createSeed()
+    const lots = lotsAt(s, 'loc-main', 'prod-zofran')
+    const exp = lots[1].expiration
+    const code = `0100200000001018` + `17${exp.slice(2, 4)}${exp.slice(5, 7)}${exp.slice(8, 10)}` + '10ZF-DEMO-5820'
+    const r = resolveScan(s, code, 'loc-main')
+    expect(r.kind).toBe('individual-product')
+    const m = matchLot(lots, r.kind === 'individual-product' ? r.gs1 : null)
+    expect(m.group!.lot).toBe('ZF-DEMO-5820')
+    expect(m.ambiguous).toBe(false)
+    expect(matchLot(lots, { lot: 'NOPE' }).notFound).toBe(true)
+  })
+  it('units already on a transfer are excluded so the same vial cannot be taken twice', () => {
+    const s = createSeed()
+    const first = lotsAt(s, 'loc-main', 'prod-zofran')[0]
+    const left = lotsAt(s, 'loc-main', 'prod-zofran', first.items.map((u) => u.id))
+    expect(left.map((g) => g.lot)).toEqual(['ZF-DEMO-5820'])
   })
 })
 

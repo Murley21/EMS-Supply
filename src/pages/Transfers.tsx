@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { canTransferFrom } from '../domain/ops'
-import { activeLocations, itemsAt, locationById, onHand, productById } from '../domain/queries'
+import { activeLocations, itemsAt, locationById, lotsAt, matchLot, onHand, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { ID, Location } from '../domain/types'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
@@ -42,6 +42,7 @@ export default function TransfersPage() {
   const [scanOpen, setScanOpen] = useState(false)
   const [sheet, setSheet] = useState<{ productId: ID; qty: number; editing: boolean } | null>(null)
   const [pickOpen, setPickOpen] = useState(false)
+  const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean } | null>(null)
   const [review, setReview] = useState(false)
   const [discard, setDiscard] = useState(false)
   const [requestId, setRequestId] = useState(() => api.newRequestId())
@@ -77,7 +78,14 @@ export default function TransfersPage() {
       else toast(`Added ${r.product.name} ${it.uid}${tag} · Lot ${it.lot} · Exp ${fmtDate(it.expiration)}`)
       return
     }
-    if (r.kind === 'individual-product') return toast(`${r.product.name} is tracked per unit. Scan the QR label on the individual vial/syringe.`, 'err')
+    if (r.kind === 'individual-product') {
+      const groups = lotsAt(db, from, r.product.id, itemIds)
+      const m = matchLot(groups, r.gs1)
+      if (m.notFound) return toast(r.gs1?.lot ? `${r.product.name} lot ${r.gs1.lot} is not at ${fromLoc?.name} (or all of it is already on this transfer).` : `No ${r.product.name} left at ${fromLoc?.name}.`, 'err')
+      setScanOpen(false)
+      setMedSheet({ productId: r.product.id, lotKey: m.group!.key, qty: 1, ambiguous: m.ambiguous })
+      return
+    }
     if (r.kind === 'bulk') {
       const avail = onHand(db, from, r.product.id) - (bulk[r.product.id] ?? 0)
       if (avail <= 0) return toast(`No ${r.product.name} available at ${fromLoc?.name}.`, 'err')
@@ -124,10 +132,9 @@ export default function TransfersPage() {
             {Object.entries(last.bulk).map(([pid, q]) => (
               <li key={pid} className="flex justify-between"><span>{productById(db, pid)?.name}</span><span className="num">{q} · now {onHand(db, fl.id, pid)} at {fl.name}, {onHand(db, tl.id, pid)} at {tl.name}</span></li>
             ))}
-            {last.itemIds.map((id) => {
-              const it = db.items.find((x) => x.id === id)!
-              return <li key={id} className="flex justify-between gap-2 text-sm"><span>{productById(db, it.productId)?.name} <code>{it.uid}</code></span><span>Lot {it.lot} · Exp {fmtDate(it.expiration)}</span></li>
-            })}
+            {groupItems(db, last.itemIds).flatMap((g) => lotGroups(g.items).map((lg) => (
+              <li key={g.productId + lg.key} className="flex justify-between gap-2"><span>{g.name} <span className="text-sm text-slate-500">Lot {lg.lot} · Exp {fmtDate(lg.expiration)}</span></span><span className="num">{lg.items.length} · now {onHand(db, fl.id, g.productId)} at {fl.name}, {onHand(db, tl.id, g.productId)} at {tl.name}</span></li>
+            )))}
           </ul>
           <div className="mt-6 grid gap-2 sm:grid-cols-2">
             <Button variant="primary" size="lg" onClick={() => { setStep('scan') }}>Another {fl.name} → {tl.name}</Button>
@@ -159,19 +166,19 @@ export default function TransfersPage() {
   // ------------------------------------------------ step: scan
   const bulkAvail = (pid: ID) => onHand(db, from!, pid)
   const itemGroups = groupItems(db, itemIds)
-  const bulkProductsHere = db.products.filter((p) => p.tracking === 'bulk' && !p.archived && onHand(db, from!, p.id) > 0)
+  const productsHere = db.products.filter((p) => !p.archived && onHand(db, from!, p.id) > 0)
 
   return (
     <div>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-2">{fromLoc?.name} <Icon name="chevron" className="size-6 text-slate-400" /> {toLoc?.name}</span>}
-        subtitle="3. Scan supplies. Bulk items: scan the bin, choose a quantity. Medications: scan every unit."
+        subtitle="3. Scan supplies: scan the bin or the manufacturer barcode, then choose a quantity. Medications: confirm the lot."
         back={() => (count ? setDiscard(true) : setStep('pick'))}
       />
 
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <Button variant="primary" size="lg" icon="scan" className="min-h-20 text-xl" onClick={() => setScanOpen(true)}>Scan item</Button>
-        <Button size="lg" icon="box" onClick={() => setPickOpen(true)}>Add bulk item without scanning</Button>
+        <Button size="lg" icon="box" onClick={() => setPickOpen(true)}>Add without scanning</Button>
       </div>
 
       <Card className="mt-4">
@@ -179,7 +186,7 @@ export default function TransfersPage() {
           <h2 className="font-bold">Transfer list</h2>
           <span className="text-sm text-slate-500">{count} units · {lines} products</span>
         </div>
-        {count === 0 ? <Empty icon="scan" title="Nothing scanned yet">Press Scan item and scan a bin barcode or a medication's QR label.</Empty> : (
+        {count === 0 ? <Empty icon="scan" title="Nothing scanned yet">Press Scan item and scan a bin barcode or the barcode on a vial.</Empty> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {Object.entries(bulk).map(([pid, q]) => (
               <li key={pid} className="flex items-center gap-3 px-4 py-3">
@@ -194,21 +201,18 @@ export default function TransfersPage() {
             {itemGroups.map((g) => (
               <li key={g.productId} className="px-4 py-3">
                 <div className="flex items-center justify-between">
-                  <div className="font-semibold">{g.name} <Badge tone="violet">Per unit</Badge></div>
+                  <div className="font-semibold">{g.name} <Badge tone="violet">By lot</Badge></div>
                   <span className="num text-2xl font-bold">{g.items.length}</span>
                 </div>
                 <ul className="mt-2 space-y-1">
-                  {g.items.map((it) => {
-                    const d = daysUntil(it.expiration)
-                    return (
-                      <li key={it.id} className="flex items-center gap-2 rounded-lg bg-slate-50 py-1 pr-1 pl-3 text-sm dark:bg-slate-800/60">
-                        <code className="font-bold">{it.uid}</code>
-                        <span className="flex-1 truncate text-slate-500">Lot {it.lot} · Exp {fmtDate(it.expiration)}</span>
-                        {d < 0 && <Badge tone="red">Expired</Badge>}
-                        <button className="rounded p-1.5 text-slate-400 hover:text-red-600" aria-label={`Remove ${it.uid}`} onClick={() => setItemIds((x) => x.filter((i) => i !== it.id))}><Icon name="x" className="size-4" /></button>
-                      </li>
-                    )
-                  })}
+                  {lotGroups(g.items).map((lg) => (
+                    <li key={lg.key} className="flex items-center gap-2 rounded-lg bg-slate-50 py-1 pr-1 pl-3 text-sm dark:bg-slate-800/60">
+                      <span className="flex-1 truncate">Lot <b>{lg.lot}</b> · Exp {fmtDate(lg.expiration)}</span>
+                      {daysUntil(lg.expiration) < 0 && <Badge tone="red">Expired</Badge>}
+                      <b className="num">× {lg.items.length}</b>
+                      <button className="rounded p-1.5 text-slate-400 hover:text-red-600" aria-label={`Remove lot ${lg.lot}`} onClick={() => setItemIds((x) => x.filter((i) => !lg.items.some((u) => u.id === i)))}><Icon name="x" className="size-4" /></button>
+                    </li>
+                  ))}
                 </ul>
               </li>
             ))}
@@ -222,12 +226,17 @@ export default function TransfersPage() {
 
       <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title={`Scan at ${fromLoc?.name}`} samples={simSamples(db, from!)} onScan={onScan} />
 
-      <Modal open={pickOpen} onClose={() => setPickOpen(false)} title={`Bulk supplies at ${fromLoc?.name}`}>
-        <p className="mb-3 text-sm text-slate-500">Medications are not listed: each unit must be scanned.</p>
-        {bulkProductsHere.length === 0 ? <p className="text-slate-500">No bulk supplies on hand here.</p> : (
+      <Modal open={pickOpen} onClose={() => setPickOpen(false)} title={`Supplies at ${fromLoc?.name}`}>
+        {productsHere.length === 0 ? <p className="text-slate-500">Nothing on hand here.</p> : (
           <div className="space-y-2">
-            {bulkProductsHere.map((p) => (
-              <Button key={p.id} className="w-full justify-between" onClick={() => { setPickOpen(false); setSheet({ productId: p.id, qty: bulk[p.id] ?? 1, editing: p.id in bulk }) }}>
+            {productsHere.map((p) => (
+              <Button key={p.id} className="w-full justify-between" onClick={() => {
+                setPickOpen(false)
+                if (p.tracking === 'bulk') return setSheet({ productId: p.id, qty: bulk[p.id] ?? 1, editing: p.id in bulk })
+                const g = lotsAt(db, from!, p.id, itemIds)
+                if (!g.length) return toast(`All ${p.name} here is already on this transfer.`, 'warn')
+                setMedSheet({ productId: p.id, lotKey: g[0].key, qty: 1, ambiguous: g.length > 1 })
+              }}>
                 {p.name} <span className="num font-normal text-slate-500">{onHand(db, from!, p.id)} available</span>
               </Button>
             ))}
@@ -255,19 +264,68 @@ export default function TransfersPage() {
         )
       })()}
 
+      {medSheet && (() => {
+        const p = productById(db, medSheet.productId)!
+        const groups = lotsAt(db, from!, p.id, itemIds)
+        const g = groups.find((x) => x.key === medSheet.lotKey) ?? groups[0]
+        if (!g) return null
+        const add = () => {
+          const ids = g.items.slice(0, medSheet.qty).map((u) => u.id)
+          setItemIds((x) => [...x, ...ids])
+          setMedSheet(null)
+          const exp = daysUntil(g.expiration) < 0
+          const earlier = groups.find((x) => x.expiration < g.expiration && daysUntil(x.expiration) >= 0)
+          if (exp) toast(`Added ${ids.length} × ${p.name} lot ${g.lot} — WARNING: EXPIRED ${fmtDate(g.expiration)}`, 'err')
+          else if (earlier) toast(`Added ${ids.length} × ${p.name} lot ${g.lot}. Tip: lot ${earlier.lot} expires sooner (${fmtDate(earlier.expiration)}) — use earliest first.`, 'warn')
+          else toast(`Added ${ids.length} × ${p.name} · Lot ${g.lot} · Exp ${fmtDate(g.expiration)}`)
+          setScanOpen(true)
+        }
+        return (
+          <Modal open onClose={() => setMedSheet(null)} title={p.name} footer={<><Button onClick={() => setMedSheet(null)}>Cancel</Button><Button variant="primary" size="lg" disabled={medSheet.qty < 1} onClick={add}>Add to transfer</Button></>}>
+            <div className="mb-1 text-sm font-semibold">{groups.length > 1 ? 'Which lot? Check the vial label' : 'Lot'}</div>
+            <div className="mb-4 space-y-2">
+              {groups.map((x) => {
+                const exp = daysUntil(x.expiration) < 0
+                const on = x.key === g.key
+                return (
+                  <button key={x.key} onClick={() => setMedSheet({ ...medSheet, lotKey: x.key, qty: Math.min(medSheet.qty, x.items.length) })} className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left ring-2 ${on ? (exp ? 'bg-red-50 ring-red-600 dark:bg-red-950/40' : 'bg-emerald-50 ring-emerald-600 dark:bg-emerald-950/40') : 'ring-slate-200 dark:ring-slate-700'}`}>
+                    <span><b>Lot {x.lot}</b><span className="block text-sm text-slate-500">Exp {fmtDate(x.expiration)}</span></span>
+                    <span className="flex items-center gap-2">{exp && <Badge tone="red">Expired</Badge>}<span className="num text-sm text-slate-500">{x.items.length} here</span></span>
+                  </button>
+                )
+              })}
+            </div>
+            {medSheet.ambiguous && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">This barcode is the same on every vial, so the earliest-expiring lot is selected. Tap a different lot if the vial says otherwise.</p>}
+            <div className="mb-1 text-sm font-semibold">How many vials of this lot?</div>
+            <QtyStepper value={medSheet.qty} max={g.items.length} onChange={(n) => setMedSheet({ ...medSheet, qty: n })} />
+          </Modal>
+        )
+      })()}
+
       <Modal open={review} onClose={() => setReview(false)} title="Review transfer" footer={<><Button onClick={() => setReview(false)}>Back</Button><Button variant="success" size="lg" icon="check" disabled={submitting} onClick={complete}>Complete transfer</Button></>}>
         <div className="mb-3 rounded-xl bg-slate-100 p-3 text-center text-lg font-bold dark:bg-slate-800">{fromLoc?.name} → {toLoc?.name}</div>
         <ul className="space-y-1">
           {Object.entries(bulk).map(([pid, q]) => <li key={pid} className="flex justify-between"><span>{productById(db, pid)?.name}</span><b className="num">{q}</b></li>)}
-          {itemGroups.map((g) => <li key={g.productId} className="flex justify-between"><span>{g.name} <span className="text-sm text-slate-500">(units scanned)</span></span><b className="num">{g.items.length}</b></li>)}
+          {itemGroups.map((g) => <li key={g.productId} className="flex justify-between"><span>{g.name} <span className="text-sm text-slate-500">({lotGroups(g.items).map((lg) => `lot ${lg.lot}`).join(', ')})</span></span><b className="num">{g.items.length}</b></li>)}
         </ul>
         {itemGroups.some((g) => g.items.some((i) => daysUntil(i.expiration) < 0)) && <p className="mt-3 rounded-lg bg-red-50 p-2 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">This transfer includes expired medication.</p>}
-        <p className="mt-3 text-sm text-slate-500">Recorded with your name, date and time. Lot numbers, expirations and unit IDs travel with each medication.</p>
+        <p className="mt-3 text-sm text-slate-500">Recorded with your name, date and time. Lot numbers and expirations travel with each medication.</p>
       </Modal>
 
       <ConfirmDialog open={discard} onClose={() => setDiscard(false)} title="Discard this transfer?" body="Scanned items will be cleared. Nothing has been moved yet." confirmLabel="Discard" danger onConfirm={() => { reset(); setStep('pick') }} />
     </div>
   )
+}
+
+function lotGroups(items: { id: ID; lot: string; expiration: string }[]) {
+  const m = new Map<string, { key: string; lot: string; expiration: string; items: typeof items }>()
+  for (const it of items) {
+    const key = `${it.lot}|${it.expiration}`
+    const g = m.get(key) ?? { key, lot: it.lot, expiration: it.expiration, items: [] }
+    g.items.push(it)
+    m.set(key, g)
+  }
+  return [...m.values()]
 }
 
 function groupItems(db: ReturnType<typeof useDb>, ids: ID[]) {
@@ -337,7 +395,7 @@ function History() {
             {sel.lines.map((l) => (
               <div key={l.productId} className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                 <b>{l.qty} × {productById(db, l.productId)?.name}</b>
-                {l.itemIds.map((id) => { const it = db.items.find((x) => x.id === id); return it && <div key={id} className="font-mono text-xs">{it.uid} · Lot {it.lot} · Exp {fmtDate(it.expiration)}</div> })}
+                {lotGroups(l.itemIds.map((id) => db.items.find((x) => x.id === id)).filter((x) => !!x)).map((lg) => <div key={lg.key} className="text-xs">{lg.items.length} × Lot {lg.lot} · Exp {fmtDate(lg.expiration)}</div>)}
               </div>
             ))}
             <p className="text-xs text-slate-400">Transaction {sel.id}</p>

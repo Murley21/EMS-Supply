@@ -57,7 +57,7 @@ function ResultView({ r, source, close }: { r: ScanResult; source: ScanSource; c
     <div className="space-y-3">
       {src}
       <div className="text-xl font-bold">{p.name}</div>
-      {r.kind === 'individual-product' && <p className="text-sm text-amber-700 dark:text-amber-400">This barcode identifies the product, not one specific unit. Scan the unit's own QR label to move it.</p>}
+      {r.kind === 'individual-product' && <p className="text-sm text-amber-700 dark:text-amber-400">Manufacturer barcode for this medication. When you transfer or check it, you'll confirm the lot.</p>}
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {activeLocations(db).map((l) => (
           <li key={l.id} className="flex justify-between py-2"><span>{l.name}</span><span className="num font-bold">{onHand(db, l.id, p.id)}</span></li>

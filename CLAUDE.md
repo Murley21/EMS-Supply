@@ -14,7 +14,9 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
 - Update PROGRESS.md and TESTING.md with every milestone; commit + push regularly.
 - Never deploy publicly, buy services, or invent integrations (e.g. Bound Tree API)
   without the owner's explicit authorization / verified documentation.
-- Owner decisions: expired meds may be transferred (red warning only); Main Closet is a
+- Owner decisions: medications are scanned with the MANUFACTURER barcode (no internal
+  label required; user confirms lot, `lotsAt`/`matchLot` in queries.ts) — narcotics will
+  need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
   restricted stockroom (only supply managers/admins transfer out); login is on hold.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.

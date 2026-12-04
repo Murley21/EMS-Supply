@@ -28,16 +28,11 @@ export function resolveScan(s: DbState, raw: string, locationId?: ID): ScanResul
 
   const gs1 = parseGs1(code)
 
-  // Manufacturer barcode that is unique to one unit (GS1 serial, or exact raw match)
+  // Manufacturer 2D code with a serial number = one specific unit (needed later for narcotics)
   if (gs1?.serial) {
     const item = s.items.find((i) => i.serial === gs1.serial && (!gs1.gtin || productMatches(s, i.productId, gs1.gtin)))
     const product = item && s.products.find((p) => p.id === item.productId)
     if (item && product) return { kind: 'item', item, product }
-  }
-  const byRaw = s.items.filter((i) => i.manufacturerBarcode && i.manufacturerBarcode === code)
-  if (byRaw.length === 1) {
-    const product = s.products.find((p) => p.id === byRaw[0].productId)
-    if (product) return { kind: 'item', item: byRaw[0], product }
   }
 
   // Bin barcode: prefer the bin at the current location

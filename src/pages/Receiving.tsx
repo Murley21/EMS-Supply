@@ -42,6 +42,7 @@ export default function ReceivingPage() {
   const [scanOpen, setScanOpen] = useState(false)
   const [pickOpen, setPickOpen] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [showLabels, setShowLabels] = useState(false)
   const [requestId, setRequestId] = useState(() => api.newRequestId())
   const [receivedTx, setReceivedTx] = useState<string | null>(null)
 
@@ -96,7 +97,7 @@ export default function ReceivingPage() {
     })
     if (!done(err, `Received ${total} units into ${loc?.name}`)) return
     setBulk({}); setBatches([]); setPlacements({}); setReference('')
-    setReceivedTx(requestId)
+    setReceivedTx(requestId); setShowLabels(false)
     setRequestId(api.newRequestId())
   }
 
@@ -114,10 +115,16 @@ export default function ReceivingPage() {
         <Card className="mb-4 p-4">
           <ul className="space-y-1">{tx.lines.map((l) => <li key={l.productId} className="flex justify-between"><span>{productById(db, l.productId)?.name}</span><b className="num">+{l.qty}</b></li>)}</ul>
         </Card>
-        {units.length > 0 && (
+        {units.length > 0 && !showLabels && (
+          <Card className="p-4">
+            <p className="text-sm text-slate-500">{units.length} medication units recorded with their lot and expiration. Scan the manufacturer barcode on the vial when you transfer or check them — no extra labels needed.</p>
+            <Button size="sm" className="mt-2" icon="qr" onClick={() => setShowLabels(true)}>Optional: our own QR labels (for vials with no readable barcode)</Button>
+          </Card>
+        )}
+        {units.length > 0 && showLabels && (
           <Card className="p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div><h2 className="text-lg font-bold">QR labels for {units.length} new medication units</h2><p className="text-sm text-slate-500">Stick one on each vial/syringe. Scanning a label later brings up its lot and expiration automatically.</p></div>
+              <div><h2 className="text-lg font-bold">Optional QR labels for {units.length} units</h2><p className="text-sm text-slate-500">Only needed if a vial's own barcode can't be read. Scanning one brings up its lot and expiration.</p></div>
               <Button icon="qr" onClick={() => { try { window.print() } catch { toast('Printing is blocked in this preview — it works in a normal browser tab.', 'warn') } }}>Print labels</Button>
             </div>
             <Labels units={units} />
@@ -133,7 +140,7 @@ export default function ReceivingPage() {
 
   return (
     <div>
-      <PageHeader title="Receiving" subtitle="Scan incoming products. Bulk supplies: enter a quantity. Medications: every unit gets its own record and QR label." />
+      <PageHeader title="Receiving" subtitle="Scan the manufacturer barcode on incoming products and enter a quantity. Medications also need their lot and expiration (2D barcodes fill these in automatically)." />
 
       <Card className="mb-4 p-4">
         <div className="mb-2 font-bold">Receiving into</div>
@@ -224,7 +231,8 @@ function gs1Samples(products: Product[]) {
     if (p.tracking !== 'individual' || !/^\d{12,14}$/.test(p.barcode)) continue
     const gtin = p.barcode.padStart(14, '0')
     const sn = Math.random().toString(36).slice(2, 8).toUpperCase()
-    out.push({ label: `GS1 DataMatrix: ${p.name}`, code: `01${gtin}17281231` + `10LOTSIM1\u001d21${sn}`, hint: `Lot LOTSIM1 · Exp 2028-12-31 · SN ${sn}` })
+    out.push({ label: `Vial 2D code: ${p.name} (new lot)`, code: `01${gtin}17281231` + `10LOTSIM1`, hint: 'Lot LOTSIM1 · Exp 2028-12-31' })
+    out.push({ label: `Vial 2D code with serial: ${p.name}`, code: `01${gtin}17281231` + `10LOTSIM1\u001d21${sn}`, hint: `Lot LOTSIM1 · Exp 2028-12-31 · SN ${sn} (rare on vials)` })
   }
   return out
 }
@@ -275,7 +283,7 @@ function SheetView({ sheet, setSheet, canCatalog, assignUnknown, onAddBulk, onAd
           <div>
             <div className="mb-1 text-sm font-semibold">How many units with this lot and expiration?</div>
             <QtyStepper value={s.count} onChange={(n) => setSheet({ ...s, count: Math.min(500, n) })} quick={[1, 5, 10, 25]} />
-            <p className="mt-2 text-sm text-slate-500">Each unit still gets its own record and its own QR label.</p>
+            <p className="mt-2 text-sm text-slate-500">Each vial is recorded with this lot and expiration — no extra labels needed.</p>
           </div>
         )}
       </div>

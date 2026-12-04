@@ -2,6 +2,9 @@ import type { CheckMode, DbState, Item, Location, Product, Stock } from './types
 import { addDays, newItemUid, todayLocal } from './util'
 
 // FICTIONAL demonstration data only. Lot numbers, dates and people are made up.
+/** Fictional manufacturer barcodes (prefix 2 = in-house numbers, never a real product). */
+export const DEMO_MED_BARCODES: Record<string, string> = { 'prod-zofran': '200000001018', 'prod-epi': '200000002022' }
+
 export const SCHEMA_VERSION = 1
 
 /** Starting equipment readiness checks for ambulances (fully editable per unit). */
@@ -55,8 +58,8 @@ export function createSeed(today = todayLocal()): DbState {
     product({ id: 'prod-iv16', name: '16g IV catheter', category: 'IV supplies', tracking: 'bulk', manufacturer: 'Demo Medical Co.', manufacturerPart: 'DM-IV16', vendorItem: 'DEMO-1016', unitCost: 2.15, packageQty: 50, caseQty: 200 }),
     product({ id: 'prod-iv18', name: '18g IV catheter', category: 'IV supplies', tracking: 'bulk', manufacturer: 'Demo Medical Co.', manufacturerPart: 'DM-IV18', vendorItem: 'DEMO-1018', unitCost: 2.05, packageQty: 50, caseQty: 200 }),
     product({ id: 'prod-nc', name: 'Adult nasal cannula', category: 'Airway / oxygen', tracking: 'bulk', manufacturer: 'Demo Respiratory', manufacturerPart: 'DR-NC7', vendorItem: 'DEMO-2201', unitCost: 0.95, packageQty: 50, caseQty: 50 }),
-    product({ id: 'prod-zofran', name: 'Zofran (ondansetron) 4 mg/2 mL', category: 'Medications', tracking: 'individual', manufacturer: 'Demo Pharma', manufacturerPart: 'DP-OND4', vendorItem: 'DEMO-5004', unitCost: 1.4, packageQty: 25, caseQty: 25 }),
-    product({ id: 'prod-epi', name: 'Epinephrine 1 mg/10 mL syringe', category: 'Medications', tracking: 'individual', manufacturer: 'Demo Pharma', manufacturerPart: 'DP-EPI10', vendorItem: 'DEMO-5110', unitCost: 18.5, packageQty: 10, caseQty: 10 }),
+    product({ id: 'prod-zofran', name: 'Zofran (ondansetron) 4 mg/2 mL', category: 'Medications', tracking: 'individual', manufacturer: 'Demo Pharma', manufacturerPart: 'DP-OND4', vendorItem: 'DEMO-5004', barcode: '200000001018', unitCost: 1.4, packageQty: 25, caseQty: 25 }),
+    product({ id: 'prod-epi', name: 'Epinephrine 1 mg/10 mL syringe', category: 'Medications', tracking: 'individual', manufacturer: 'Demo Pharma', manufacturerPart: 'DP-EPI10', vendorItem: 'DEMO-5110', barcode: '200000002022', unitCost: 18.5, packageQty: 10, caseQty: 10 }),
   ]
 
   const qty: Record<string, number> = { 'prod-iv16': 100, 'prod-iv18': 100, 'prod-nc': 50, 'prod-zofran': 0, 'prod-epi': 0 }
