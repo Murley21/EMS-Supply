@@ -257,6 +257,7 @@ export default function TransfersPage() {
               <dt className="text-slate-500">Product</dt><dd className="font-semibold">{p.name}</dd>
               <dt className="text-slate-500">Available at {fromLoc?.name}</dt><dd className="num font-semibold">{max}</dd>
               <dt className="text-slate-500">Destination</dt><dd className="font-semibold">{toLoc?.name}</dd>
+              <DestParRow toId={to} productId={p.id} adding={sheet.qty + (sheet.editing ? 0 : bulk[p.id] ?? 0)} />
             </dl>
             <div className="mb-1 text-sm font-semibold">Quantity to transfer</div>
             <QtyStepper value={sheet.qty} max={max} onChange={(n) => setSheet({ ...sheet, qty: n })} />
@@ -296,6 +297,7 @@ export default function TransfersPage() {
               })}
             </div>
             {medSheet.ambiguous && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">This barcode is the same on every vial, so the earliest-expiring lot is selected. Tap a different lot if the vial says otherwise.</p>}
+            <dl className="mb-3 grid grid-cols-2 gap-y-1 text-sm"><DestParRow toId={to} productId={p.id} adding={medSheet.qty + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === p.id).length} /></dl>
             <div className="mb-1 text-sm font-semibold">How many vials of this lot?</div>
             <QtyStepper value={medSheet.qty} max={g.items.length} onChange={(n) => setMedSheet({ ...medSheet, qty: n })} />
           </Modal>
@@ -314,6 +316,20 @@ export default function TransfersPage() {
 
       <ConfirmDialog open={discard} onClose={() => setDiscard(false)} title="Discard this transfer?" body="Scanned items will be cleared. Nothing has been moved yet." confirmLabel="Discard" danger onConfirm={() => { reset(); setStep('pick') }} />
     </div>
+  )
+}
+
+/** Shows the destination's par. Going over par is allowed (e.g. extra stock before a busy shift). */
+function DestParRow({ toId, productId, adding }: { toId: ID | null; productId: ID; adding: number }) {
+  const db = useDb()
+  const st = toId ? db.stock.find((x) => x.locationId === toId && x.productId === productId) : undefined
+  if (!toId || !st || !st.max) return null
+  const after = onHand(db, toId, productId) + adding
+  return (
+    <>
+      <dt className="text-slate-500">{locationById(db, toId)?.name} after transfer</dt>
+      <dd className="font-semibold"><span className="num">{after}</span> <span className="font-normal text-slate-500">(par {st.max})</span>{after > st.max && <span className="ml-1"><Badge tone="blue">Over par +{after - st.max} — OK</Badge></span>}</dd>
+    </>
   )
 }
 

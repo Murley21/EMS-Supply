@@ -105,6 +105,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
                       Min {r.st.min} · Max {r.st.max}
                       {r.low && <Badge tone="amber">Low</Badge>}
+                      {r.st.max > 0 && r.qty > r.st.max && <Badge tone="blue">Over par +{r.qty - r.st.max}</Badge>}
                       {r.expired > 0 && <Badge tone="red">{r.expired} expired</Badge>}
                       {r.nextExp && <span>· next exp {fmtDate(r.nextExp)}</span>}
                     </span>

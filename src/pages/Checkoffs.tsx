@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
-import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, suggestedQty } from '../domain/checkoff'
+import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, suggestedQty, usable } from '../domain/checkoff'
 import { canTransferFrom } from '../domain/ops'
 import { activeLocations, locationById, lotsAt, matchLot, productById, type LotGroup } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
@@ -318,7 +318,10 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
           <div className="font-semibold">{p.name}</div>
           <div className="text-sm text-slate-500">{line.mode === 'confirm' ? 'Confirm present' : `System: ${line.expected} · Min ${min} · Par ${line.par}`}</div>
         </div>
-        {touched ? <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge> : <Badge>Not checked</Badge>}
+        <span className="flex flex-wrap justify-end gap-1">
+          {touched && line.par > 0 && usable(line) > line.par && <Badge tone="blue">Over par +{usable(line) - line.par}</Badge>}
+          {touched ? <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge> : <Badge>Not checked</Badge>}
+        </span>
       </div>
 
       {line.mode === 'count' && (

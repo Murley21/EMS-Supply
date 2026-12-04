@@ -18,7 +18,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   label required; user confirms lot, `lotsAt`/`matchLot` in queries.ts) — narcotics will
   need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
   restricted stockroom (only supply managers/admins transfer out); login is on hold;
-  Dashboard is intentionally blank until the owner says what goes there.
+  Dashboard is intentionally blank until the owner says what goes there; overstock above
+  par on medic units is allowed and must never be blocked or flagged as a problem.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
 

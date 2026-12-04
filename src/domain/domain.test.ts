@@ -315,6 +315,21 @@ describe('daily checkoffs', () => {
     expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [], equipment: [], notes: '', replenish: [] })).toThrow(/already submitted/)
   })
 
+  it('overstocking a medic unit above par is allowed and is not flagged or restocked', () => {
+    let s = stocked()
+    const st = s.stock.find((x) => x.locationId === 'loc-m101' && x.productId === 'prod-iv16')!
+    s = updateStock(s, ADMIN, st.id, { min: 2, max: 5 })
+    const before = onHand(s, 'loc-m101', 'prod-iv16')
+    s = transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 20 }], itemIds: [] })
+    expect(onHand(s, 'loc-m101', 'prod-iv16')).toBe(before + 20)
+    const line = buildChecklist(s, 'loc-m101').find((l) => l.productId === 'prod-iv16')!
+    const counted = { ...line, found: line.expected }
+    expect(counted.found).toBeGreaterThan(5)
+    expect(lineStatus(counted, 2)).toBe('ok')
+    expect(suggestedQty(counted, 2)).toBe(0)
+    expect(lowStock(s).some((r) => r.location.id === 'loc-m101' && r.product.id === 'prod-iv16')).toBe(false)
+  })
+
   it('check modes and equipment lists are configurable', () => {
     let s = stocked()
     const nc = s.stock.find((x) => x.locationId === 'loc-m101' && x.productId === 'prod-nc')!

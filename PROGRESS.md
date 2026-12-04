@@ -56,6 +56,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] Daily checkoffs: equipment readiness removed entirely (owner request). The checklist always
   lists the 5 catalog supplies; ones not stocked on that unit appear under "Not stocked on this
   unit yet" with 0 expected.
+- [x] Overstocking medic units is allowed (owner decision): e.g. par 5 but load extra before a busy
+  shift — as many as the closet sends. Never blocked, never flagged as a problem, no restock
+  suggestion; shown as a neutral blue "Over par +N" tag (transfer screen, location list, checkoff).
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode
