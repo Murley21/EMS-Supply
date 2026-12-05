@@ -533,7 +533,8 @@ describe('checkoff request on hold until Mark filled (2-hour limit)', () => {
     expect(expireHolds(held, new Date(Date.now() + 119 * 60_000))).toBe(held)
     // Mark filled: now it moves
     s = setReplenishmentStatus(held, MEDIC, r.id, 'filled')
-    expect([onHand(s, 'loc-st1', 'prod-nc'), onHand(s, 'loc-m101', 'prod-nc')]).toEqual([before[0] - 3, before[1] + 3])
+    // unit ends at what the checkoff found (0 in this helper) + the 3 delivered
+    expect([onHand(s, 'loc-st1', 'prod-nc'), onHand(s, 'loc-m101', 'prod-nc')]).toEqual([before[0] - 3, 3])
     expect(s.replenishments.find((x) => x.id === r.id)!.status).toBe('filled')
     // not marked within 2 hours: back to the closet, request closed
     const late = expireHolds(held, new Date(Date.now() + 121 * 60_000))
@@ -557,5 +558,19 @@ describe('held supplies are locked', () => {
     s = setReplenishmentStatus(s, MEDIC, r.id, 'filled')
     expect([onHand(s, 'loc-st1', 'prod-nc'), nc - 8]).toEqual([0, 0])
     expect(s.items.find((i) => i.id === zof.id)!.locationId).toBe('loc-m101')
+  })
+})
+
+describe('Mark filled restocks the unit to par', () => {
+  it('unit supply count = what the checkoff found + what was delivered', () => {
+    let s = createTrainingData()
+    expect(onHand(s, 'loc-m101', 'prod-nc')).toBe(2) // system says 2, crew actually finds 1
+    const lines = buildChecklist(s, 'loc-m101').map((l) => (l.productId === 'prod-nc' ? { ...l, found: 1 } : l))
+    s = completeCheckoff(s, { id: rid(), employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines, equipment: [], notes: '', replenish: [{ productId: 'prod-nc', qty: 4 }], sourceLocationId: 'loc-st1' })
+    const r = s.replenishments.find((x) => x.locationId === 'loc-m101' && x.status === 'open')!
+    s = holdForPickup(s, { employeeId: MEDIC, replenishmentId: r.id, bulk: [{ productId: 'prod-nc', qty: 4 }], itemIds: [], vialChecks: [] })
+    s = setReplenishmentStatus(s, MEDIC, r.id, 'filled')
+    expect(onHand(s, 'loc-m101', 'prod-nc')).toBe(5) // par
+    expect(s.transactions.some((t) => t.type === 'adjust' && t.reason.includes('Mark filled'))).toBe(true)
   })
 })

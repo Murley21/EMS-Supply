@@ -55,7 +55,9 @@ function Overview() {
                     <div className="text-xl font-bold">{l.name}</div>
                     <div className="text-sm text-slate-500">{items} supplies</div>
                   </div>
-                  {d ? (issues
+                  {d ? (issues && db.replenishments.find((x) => x.id === d.replenishmentId)?.status === 'filled'
+                    ? <button onClick={() => setIssuesOf(d)} aria-label="Show restocked issues" className="rounded-full focus-visible:outline-2 focus-visible:outline-red-600"><Badge tone="green" className="cursor-pointer underline decoration-dotted underline-offset-2">Done · restocked ⓘ</Badge></button>
+                    : issues
                     ? <button onClick={() => setIssuesOf(d)} aria-label={`Show ${issues} issue${issues > 1 ? 's' : ''}`} className="rounded-full focus-visible:outline-2 focus-visible:outline-red-600"><Badge tone="amber" className="cursor-pointer underline decoration-dotted underline-offset-2">Done · {issues} issue{issues > 1 ? 's' : ''} ⓘ</Badge></button>
                     : <Badge tone="green">Done</Badge>) : <Badge tone="red">Not done today</Badge>}
                 </div>
@@ -84,6 +86,7 @@ function IssuesBubble({ c, onClose }: { c: Checkoff; onClose: () => void }) {
   const lines = c.lines.filter((l) => l.status !== 'ok')
   const equip = c.equipment.filter((e) => !e.ok)
   const n = lines.length + equip.length
+  const filled = db.replenishments.find((x) => x.id === c.replenishmentId && x.status === 'filled')
   const detail = (l: CheckoffLine) => {
     if (l.mode === 'confirm') return l.found ? 'Present' : 'Not present'
     if (l.found < 0) return `0 found, ${-l.found} extra requested`
@@ -106,6 +109,7 @@ function IssuesBubble({ c, onClose }: { c: Checkoff; onClose: () => void }) {
         ))}
       </ul>
       <p className="mt-3 text-xs text-slate-500">Checked by {c.signature} · {fmtDateTime(c.completedAt)}</p>
+      {filled && <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">Restocked — marked filled by {db.employees.find((e) => e.id === filled.closedBy)?.name ?? '?'} · {fmtDateTime(filled.closedAt!)}</p>}
     </Modal>
   )
 }
@@ -365,7 +369,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
               {equipIssues.map((e) => <li key={e.name} className="flex justify-between gap-2"><span>{e.name} <span className="text-slate-500">— {e.note}</span></span><Badge tone="red">Equipment</Badge></li>)}
             </ul>
           )}
-          {lines.some((l) => discrepancy(l) !== 0) && <p className="mt-2 text-sm text-slate-500">Count differences are saved with this checkoff for a supervisor to review. Inventory numbers are not changed automatically.</p>}
+          {lines.some((l) => discrepancy(l) !== 0) && <p className="mt-2 text-sm text-slate-500">Count differences are saved with this checkoff. When the request is marked filled, the unit's supply counts are set to what you found plus what was delivered.</p>}
         </div>
 
         <div>

@@ -36,7 +36,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   SUBMITTING a checkoff request puts the supplies ON HOLD (nothing moves in inventory; drug vials are scanned first —
   `setTransferPreset(..., auto)` → `holdForPickup`, stored as `replenishment.pending`); "Mark filled" moves everything
   (`setReplenishmentStatus` runs the transfer); not marked filled within 2 hours (`HOLD_HOURS`) → hold drops, request
-  cancelled, must be requested again (`expireHolds`, run every minute). Held supplies are LOCKED: no other
+  cancelled, must be requested again (`expireHolds`, run every minute). At Mark filled the unit's BULK supply counts
+  become checkoff-found + delivered (`restockToCheckoffCount`, adjust tx) and the card shows "Done · restocked". Held supplies are LOCKED: no other
   transfer/request can take them (`heldAt`/`heldItemIds`/`availableAt` in queries.ts; transfer checks them; manual count removes held vials last). Requests from Main Inventory by medics stay request-only;
   ONE open request per MICU: a newer checkoff updates it (or cancels it if nothing is needed) — `completeCheckoff`;
   a supply request can only be marked filled after a linked transfer (`replenishmentId` on transfer); drugs list each expiration date within 3 months + qty

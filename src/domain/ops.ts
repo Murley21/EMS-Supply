@@ -594,6 +594,32 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
   return s
 }
 
+/**
+ * At "Mark filled" on a checkoff request (owner decision 2026-12-06): the unit's supply counts become
+ * what the checkoff found + what was delivered, so the unit is back at par and the issues clear.
+ * Bulk supplies only — drug vials are tracked one by one and arrive with the transfer.
+ */
+function restockToCheckoffCount(s: DbState, employeeId: ID, r: DbState['replenishments'][number]) {
+  const c = s.checkoffs.find((x) => x.id === r.checkoffId)
+  if (!c) return
+  const txs = s.transactions.filter((t) => r.transferIds?.includes(t.id))
+  for (const l of c.lines) {
+    const p = s.products.find((x) => x.id === l.productId)
+    if (!p || p.tracking !== 'bulk' || l.mode === 'confirm') continue
+    const delivered = txs.reduce((a, t) => a + t.lines.filter((x) => x.productId === p.id).reduce((b, x) => b + x.qty, 0), 0)
+    const st = ensureStock(s, r.locationId, p.id)
+    const target = Math.max(0, l.found) + delivered
+    const diff = target - st.qty
+    if (diff === 0) continue
+    st.qty = target
+    s.transactions.push({
+      id: newId(), requestId: newId(), type: 'adjust', at: new Date().toISOString(), employeeId,
+      fromLocationId: diff < 0 ? r.locationId : null, toLocationId: diff > 0 ? r.locationId : null,
+      lines: [{ productId: p.id, qty: Math.abs(diff), itemIds: [] }], reason: 'Checkoff count + delivered supplies (Mark filled)',
+    })
+  }
+}
+
 /** How long a checkoff request's supplies stay on hold before going back to the closet. */
 export const HOLD_HOURS = 2
 
@@ -643,6 +669,7 @@ export function setReplenishmentStatus(prev: DbState, employeeId: ID, id: ID, st
   if (r.status !== 'open') throw new OpError('This request is already closed.')
   if (status === 'filled' && !r.transferIds?.length) throw new OpError('Transfer the supplies first — a request can only be marked filled after its transfer is recorded.')
   r.pending = undefined
+  if (status === 'filled' && r.checkoffId) restockToCheckoffCount(s, employeeId, r)
   Object.assign(r, { status, closedAt: new Date().toISOString(), closedBy: employeeId, note: note.trim() })
   audit(s, employeeId, `replenishment.${status}`, s.locations.find((l) => l.id === r.locationId)?.name ?? '')
   return s
