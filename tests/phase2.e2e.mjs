@@ -261,6 +261,9 @@ check('Transfer list is filled in from the request', tl.includes('Adult nasal ca
 await page.getByRole('button', { name: /Review transfer/ }).click()
 await page.getByRole('button', { name: 'Complete transfer' }).click()
 await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
+await page.getByRole('button', { name: 'Back' }).last().click()
+await page.getByRole('heading', { name: 'Open supply requests (1)' }).waitFor()
+check('Back from Transfer complete returns to Supply requests', await page.getByRole('tab', { name: /Supply requests/ }).getAttribute('aria-selected') === 'true')
 s = await db()
 const st2 = (pid) => s.stock.find((x) => x.locationId === 'loc-st2' && x.productId === pid)?.qty ?? 0
 const st2vials = s.items.filter((i) => i.status === 'in_stock' && i.locationId === 'loc-st2' && i.productId === 'prod-epi')

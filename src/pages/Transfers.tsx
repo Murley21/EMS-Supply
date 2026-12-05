@@ -6,7 +6,7 @@ import { resolveScan } from '../domain/scan'
 import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { needsReplacing } from '../domain/checkoff'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
-import { go } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
 import { simSamples } from '../ui/samples'
@@ -158,7 +158,7 @@ export default function TransfersPage() {
   if (!allowed)
     return (
       <div>
-        <PageHeader back={() => go('inventory')} title="Transfers" />
+        <PageHeader back={() => goBack('inventory')} title="Transfers" />
         <Card><Empty icon="lock" title="Firefighter / Paramedics don't transfer supplies">Request supplies through Daily Checkoffs instead.</Empty></Card>
         <History />
       </div>
@@ -170,6 +170,7 @@ export default function TransfersPage() {
     const tl = locationById(db, last.toId)!
     return (
       <div className="mx-auto max-w-xl">
+        <PageHeader back={() => goBack('inventory')} title="Transfers" />
         <Card className="p-6 text-center">
           <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Icon name="check" className="size-9" /></div>
           <h1 className="text-2xl font-bold">Transfer complete</h1>
@@ -186,6 +187,7 @@ export default function TransfersPage() {
             <Button variant="primary" size="lg" onClick={() => { setStep('scan') }}>Another {fl.name} → {tl.name}</Button>
             <Button size="lg" onClick={() => { setFrom(null); setTo(null); setStep('pick') }}>New transfer</Button>
             <Button className="sm:col-span-2" onClick={() => go(`loc-${tl.id}`)}>View {tl.name}</Button>
+            <Button className="sm:col-span-2" variant="ghost" icon="back" onClick={() => goBack('inventory')}>Back</Button>
           </div>
         </Card>
       </div>
@@ -196,7 +198,7 @@ export default function TransfersPage() {
   if (step === 'pick')
     return (
       <div>
-        <PageHeader back={() => go('inventory')} title="Transfers" subtitle="Move supplies between locations." />
+        <PageHeader back={() => goBack('inventory')} title="Transfers" subtitle="Move supplies between locations." />
         <Card className="p-4 sm:p-6">
           <LocPicker label="1. From" locs={locs} value={from} locked={(l) => !mayPull(l)} onChange={(id) => { setFrom(id); if (id === to) setTo(null) }} />
           <div className="my-5" />
@@ -219,7 +221,7 @@ export default function TransfersPage() {
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-2">{fromLoc?.name} <Icon name="chevron" className="size-6 text-slate-400" /> {toLoc?.name}</span>}
         subtitle="3. Add supplies from the list and choose how many. Drugs: scan the vial barcode and confirm the lot."
-        back={() => (count ? setDiscard(true) : setStep('pick'))}
+        back={() => (count ? setDiscard(true) : fromRequest ? goBack('inventory') : setStep('pick'))}
       />
 
       {fromRequest && (

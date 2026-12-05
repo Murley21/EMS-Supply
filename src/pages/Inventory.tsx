@@ -4,7 +4,7 @@ import { activeLocations, onHand } from '../domain/queries'
 import type { Product } from '../domain/types'
 import { parseGs1 } from '../domain/gs1'
 import { money, newId } from '../domain/util'
-import { go } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, done, Field, Icon, inputCls, Modal, PageHeader } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
 
@@ -23,7 +23,7 @@ export default function InventoryPage() {
 
   return (
     <div>
-      <PageHeader back={() => go('admin')} title="Supply list" subtitle="Every supply the department uses (name, barcode, medication or not). Add a new supply here once, then stock it anywhere." actions={canEdit && <Button variant="primary" icon="plus" onClick={() => setEdit(blank())}>New product</Button>} />
+      <PageHeader back={() => goBack('admin')} title="Supply list" subtitle="Every supply the department uses (name, barcode, medication or not). Add a new supply here once, then stock it anywhere." actions={canEdit && <Button variant="primary" icon="plus" onClick={() => setEdit(blank())}>New product</Button>} />
       <input className={`${inputCls} mb-4`} placeholder="Search products, categories, barcodes…" value={q} onChange={(e) => setQ(e.target.value)} />
 
       <div className="space-y-3">

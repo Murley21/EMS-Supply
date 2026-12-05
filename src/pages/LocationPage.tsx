@@ -4,7 +4,7 @@ import { canTransferFrom } from '../domain/ops'
 import { itemsAt, layoutOf, locationById, locationSummary, onHand, productById } from '../domain/queries'
 import type { Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
-import { go } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, Empty, Icon, PageHeader } from '../ui/kit'
 import LayoutEditor from './LayoutEditor'
 import { StockDetail } from './StockDetail'
@@ -29,7 +29,7 @@ export default function LocationPage({ route }: { route: string }) {
   return (
     <div>
       <PageHeader
-        back={() => go(`inv-${loc.id}`)}
+        back={() => goBack(`inv-${loc.id}`)}
         title={<span className="flex items-center gap-2">{loc.name} {loc.archived && <Badge>Archived</Badge>}</span>}
         subtitle={`${loc.kind === 'ambulance' ? 'Ambulance' : 'Supply closet'} · ${sum.units} units · ${sum.products} products · ${sum.sections} sections`}
         actions={

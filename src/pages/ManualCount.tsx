@@ -3,7 +3,7 @@ import { api, useDb, useMe } from '../api/store'
 import { canManualCount } from '../domain/ops'
 import { locationById, onHand, productById } from '../domain/queries'
 import type { ID } from '../domain/types'
-import { go } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, Modal, PageHeader } from '../ui/kit'
 import { closetLabel } from './InventoryLocations'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
@@ -26,7 +26,7 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
     .sort((a, b) => a.p!.name.localeCompare(b.p!.name)), [db, locationId])
   if (!loc) return <Empty title="Location not found" />
   const label = closetLabel(db, loc.id)
-  const back = () => go(`inv-${loc.id}`)
+  const back = () => goBack(`inv-${loc.id}`)
   if (!canManualCount(db, me.id, loc)) {
     return (
       <div>
@@ -41,7 +41,7 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
   const save = () => {
     const ok = done(api.manualCount({ requestId, locationId: loc.id, counts: changed.map((r) => ({ productId: r.p!.id, qty: value(r.p!.id, r.qty) })) }), `Manual count saved for ${label}`)
     setConfirm(false)
-    if (ok) back()
+    if (ok) go(`inv-${loc.id}`, true) // Back from the station list then skips the finished count
   }
   return (
     <div>

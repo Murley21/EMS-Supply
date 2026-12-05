@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
 import type { Location } from '../domain/types'
-import { go } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, done, Field, Icon, inputCls, Modal, PageHeader } from '../ui/kit'
 
 type Edit = { id?: string; name: string; kind: Location['kind']; restricted: boolean }
@@ -19,7 +19,7 @@ export default function UnitsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader back={() => go('admin')} title="Rooms / Units" subtitle="Supply rooms and medic units." />
+      <PageHeader back={() => goBack('admin')} title="Rooms / Units" subtitle="Supply rooms and medic units." />
       {!canEdit && <Card className="bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">Only administrators can add or change rooms and units. Switch demo user in the menu to try it.</Card>}
 
       {groups.map((g) => {

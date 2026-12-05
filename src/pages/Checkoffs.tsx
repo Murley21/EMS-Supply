@@ -5,7 +5,7 @@ import { activeLocations, locationById, lotsAt, onHand, productById } from '../d
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
 import { fmtDateTime } from '../domain/util'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
-import { go } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
 import { closetLabel, SECTIONS } from './InventoryLocations'
 import { OpenRequests } from './OpenRequests'
@@ -187,7 +187,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   return (
     <div>
       <PageHeader
-        back={() => (doneCount ? setLeave(true) : go('checkoffs'))}
+        back={() => (doneCount ? setLeave(true) : goBack('checkoffs'))}
         title={`${loc.name} checkoff`}
         subtitle={`${me.name} · started ${fmtDateTime(startedAt)}`}
       />

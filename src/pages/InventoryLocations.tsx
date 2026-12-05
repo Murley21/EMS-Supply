@@ -5,7 +5,7 @@ import { itemsAt, locationById, onHand, productById } from '../domain/queries'
 import type { DbState, ID, Location, Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
 import { countDue, isStationCloset, MAIN_ID } from '../domain/schedule'
-import { go } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, inputCls, PageHeader } from '../ui/kit'
 import { StockDetail } from './StockDetail'
 import { OpenRequests } from './OpenRequests'
@@ -104,7 +104,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
   return (
     <div>
       <PageHeader
-        back={() => go('inventory')}
+        back={() => goBack('inventory')}
         title={label}
         subtitle={label !== loc.name ? loc.name : undefined}
         actions={<>
