@@ -125,6 +125,10 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
     count every 14 days starting a week later; weekly; or off). When due, the station shows
     "Count due" until a manual count is saved (saving with everything matching counts too).
   - Checkbox "One schedule for all station closets"; unchecked = separate schedule per station.
+  - **Transfer from Main Inventory** on a request opens the transfer with the list already filled in
+    (supplies at the requested amount; drugs = soonest-expiring vials that aren't expired / due for
+    replacement; shortages listed). Edit if needed → Review → Complete; the request is then marked
+    filled automatically (stays open if not everything was sent). Works for checkoff requests too.
   - "Request now" button per station. Only Administrators change schedules.
   - **Prototype limitation:** due requests are made when the app is open (checked every minute).
     Real on-time scheduling needs the Supabase server (not built yet; schema not updated for it).

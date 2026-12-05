@@ -3,7 +3,8 @@ import { api, useCan, useDb, useMe } from '../api/store'
 import { canTransferFrom } from '../domain/ops'
 import { activeLocations, itemsAt, locationById, lotsAt, matchLot, onHand, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
-import type { ID, Location } from '../domain/types'
+import type { DbState, ID, Location, Replenishment } from '../domain/types'
+import { needsReplacing } from '../domain/checkoff'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
 import { go } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast } from '../ui/kit'
@@ -12,10 +13,40 @@ import { simSamples } from '../ui/samples'
 
 let preset: ID | null = null
 let presetTo: ID | null = null
-/** Lets other pages open Transfers with origin (and destination) pre-selected. */
-export function setTransferPreset(fromId: ID, toId?: ID) {
+let presetRequest: ID | null = null
+/**
+ * Lets other pages open Transfers with origin (and destination) pre-selected. With a supply
+ * request id, the transfer list is filled in from that request (owner request 2026-12-05).
+ */
+export function setTransferPreset(fromId: ID, toId?: ID, requestId?: ID) {
   preset = fromId
   presetTo = toId ?? null
+  presetRequest = requestId ?? null
+}
+
+/**
+ * Fills a transfer from a supply request: supplies at the requested amount (or what's on hand),
+ * drugs = soonest-expiring vials that are not expired / due for replacement. Returns shortfalls.
+ */
+function prefillFromRequest(db: DbState, r: Replenishment, from: ID) {
+  const bulk: Record<ID, number> = {}
+  const itemIds: ID[] = []
+  const short: { productId: ID; want: number; got: number }[] = []
+  for (const line of r.lines) {
+    const p = productById(db, line.productId)
+    if (!p) continue
+    let got = 0
+    if (p.tracking === 'bulk') {
+      got = Math.min(line.qty, onHand(db, from, p.id))
+      if (got > 0) bulk[p.id] = got
+    } else {
+      const vials = itemsAt(db, from, p.id).filter((u) => !needsReplacing(u.expiration)).slice(0, line.qty)
+      itemIds.push(...vials.map((u) => u.id))
+      got = vials.length
+    }
+    if (got < line.qty) short.push({ productId: p.id, want: line.qty, got })
+  }
+  return { bulk, itemIds, short }
 }
 
 type Step = 'pick' | 'scan' | 'done'
@@ -36,9 +67,16 @@ export default function TransfersPage() {
     presetTo = null
     return t
   })
-  const [step, setStep] = useState<Step>('pick')
-  const [bulk, setBulk] = useState<Record<ID, number>>({})
-  const [itemIds, setItemIds] = useState<ID[]>([])
+  const [fromRequest] = useState(() => {
+    const id = presetRequest
+    presetRequest = null
+    const r = id ? db.replenishments.find((x) => x.id === id && x.status === 'open') : undefined
+    return r && from && to ? { r, ...prefillFromRequest(db, r, from) } : null
+  })
+  const [step, setStep] = useState<Step>(fromRequest ? 'scan' : 'pick')
+  const [bulk, setBulk] = useState<Record<ID, number>>(fromRequest?.bulk ?? {})
+  const [itemIds, setItemIds] = useState<ID[]>(fromRequest?.itemIds ?? [])
+  const canCloseRequest = useCan('replenishment.manage')
   const [scanOpen, setScanOpen] = useState(false)
   const [sheet, setSheet] = useState<{ productId: ID; qty: number; editing: boolean } | null>(null)
   const [pickOpen, setPickOpen] = useState(false)
@@ -102,6 +140,13 @@ export default function TransfersPage() {
     const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds })
     setSubmitting(false)
     if (done(err, `Transfer complete: ${count} units to ${toLoc?.name}`)) {
+      if (fromRequest && canCloseRequest) {
+        // Close the request when everything it asked for was sent.
+        const sent = (pid: ID) => (bulk[pid] ?? 0) + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === pid).length
+        const all = fromRequest.r.lines.every((l) => sent(l.productId) >= l.qty)
+        if (all) done(api.setReplenishmentStatus(fromRequest.r.id, 'filled'), 'Supply request marked filled')
+        else toast('Not everything requested was sent, so the request stays open.', 'warn')
+      }
       setLast({ fromId: from, toId: to, bulk, itemIds })
       reset()
       setReview(false)
@@ -175,6 +220,17 @@ export default function TransfersPage() {
         subtitle="3. Add supplies from the list and choose how many. Drugs: scan the vial barcode and confirm the lot."
         back={() => (count ? setDiscard(true) : setStep('pick'))}
       />
+
+      {fromRequest && (
+        <Card className="mb-4 bg-sky-50 p-4 text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
+          <b>Filled in from {toLoc?.name}'s supply request.</b> Drugs: the soonest-expiring good vials were picked. Change anything below, then Review transfer.
+          {fromRequest.short.length > 0 && (
+            <ul className="mt-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
+              {fromRequest.short.map((x) => <li key={x.productId}>Short: {productById(db, x.productId)?.name} — requested {x.want}, only {x.got} available</li>)}
+            </ul>
+          )}
+        </Card>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <Button variant="primary" size="lg" icon="box" className="min-h-20 text-xl" onClick={() => setPickOpen(true)}>Add supplies</Button>

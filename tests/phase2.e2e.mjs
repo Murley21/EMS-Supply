@@ -230,6 +230,21 @@ await page.goto(url + '#inventory')
 await page.getByRole('heading', { name: /Station restock requests/ }).waitFor()
 check('Inventory shows open station restock requests', (await page.getByText('Restock requested').count()) === 2)
 await page.screenshot({ path: `${shots}/18-restock-requests.png`, fullPage: true })
+const before = await db()
+const mainNc = before.stock.find((x) => x.locationId === 'loc-main' && x.productId === 'prod-nc').qty
+await page.locator('main li', { hasText: 'Station 2 requests from' }).getByRole('button', { name: 'Transfer from Main Inventory' }).click()
+await page.getByText("Filled in from Station 2's supply request").waitFor()
+const tl = await page.locator('main').textContent()
+check('Transfer list is filled in from the request', tl.includes('Adult nasal cannula') && tl.includes('Epinephrine') && tl.includes('By lot'))
+await page.getByRole('button', { name: /Review transfer/ }).click()
+await page.getByRole('button', { name: 'Complete transfer' }).click()
+await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
+s = await db()
+const st2 = (pid) => s.stock.find((x) => x.locationId === 'loc-st2' && x.productId === pid)?.qty ?? 0
+const st2vials = s.items.filter((i) => i.status === 'in_stock' && i.locationId === 'loc-st2' && i.productId === 'prod-epi')
+check('Requested supplies arrive at Station 2', st2('prod-nc') === 20 && st2vials.length === 6, `nc=${st2('prod-nc')} epi=${st2vials.length}`)
+check('No expired epi sent to the station', st2vials.every((i) => i.lot !== 'EP-DEMO-1093'))
+check('Request marked filled after the transfer', s.replenishments.find((r) => r.locationId === 'loc-st2' && r.checkoffId === null)?.status === 'filled' && mainNc - 20 === s.stock.find((x) => x.locationId === 'loc-main' && x.productId === 'prod-nc').qty)
 
 // phone view of a checkoff
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })

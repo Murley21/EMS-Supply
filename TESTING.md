@@ -44,6 +44,7 @@ E1. Inventory → Main Inventory: Zofran shows one yellow date × 15 (its lot 10
 P1. Administrator → Inventory → Station 1: each supply shows "Par 20" (drugs 6), no reorder number.
 P2. Administration → Scheduled restock → tick Restock request → every 14 days, starting today → Save schedule.
 P3. Inventory: Station 1 and Station 2 show "Restock requested"; the requests list what's needed to reach par.
+P3b. Tap **Transfer from Main Inventory** on a request → the list is already filled in → Review transfer → Complete transfer → request disappears (marked filled).
 P4. Untick "One schedule for all station closets" → each station gets its own settings.
 P5. Tick Count reminder starting today → Save → Station 1 shows "Count due" until a Manual count is saved.
 Reset anytime: Administration → Reset fictional test data (Administrator only).

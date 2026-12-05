@@ -37,7 +37,7 @@ export function OpenRequests({ filter, title = 'Open supply requests', empty }: 
                   : <ul className="mt-1 text-sm">{r.lines.map((x) => <li key={x.productId}><b className="num">{x.qty}</b> × {productById(db, x.productId)?.name}</li>)}</ul>}
                 {canManage && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {src && l && canTransferFrom(db, me.id, src) && <Button size="sm" variant="primary" icon="swap" onClick={() => { setTransferPreset(src.id, l.id); go('transfers') }}>Transfer from {closetLabel(db, src.id)}</Button>}
+                    {src && l && canTransferFrom(db, me.id, src) && <Button size="sm" variant="primary" icon="swap" onClick={() => { setTransferPreset(src.id, l.id, r.id); go('transfers') }}>Transfer from {closetLabel(db, src.id)}</Button>}
                     <Button size="sm" variant="success" icon="check" onClick={() => done(api.setReplenishmentStatus(r.id, 'filled'), 'Marked as filled')}>Mark filled</Button>
                     <Button size="sm" variant="ghost" onClick={() => done(api.setReplenishmentStatus(r.id, 'cancelled'), 'Request cancelled')}>Cancel request</Button>
                   </div>
