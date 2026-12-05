@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
-import { createTrainingData } from '../domain/training'
+import { createTrainingData, TRAINING_DATA_VERSION } from '../domain/training'
 import { can, type Permission } from '../domain/permissions'
 import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
@@ -31,7 +31,10 @@ export async function initStore(b?: Backend) {
     backend = new LocalStorageBackend() // preview store unreachable: fall back to this device
     loaded = await backend.load()
   }
-  if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
+  if (loaded && loaded.schemaVersion === SCHEMA_VERSION && isOldTraining(loaded)) {
+    state = createTrainingData() // training data changed since it was saved: load the new version
+    await backend.save(state)
+  } else if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
   else {
     state = createSeed()
     await backend.save(state)
@@ -53,6 +56,11 @@ export async function initStore(b?: Backend) {
     /* ignore */
   }
   emit()
+}
+
+/** Saved TRAINING data made before the latest training-data change (TRAINING MODE only). */
+function isOldTraining(s: DbState) {
+  return s.audit.some((a) => a.action === 'data.training') && !(s.migrations ?? []).includes(TRAINING_DATA_VERSION)
 }
 
 /** Turns due restock schedules into requests (no save when nothing is due). */

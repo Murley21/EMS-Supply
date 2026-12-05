@@ -12,6 +12,12 @@ import { addDays, newId, todayLocal } from './util'
  * starting point: stations partly stocked, open restock requests for both stations, NO checkoffs
  * done yet (every MICU "Not done today"), and a manual count due at both stations.
  */
+/**
+ * Bump when the training data changes: saved training data from an older version is replaced
+ * the next time the app opens, so the owner sees the change without signing out and back in.
+ */
+export const TRAINING_DATA_VERSION = 'training-2026-12-06-expired-zofran'
+
 export function createTrainingData(today = todayLocal()): DbState {
   let s = createSeed(today)
   const ADMIN = 'emp-admin'
@@ -41,6 +47,7 @@ export function createTrainingData(today = todayLocal()): DbState {
   })
   s = requestRestockNow(s, ADMIN, 'loc-st1')
   s = requestRestockNow(s, ADMIN, 'loc-st2')
+  s.migrations = [...(s.migrations ?? []), TRAINING_DATA_VERSION]
   s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId: ADMIN, action: 'data.training', detail: 'Fresh training data loaded at sign-in' })
   return s
 }
