@@ -8,6 +8,7 @@ import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
 import { closetLabel, SECTIONS } from './InventoryLocations'
+import { UnitRequest } from './OpenRequests'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -54,6 +55,7 @@ function Overview() {
                   {d ? <Badge tone={issues ? 'amber' : 'green'}>{issues ? `Done · ${issues} issue${issues > 1 ? 's' : ''}` : 'Done'}</Badge> : <Badge tone="red">Not done today</Badge>}
                 </div>
                 {d && <button className="mt-2 text-left text-sm text-slate-500 underline" onClick={() => setView(d)}>By {d.signature} at {fmtDateTime(d.completedAt)}</button>}
+                <UnitRequest locationId={l.id} />
                 <div className="mt-3 flex flex-wrap gap-2">
                   {canPerform && <Button variant={d ? 'secondary' : 'primary'} icon="clipboard" onClick={() => go(`checkoff-${l.id}`)}>{d ? 'Check again' : 'Start checkoff'}</Button>}
                   {canConfig && <Button variant="ghost" icon="gear" onClick={() => setConfig(l)}>Configure</Button>}

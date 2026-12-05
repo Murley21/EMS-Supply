@@ -197,7 +197,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 
 ## Medics fill MICU requests (2026-12-06) ✅
 - Firefighter / Paramedics can transfer from Station 1 / Station 2 to a MICU (not from Main Inventory, not between closets or units).
-- On Inventory → Supply requests they see **Transfer from Station N** on MICU requests and **Mark filled** after the transfer; Cancel stays with supply managers / admins.
+- On Daily Checkoffs, each MICU card shows its request with **Transfer from Station N** and **Mark filled** after the transfer; Cancel stays with supply managers / admins.
 - Medics don't see transfers or requests between supply closets (request lists, Recent transfers, Reports, item history) — `ui/visibility.ts`.
 - To do in the Supabase phase: add `inventory.fill_unit` to the database rules (`supabase/migrations`), which are not deployed yet.
 
@@ -207,6 +207,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - Daily Checkoffs: removed the Supply requests and History tabs and the "Show supply closets too" toggle — just the MICUs. Supply requests are under Inventory → Supply requests; each MICU's latest checkoff opens from its "By … at …" link.
 - Review transfer and Transfer complete are centered on the screen.
 - Fixed duplicate supply requests: "Check again" on a MICU used to add a second request. Now each MICU has one open request, updated by the newest checkoff (closed if nothing is needed).
+- MICU supply requests now show only on that unit's Daily Checkoffs card (Transfer from Station / Mark filled there). Inventory → Supply requests shows only station ↔ Main Inventory restocks — no more duplicate. Medics don't get the tabs on Inventory.
 - Back button is now a solid red button (bigger, easier to hit) on every screen.
 
 ## Phase 3

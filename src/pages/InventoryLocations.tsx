@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { canManualCount, canTransferFrom } from '../domain/ops'
 import { itemsAt, locationById, onHand, productById } from '../domain/queries'
-import type { DbState, ID, Location, Stock } from '../domain/types'
+import type { DbState, ID, Location, Replenishment, Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
 import { countDue, isStationCloset, MAIN_ID } from '../domain/schedule'
 import { go, goBack } from '../router'
@@ -47,14 +47,17 @@ export default function InventoryHome() {
   const canTransfer = [useCan('inventory.transfer'), useCan('inventory.fill_unit')].some(Boolean)
   const [tab, setTab] = useTab<'inventory' | 'requests'>('inventory', 'inventory')
   const hide = useClosetMovesHidden()
-  const openCount = visibleRequests(db, hide).filter((r) => r.status === 'open').length
+  // Inventory shows only supply-closet requests (station → Main); MICU requests live on Daily Checkoffs.
+  const closetReq = (r: Replenishment) => locationById(db, r.locationId)?.kind === 'closet'
+  const openCount = visibleRequests(db, hide).filter((r) => r.status === 'open' && closetReq(r)).length
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
   return (
     <div>
       <PageHeader title="Inventory" />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'inventory', label: 'Inventory' }, { id: 'requests', label: 'Supply requests', count: openCount }]} />
-      {tab === 'requests' ? (
-        <OpenRequests title="Open supply requests" empty="None open. Requests come from finished MICU checkoffs and from scheduled station restocks (Administration → Scheduled restock)." />
+      {/* Firefighter / Paramedics don't see closet-to-closet requests, so they get no tabs here */}
+      {!hide && <Tabs value={tab} onChange={setTab} tabs={[{ id: 'inventory', label: 'Inventory' }, { id: 'requests', label: 'Supply requests', count: openCount }]} />}
+      {tab === 'requests' && !hide ? (
+        <OpenRequests title="Open supply requests" filter={closetReq} empty="None open. Station restock requests come from the schedule (Administration → Scheduled restock). MICU requests are on Daily Checkoffs." />
       ) : (<>
       {canTransfer && <div className="mb-4 flex justify-end"><Button size="sm" variant="ghost" icon="swap" onClick={() => go('transfers')}>Transfer supplies</Button></div>}
       <div className="grid gap-3 sm:grid-cols-3">
