@@ -19,7 +19,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
   restricted stockroom (only supply managers/admins transfer out); login = role drop-down
   (Administrator / FTO / Firefighter-Paramedic, `pages/Login.tsx`), real accounts later;
-  Firefighter / Paramedics cannot transfer — they only request through daily checkoffs;
+  Firefighter / Paramedics cannot transfer — they only request through daily checkoffs, but
+  they may do a Manual count of Station 1/2 closets (`manualCount`, `pages/ManualCount.tsx`; meds only go down);
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count);
@@ -43,7 +44,7 @@ Future mobile: React Native + Expo sharing the same backend.
   The Supabase backend will implement the same `Backend` idea, with the ops
   moved into Postgres functions (`supabase/migrations/`).
 - `src/pages/` — screens. `src/ui/` — shared components (kit, Scanner, QR).
-- Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#catalog`, `#units` Rooms / Units, `#loc-<id>` shelf layout, `#layout-<id>`) — must stay
+- Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#catalog`, `#units` Rooms / Units, `#loc-<id>` shelf layout, `#count-<id>` manual count, `#layout-<id>`) — must stay
   plain names so they work inside the artifact preview.
 - Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
   Checklists must follow `layoutOf()` order (`domain/checkoff.ts`). Layout changes never touch quantities.

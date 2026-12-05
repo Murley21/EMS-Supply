@@ -16,6 +16,7 @@ import { Placeholder } from './pages/Placeholder'
 import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
 import UnitsPage from './pages/Units'
+import ManualCount from './pages/ManualCount'
 import LoginScreen, { LOGIN_OPTIONS } from './pages/Login'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean; sub?: boolean }[] = [
@@ -56,6 +57,7 @@ function useTheme() {
 
 function Page({ route }: { route: string }) {
   if (route.startsWith('loc-') || route.startsWith('layout-')) return <LocationPage route={route} />
+  if (route.startsWith('count-')) return <ManualCount locationId={route.slice(6)} />
   if (route.startsWith('inv-')) return <LocationInventory locationId={route.slice(4)} />
   if (route === 'checkoffs' || route.startsWith('checkoff-')) return <CheckoffsPage route={route} />
   switch (route) {
@@ -94,7 +96,7 @@ export default function App() {
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route === 'catalog' || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'catalog' || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
 
   const navList = (onClick?: () => void) => (
     <>

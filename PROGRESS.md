@@ -1,6 +1,6 @@
 # Progress — EMS-Supply
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-05_
 
 ## Private preview
 https://claude.ai/artifact/EvU6XBUJEaEhzpGKiV1Sm6 — private Claude artifact (only the
@@ -90,6 +90,13 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   demo-user picker is gone). Role → permissions for now: Administrator = everything; FTO = the
   former Supervisor permissions (transfer, checkoff, adjust, edit layout); Firefighter / Paramedic =
   checkoff only — **no transfers**; medics request supplies through the daily checkoff (2026-12-05). Later: real accounts, and an administrator grants privileges.
+- [x] **Manual count** (2026-12-05): the "Shelf layout" button on a supply room's list is now
+  **Manual count**. Fire medics can correct Station 1 and Station 2 counts (not the Main Closet,
+  not MICUs); FTO/Administrator can count any room. Enter what's really on the shelf → Save count →
+  confirm. Supplies: quantity is set. Medications: count can only go down (expired units removed
+  first); adding meds still goes through Receiving or a Transfer so lot/expiration are recorded.
+  Every change is recorded as "Manual count" under the person's name. Shelf layout is still
+  reachable from Administration → Rooms / Units.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
-import { canTransferFrom } from '../domain/ops'
+import { canManualCount, canTransferFrom } from '../domain/ops'
 import { itemsAt, locationById, onHand, productById } from '../domain/queries'
 import type { DbState, ID, Location, Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
@@ -90,7 +90,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
         title={label}
         subtitle={label !== loc.name ? loc.name : undefined}
         actions={<>
-          <Button icon="closet" onClick={() => go(`loc-${loc.id}`)}>Shelf layout</Button>
+          {canManualCount(db, me.id, loc as Location) && <Button icon="check" onClick={() => go(`count-${loc.id}`)}>Manual count</Button>}
           {canTransferFrom(db, me.id, loc as Location) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
         </>}
       />

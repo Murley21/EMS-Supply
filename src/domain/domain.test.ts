@@ -382,3 +382,54 @@ describe('daily checkoffs', () => {
     expect(s.locations.find((l) => l.id === 'loc-m101')!.equipmentChecks).toEqual(['Monitor', 'Suction'])
   })
 })
+
+import { manualCount, canManualCount } from './ops'
+
+describe('manual count (fire medics fix Station closet discrepancies)', () => {
+  const stocked = () => {
+    let s = createSeed()
+    const epi = itemsAt(s, 'loc-main', 'prod-epi')
+    const expired = epi.filter((i) => i.lot === 'EP-DEMO-1093').slice(0, 2)
+    const good = epi.filter((i) => i.lot === 'EP-DEMO-2210').slice(0, 2)
+    s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-st1', bulk: [{ productId: 'prod-nc', qty: 10 }], itemIds: [...expired, ...good].map((i) => i.id) })
+    return s
+  }
+  const loc = (s: ReturnType<typeof createSeed>, id: string) => s.locations.find((l) => l.id === id)!
+
+  it('medic can count Station 1/2 but not the Main Closet or a MICU', () => {
+    const s = createSeed()
+    expect(canManualCount(s, MEDIC, loc(s, 'loc-st1'))).toBe(true)
+    expect(canManualCount(s, MEDIC, loc(s, 'loc-st2'))).toBe(true)
+    expect(canManualCount(s, MEDIC, loc(s, 'loc-main'))).toBe(false)
+    expect(canManualCount(s, MEDIC, loc(s, 'loc-m101'))).toBe(false)
+    expect(canManualCount(s, ADMIN, loc(s, 'loc-main'))).toBe(true)
+    expect(canManualCount(s, AUDITOR, loc(s, 'loc-st1'))).toBe(false)
+    expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-main', counts: [{ productId: 'prod-nc', qty: 1 }] })).toThrow(/Main Closet/)
+  })
+
+  it('sets supply quantities and records each change', () => {
+    let s = stocked()
+    const before = s.transactions.length
+    s = manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: 7 }, { productId: 'prod-iv16', qty: 3 }] })
+    expect(onHand(s, 'loc-st1', 'prod-nc')).toBe(7)
+    expect(onHand(s, 'loc-st1', 'prod-iv16')).toBe(3)
+    const tx = s.transactions.slice(before)
+    expect(tx).toHaveLength(2)
+    expect(tx.every((t) => t.reason === 'Manual count' && t.employeeId === MEDIC)).toBe(true)
+  })
+
+  it('medication counts can only go down, removing expired units first', () => {
+    let s = stocked()
+    expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-epi', qty: 5 }] })).toThrow(/receive or transfer/)
+    s = manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-epi', qty: 2 }] })
+    const left = itemsAt(s, 'loc-st1', 'prod-epi')
+    expect(left).toHaveLength(2)
+    expect(left.every((i) => i.lot === 'EP-DEMO-2210')).toBe(true)
+  })
+
+  it('refuses an unchanged count and negative numbers', () => {
+    const s = stocked()
+    expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: 10 }] })).toThrow(/No counts changed/)
+    expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: -1 }] })).toThrow(/whole numbers/)
+  })
+})

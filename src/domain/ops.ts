@@ -155,6 +155,72 @@ export function adjustQuantity(prev: DbState, inp: { requestId: ID; employeeId: 
   return s
 }
 
+/** Who may do a manual count here: adjusters anywhere; fire medics only at unrestricted supply closets (Station 1 / 2). */
+export function canManualCount(s: DbState, employeeId: ID, loc: Location): boolean {
+  const e = s.employees.find((x) => x.id === employeeId)
+  if (!e || loc.archived) return false
+  if (can(e.role, 'inventory.adjust')) return true
+  return can(e.role, 'inventory.count') && loc.kind === 'closet' && !loc.restricted
+}
+
+export interface ManualCountInput {
+  requestId: ID
+  employeeId: ID
+  locationId: ID
+  counts: { productId: ID; qty: number }[]
+}
+
+/**
+ * Manual count of a supply closet: fixes discrepancies by setting what is really on the shelf.
+ * Supplies: the quantity is set. Medications: a lower count removes units (expired first, then the
+ * soonest to expire); a higher count is refused, because new medications must come in through
+ * Receiving or a Transfer so their lot and expiration are recorded. Each change is recorded.
+ */
+export function manualCount(prev: DbState, inp: ManualCountInput): DbState {
+  const s = structuredClone(prev)
+  actor(s, inp.employeeId)
+  if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('Already saved.')
+  const loc = activeLoc(s, inp.locationId)
+  if (!canManualCount(s, inp.employeeId, loc)) {
+    throw new OpError(loc.restricted ? 'Only supply managers and administrators can count the Main Closet.' : 'Your role cannot do manual counts.')
+  }
+  const at = new Date().toISOString()
+  const today = at.slice(0, 10)
+  let changed = 0
+  for (const c of inp.counts) {
+    if (!isInt(c.qty)) throw new OpError('Counts must be whole numbers, zero or more.')
+    const p = s.products.find((x) => x.id === c.productId)
+    if (!p) throw new OpError('Product not found.')
+    const tx = (diff: number, itemIds: ID[]) => s.transactions.push({
+      id: newId(), requestId: inp.requestId, type: 'adjust', at, employeeId: inp.employeeId,
+      fromLocationId: diff < 0 ? loc.id : null, toLocationId: diff > 0 ? loc.id : null,
+      lines: [{ productId: p.id, qty: Math.abs(diff), itemIds }], reason: 'Manual count',
+    })
+    if (p.tracking === 'bulk') {
+      const st = ensureStock(s, loc.id, p.id)
+      const diff = c.qty - st.qty
+      if (diff === 0) continue
+      st.qty = c.qty
+      tx(diff, [])
+      changed++
+      continue
+    }
+    const units = s.items
+      .filter((it) => it.locationId === loc.id && it.productId === p.id && it.status === 'in_stock')
+      .sort((a, b) => Number(b.expiration < today) - Number(a.expiration < today) || a.expiration.localeCompare(b.expiration))
+    const diff = c.qty - units.length
+    if (diff === 0) continue
+    if (p.controlled) throw new OpError('Controlled substances must be handled in the Narcotics module.')
+    if (diff > 0) throw new OpError(`${p.name}: to add medications, receive or transfer them so the lot and expiration are recorded.`)
+    const gone = units.slice(0, -diff)
+    for (const it of gone) it.status = 'removed'
+    tx(diff, gone.map((it) => it.id))
+    changed++
+  }
+  if (changed === 0) throw new OpError('No counts changed.')
+  return s
+}
+
 /** Remove one individually tracked unit from inventory (e.g. broken vial). History is kept. */
 export function removeItem(prev: DbState, inp: { requestId: ID; employeeId: ID; itemId: ID; status: 'disposed' | 'removed'; reason: string }): DbState {
   const s = structuredClone(prev)
