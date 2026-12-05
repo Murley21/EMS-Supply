@@ -16,6 +16,7 @@ import { Placeholder } from './pages/Placeholder'
 import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
 import ManualCount from './pages/ManualCount'
+import UnitsPage from './pages/Units'
 import LoginScreen, { LOGIN_OPTIONS } from './pages/Login'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean; sub?: boolean }[] = [
@@ -68,6 +69,8 @@ function Page({ route }: { route: string }) {
       return <ExpirationsPage />
     case 'reports':
       return <ReportsPage />
+    case 'units':
+      return <UnitsPage />
     case 'admin':
       return <AdminPage />
     case 'receiving':
@@ -88,7 +91,7 @@ export default function App() {
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' ? 'admin' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' ? 'admin' : route
 
   const navList = (onClick?: () => void) => (
     <>

@@ -101,11 +101,8 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   had been archived (e.g. Station 1 / Station 2) was brought back automatically. Rooms / Units now
   only has Add, Edit and Supplies / Shelf layout. (If removing a room is ever needed, we'll design
   a proper delete with the owner.)
-- [x] **Rooms / Units page deleted** (owner, 2026-12-05) — the owner prefers the app without it.
-  Administration is a plain menu item again (no drop-down). Not available from the menus now:
-  adding/renaming rooms or MICUs, and opening a MICU's shelf layout from a list (shelf layout pages
-  still exist and open from Transfers/Receiving "View …" and the barcode lookup). Bring back
-  a simpler way when the owner needs to add a MICU.
+- [x] **Rooms / Units removed from the menu** (owner, 2026-12-05). Administration is a plain menu
+  item again (no drop-down); Rooms / Units opens from a button inside Administration.
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).

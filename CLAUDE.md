@@ -25,7 +25,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count);
   NO scanning on checkoffs (scan only for transfers/receiving); demo MICU par: supplies 5, drugs 2;
-  NO Archive buttons and NO Rooms / Units page (owner deleted it 2026-12-05).
+  NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
 
@@ -45,7 +45,7 @@ Future mobile: React Native + Expo sharing the same backend.
   The Supabase backend will implement the same `Backend` idea, with the ops
   moved into Postgres functions (`supabase/migrations/`).
 - `src/pages/` — screens. `src/ui/` — shared components (kit, Scanner, QR).
-- Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#catalog` Supply list (Administration only, no Inventory button), `#loc-<id>` shelf layout, `#count-<id>` manual count, `#layout-<id>`) — must stay
+- Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#units` Rooms / Units (via Administration), `#catalog` Supply list (Administration only, no Inventory button), `#loc-<id>` shelf layout, `#count-<id>` manual count, `#layout-<id>`) — must stay
   plain names so they work inside the artifact preview.
 - Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
   Checklists must follow `layoutOf()` order (`domain/checkoff.ts`). Layout changes never touch quantities.
