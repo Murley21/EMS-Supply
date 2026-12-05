@@ -12,6 +12,11 @@ const SUPPLY = 'emp-supply'
 const AUDITOR = 'emp-audit'
 let n = 0
 const rid = () => `req-${++n}`
+/** Training data plus a finished M101 checkoff requesting 3 nasal cannula + 1 epi from Station 1. */
+function trainingWithM101Request() {
+  const s = createTrainingData()
+  return completeCheckoff(s, { id: rid(), employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines: buildChecklist(s, 'loc-m101'), equipment: [], notes: '', replenish: [{ productId: 'prod-nc', qty: 3 }, { productId: 'prod-epi', qty: 1 }], sourceLocationId: 'loc-st1' })
+}
 
 describe('seed data', () => {
   it('has six locations and five products in the Main Closet', () => {
@@ -104,7 +109,7 @@ describe('acceptance: bulk transfer by bin barcode', () => {
   })
 
   it('fire medics can complete a MICU request after transferring, but not cancel it or fill station restocks', () => {
-    let s = createTrainingData()
+    let s = trainingWithM101Request()
     const unitReq = s.replenishments.find((r) => r.status === 'open' && r.locationId === 'loc-m101')!
     const stationReq = s.replenishments.find((r) => r.status === 'open' && r.locationId === 'loc-st1')!
     expect(() => setReplenishmentStatus(s, MEDIC, unitReq.id, 'filled')).toThrow(/Transfer the supplies first/)
@@ -503,7 +508,7 @@ describe('Station 1 / 2 par (no reorder number)', () => {
 
 describe('no duplicate supply requests', () => {
   it('checking a unit again updates its open request instead of adding a second one', () => {
-    let s = createTrainingData()
+    let s = trainingWithM101Request()
     const open = () => s.replenishments.filter((r) => r.locationId === 'loc-m101' && r.status === 'open')
     expect(open().length).toBe(1)
     const first = open()[0].id

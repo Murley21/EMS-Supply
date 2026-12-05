@@ -144,7 +144,8 @@ describe('training data (fresh at every sign-in)', () => {
     const s = sync(createTrainingData())
     const open = s.replenishments.filter((r) => r.status === 'open')
     expect(open.filter((r) => r.checkoffId === null && r.sourceLocationId === 'loc-main').map((r) => r.locationId).sort()).toEqual(['loc-st1', 'loc-st2'])
-    expect(open.some((r) => r.checkoffId && r.locationId === 'loc-m101' && r.sourceLocationId === 'loc-st1')).toBe(true)
+    expect(s.checkoffs).toEqual([]) // every MICU starts "Not done today"
+    expect(open.some((r) => r.checkoffId)).toBe(false)
     expect(onHand(s, 'loc-st1', 'prod-iv16')).toBe(12)
     expect(open.find((r) => r.locationId === 'loc-st1' && r.checkoffId === null)!.lines.find((l) => l.productId === 'prod-iv16')!.qty).toBe(8)
     expect(countDue(s, 'loc-st1')).toBe(todayLocal())
