@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { canManualCount, canTransferFrom } from '../domain/ops'
-import { itemsAt, locationById, onHand, productById } from '../domain/queries'
+import { heldAt, itemsAt, locationById, onHand, productById } from '../domain/queries'
 import type { DbState, ID, Location, Replenishment, Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
 import { countDue, isStationCloset, MAIN_ID } from '../domain/schedule'
@@ -139,6 +139,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                       {station ? `Par ${r.st.max}` : `Reorder ${r.st.min} · Par ${r.st.max}`}
                       {r.low && <Badge tone="amber">{station ? 'Below par' : 'Low'}</Badge>}
                       {r.st.max > 0 && r.qty > r.st.max && <Badge tone="blue">Over par +{r.qty - r.st.max}</Badge>}
+                      {heldAt(db, locationId, r.p.id) > 0 && <Badge tone="violet">{heldAt(db, locationId, r.p.id)} on hold for a MICU</Badge>}
                       {r.p.tracking === 'individual' && <ExpiringSoon locationId={locationId} productId={r.p.id} />}
                     </span>
                   </span>

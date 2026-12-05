@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api, currentDb, useCan, useDb, useMe } from '../api/store'
 import { canCloseRequest, canTransferFrom } from '../domain/ops'
-import { activeLocations, itemsAt, locationById, lotsAt, matchLot, onHand, productById } from '../domain/queries'
+import { activeLocations, availableAt, heldItemIds, itemsAt, locationById, lotsAt, matchLot, onHand, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { needsReplacing } from '../domain/checkoff'
@@ -44,10 +44,11 @@ export function prefillFromRequest(db: DbState, r: Replenishment, from: ID) {
     if (!p) continue
     let got = 0
     if (p.tracking === 'bulk') {
-      got = Math.min(line.qty, onHand(db, from, p.id))
+      got = Math.min(line.qty, availableAt(db, from, p.id, r.id))
       if (got > 0) bulk[p.id] = got
     } else {
-      const vials = itemsAt(db, from, p.id).filter((u) => !needsReplacing(u.expiration)).slice(0, line.qty)
+      const held = heldItemIds(db, r.id)
+      const vials = itemsAt(db, from, p.id).filter((u) => !needsReplacing(u.expiration) && !held.has(u.id)).slice(0, line.qty)
       itemIds.push(...vials.map((u) => u.id))
       got = vials.length
     }
@@ -121,6 +122,7 @@ export default function TransfersPage() {
     if (r.kind === 'item') {
       const it = r.item
       if (itemIds.includes(it.id)) return toast(`${it.uid} was already scanned — not added again.`, 'warn')
+      if (heldItemIds(db, fromRequest?.r.id).has(it.id)) return toast(`${it.uid} is on hold for a MICU — pick another vial.`, 'err')
       if (it.status !== 'in_stock') return toast(`${it.uid} is no longer in stock (${it.status}).`, 'err')
       if (it.locationId !== from) return toast(`${it.uid} is at ${locationById(db, it.locationId)?.name}, not ${fromLoc?.name}.`, 'err')
       setItemIds((x) => [...x, it.id])
@@ -132,7 +134,7 @@ export default function TransfersPage() {
       return
     }
     if (r.kind === 'individual-product') {
-      const groups = lotsAt(db, from, r.product.id, itemIds)
+      const groups = lotsAt(db, from, r.product.id, [...itemIds, ...heldItemIds(db, fromRequest?.r.id)])
       const m = matchLot(groups, r.gs1)
       if (m.notFound) return toast(r.gs1?.lot ? `${r.product.name} lot ${r.gs1.lot} is not at ${fromLoc?.name} (or all of it is already on this transfer).` : `No ${r.product.name} left at ${fromLoc?.name}.`, 'err')
       setScanOpen(false)
@@ -140,7 +142,7 @@ export default function TransfersPage() {
       return
     }
     if (r.kind === 'bulk') {
-      const avail = onHand(db, from, r.product.id) - (bulk[r.product.id] ?? 0)
+      const avail = availableAt(db, from, r.product.id, fromRequest?.r.id) - (bulk[r.product.id] ?? 0)
       if (avail <= 0) return toast(`No ${r.product.name} available at ${fromLoc?.name}.`, 'err')
       setScanOpen(false)
       setSheet({ productId: r.product.id, qty: Math.min(1, avail), editing: false })
@@ -231,9 +233,9 @@ export default function TransfersPage() {
     )
 
   // ------------------------------------------------ step: scan
-  const bulkAvail = (pid: ID) => onHand(db, from!, pid)
+  const bulkAvail = (pid: ID) => availableAt(db, from!, pid, fromRequest?.r.id) // held supplies are locked
   const itemGroups = groupItems(db, itemIds)
-  const productsHere = db.products.filter((p) => !p.archived && onHand(db, from!, p.id) > 0)
+  const productsHere = db.products.filter((p) => !p.archived && availableAt(db, from!, p.id, fromRequest?.r.id) > 0)
 
   const drugCount = itemIds.length
   const reviewModal = (
@@ -334,11 +336,11 @@ export default function TransfersPage() {
               <Button key={p.id} className="w-full justify-between" onClick={() => {
                 setPickOpen(false)
                 if (p.tracking === 'bulk') return setSheet({ productId: p.id, qty: bulk[p.id] ?? 1, editing: p.id in bulk })
-                const g = lotsAt(db, from!, p.id, itemIds)
+                const g = lotsAt(db, from!, p.id, [...itemIds, ...heldItemIds(db, fromRequest?.r.id)])
                 if (!g.length) return toast(`All ${p.name} here is already on this transfer.`, 'warn')
                 setMedSheet({ productId: p.id, lotKey: g[0].key, qty: 1, ambiguous: g.length > 1 })
               }}>
-                {p.name} <span className="num font-normal text-slate-500">{onHand(db, from!, p.id)} available</span>
+                {p.name} <span className="num font-normal text-slate-500">{availableAt(db, from!, p.id, fromRequest?.r.id)} available</span>
               </Button>
             ))}
           </div>
@@ -368,7 +370,7 @@ export default function TransfersPage() {
 
       {medSheet && (() => {
         const p = productById(db, medSheet.productId)!
-        const groups = lotsAt(db, from!, p.id, itemIds)
+        const groups = lotsAt(db, from!, p.id, [...itemIds, ...heldItemIds(db, fromRequest?.r.id)])
         const g = groups.find((x) => x.key === medSheet.lotKey) ?? groups[0]
         if (!g) return null
         const add = () => {

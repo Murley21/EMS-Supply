@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api, currentDb, useCan, useDb, useMe } from '../api/store'
 import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, needsReplacing, suggestedQty, usable } from '../domain/checkoff'
-import { activeLocations, locationById, lotsAt, onHand, productById } from '../domain/queries'
+import { activeLocations, availableAt, locationById, lotsAt, productById } from '../domain/queries'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
 import { fmtDateTime } from '../domain/util'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
@@ -325,7 +325,10 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
   const [source, setSource] = useState<ID | null>(null)
   const requesting = Object.values(repl).some((q) => q > 0)
   const closets = SECTIONS.map((c) => locationById(db, c.id)).filter((c): c is Location => !!c && !c.archived)
-  const shortAt = (cid: ID) => Object.entries(repl).filter(([pid, q]) => q > 0 && onHand(db, cid, pid) < q).length
+  // what a closet can give (minus supplies on hold for OTHER requests; this unit's own old hold is replaced)
+  const ownReq = db.replenishments.find((x) => x.status === 'open' && x.locationId === loc.id)?.id
+  const avail = (cid: ID, pid: ID) => availableAt(db, cid, pid, ownReq)
+  const shortAt = (cid: ID) => Object.entries(repl).filter(([pid, q]) => q > 0 && avail(cid, pid) < q).length
   const submit = () => {
     const err = api.completeCheckoff({ id, locationId: loc.id, startedAt, signature: me.name, lines, equipment, notes: '', sourceLocationId: requesting ? source : null, replenish: Object.entries(repl).map(([productId, qty]) => ({ productId, qty })) })
     if (!done(err, requesting ? `Supply request sent: ${closetLabel(db, source)} → ${loc.name}` : `${loc.name} checkoff completed`)) return
@@ -372,7 +375,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
               {scored.map(({ l, suggest }) => (repl[l.productId] !== undefined || suggest > 0) && (
                 <li key={l.productId} className="flex items-center justify-between gap-2">
                   <label className="flex items-center gap-2"><input type="checkbox" className="size-5" checked={(repl[l.productId] ?? 0) > 0} onChange={(e) => setRepl((r) => ({ ...r, [l.productId]: e.target.checked ? Math.max(1, suggest) : 0 }))} />{productById(db, l.productId)?.name}</label>
-                  {source && requesting && (repl[l.productId] ?? 0) > 0 && <span className={`ml-auto text-xs ${onHand(db, source, l.productId) < (repl[l.productId] ?? 0) ? 'font-semibold text-amber-600' : 'text-slate-500'}`}>{onHand(db, source, l.productId)} at {closetLabel(db, source)}</span>}
+                  {source && requesting && (repl[l.productId] ?? 0) > 0 && <span className={`ml-auto text-xs ${avail(source, l.productId) < (repl[l.productId] ?? 0) ? 'font-semibold text-amber-600' : 'text-slate-500'}`}>{avail(source, l.productId)} at {closetLabel(db, source)}</span>}
                   <input inputMode="numeric" aria-label="Quantity requested" className="num h-10 w-20 rounded-lg text-center ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600" value={String(repl[l.productId] ?? 0)} onChange={(e) => setRepl((r) => ({ ...r, [l.productId]: Number(e.target.value.replace(/\D/g, '') || 0) }))} />
                 </li>
               ))}

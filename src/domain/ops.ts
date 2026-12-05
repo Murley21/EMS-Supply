@@ -11,6 +11,7 @@ import { createSeed, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode } from './see
 import { lineStatus, minFor } from './checkoff'
 import type { CheckMode, CheckoffLine, DbState, Employee, ID, Location, Product, Stock, Transaction, TxLine } from './types'
 import { newId, newItemUid } from './util'
+import { availableAt, heldAt, heldItemIds } from './queries'
 
 export class OpError extends Error {}
 
@@ -111,15 +112,20 @@ export function transfer(prev: DbState, inp: TransferInput): DbState {
     const p = s.products.find((x) => x.id === productId)
     if (!p) throw new OpError('Product not found.')
     if (p.tracking !== 'bulk') throw new OpError(`${p.name} is individually tracked — each unit must be scanned.`)
-    const st = s.stock.find((x) => x.locationId === from.id && x.productId === productId)
-    const avail = st?.qty ?? 0
-    if (qty > avail) throw new OpError(`Only ${avail} ${p.name} available at ${from.name}.`)
+    const avail = availableAt(s, from.id, productId, inp.replenishmentId) // held supplies are locked
+    const held = heldAt(s, from.id, productId, inp.replenishmentId)
+    if (qty > avail) throw new OpError(`Only ${avail} ${p.name} available at ${from.name}${held ? ` (${held} on hold for a MICU)` : ''}.`)
   }
 
   if (new Set(inp.itemIds).size !== inp.itemIds.length) throw new OpError('The same unit was scanned more than once.')
+  const heldIds = heldItemIds(s, inp.replenishmentId)
   const items = inp.itemIds.map((id) => {
     const it = s.items.find((x) => x.id === id)
     if (!it) throw new OpError('Unit not found.')
+    if (heldIds.has(it.id)) {
+      const h = s.replenishments.find((r) => r.status === 'open' && r.pending?.itemIds.includes(it.id))
+      throw new OpError(`${it.uid} is on hold for ${s.locations.find((l) => l.id === h?.locationId)?.name ?? 'a MICU'} — pick another vial.`)
+    }
     if (it.status !== 'in_stock') throw new OpError(`${it.uid} is no longer in stock.`)
     if (it.locationId !== from.id) throw new OpError(`${it.uid} is not at ${from.name}. It may have already been transferred.`)
     return it
@@ -245,9 +251,10 @@ export function manualCount(prev: DbState, inp: ManualCountInput): DbState {
       changed++
       continue
     }
+    const heldNow = heldItemIds(s) // vials on hold for a MICU are removed last
     const units = s.items
       .filter((it) => it.locationId === loc.id && it.productId === p.id && it.status === 'in_stock')
-      .sort((a, b) => Number(b.expiration < today) - Number(a.expiration < today) || a.expiration.localeCompare(b.expiration))
+      .sort((a, b) => Number(heldNow.has(a.id)) - Number(heldNow.has(b.id)) || Number(b.expiration < today) - Number(a.expiration < today) || a.expiration.localeCompare(b.expiration))
     const diff = c.qty - units.length
     if (diff === 0) continue
     if (p.controlled) throw new OpError('Controlled substances must be handled in the Narcotics module.')

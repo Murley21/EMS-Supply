@@ -31,6 +31,29 @@ export function expiringSoon(s: DbState, locationId: ID, productId: ID, today = 
 }
 
 /** Quantity on hand for one product at one location. */
+// ---- Held supplies (owner decision 2026-12-06): a checkoff request ON HOLD locks what it will take.
+// Nobody else can transfer or request them; only that request's "Mark filled" moves them.
+/** Vial ids locked by holds (optionally ignoring one request's own hold). */
+export function heldItemIds(s: DbState, exceptRequestId?: ID): Set<ID> {
+  return new Set(s.replenishments.filter((r) => r.status === 'open' && r.pending && r.id !== exceptRequestId).flatMap((r) => r.pending!.itemIds))
+}
+/** How many of a product at a closet are locked by holds. */
+export function heldAt(s: DbState, locationId: ID, productId: ID, exceptRequestId?: ID): number {
+  const p = productById(s, productId)
+  if (!p) return 0
+  if (p.tracking === 'individual') {
+    const held = heldItemIds(s, exceptRequestId)
+    return itemsAt(s, locationId, productId).filter((i) => held.has(i.id)).length
+  }
+  return s.replenishments
+    .filter((r) => r.status === 'open' && r.pending && r.id !== exceptRequestId && r.pending.fromLocationId === locationId)
+    .reduce((a, r) => a + r.pending!.bulk.filter((l) => l.productId === productId).reduce((b, l) => b + l.qty, 0), 0)
+}
+/** On hand minus what's locked by holds. */
+export function availableAt(s: DbState, locationId: ID, productId: ID, exceptRequestId?: ID): number {
+  return Math.max(0, onHand(s, locationId, productId) - heldAt(s, locationId, productId, exceptRequestId))
+}
+
 export function onHand(s: DbState, locationId: ID, productId: ID): number {
   const p = productById(s, productId)
   if (!p) return 0

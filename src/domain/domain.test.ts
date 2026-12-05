@@ -541,3 +541,21 @@ describe('checkoff request on hold until Mark filled (2-hour limit)', () => {
     expect([lr.status, lr.pending, onHand(late, 'loc-st1', 'prod-nc')]).toEqual(['cancelled', undefined, before[0]])
   })
 })
+
+describe('held supplies are locked', () => {
+  it('nobody else can take what is on hold; Mark filled still can', () => {
+    let s = trainingWithM101Request()
+    const r = s.replenishments.find((x) => x.locationId === 'loc-m101' && x.status === 'open')!
+    const nc = onHand(s, 'loc-st1', 'prod-nc') // 8
+    const zof = itemsAt(s, 'loc-st1', 'prod-zofran')[0]
+    s = holdForPickup(s, { employeeId: MEDIC, replenishmentId: r.id, bulk: [{ productId: 'prod-nc', qty: 6 }], itemIds: [zof.id], vialChecks: [{ itemId: zof.id, lot: zof.lot, expiration: zof.expiration }] })
+    // another transfer can only take what's left (2), and not the held vial
+    expect(() => transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-st1', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-nc', qty: 3 }], itemIds: [] })).toThrow(/Only 2 .*6 on hold/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-st1', toLocationId: 'loc-m102', bulk: [], itemIds: [zof.id] })).toThrow(/on hold for M101/)
+    s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-st1', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-nc', qty: 2 }], itemIds: [] })
+    // the hold itself still goes through
+    s = setReplenishmentStatus(s, MEDIC, r.id, 'filled')
+    expect([onHand(s, 'loc-st1', 'prod-nc'), nc - 8]).toEqual([0, 0])
+    expect(s.items.find((i) => i.id === zof.id)!.locationId).toBe('loc-m101')
+  })
+})
