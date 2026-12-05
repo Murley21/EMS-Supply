@@ -91,15 +91,20 @@ describe('acceptance: bulk transfer by bin barcode', () => {
     expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-zofran', qty: 5 }], itemIds: [] })).toThrow(/individually/)
   })
 
+  it('fire medics cannot transfer at all (they request through daily checkoffs)', () => {
+    const s = createSeed()
+    for (const who of [MEDIC, 'emp-emt'])
+      for (const from of ['loc-main', 'loc-st1', 'loc-m101'])
+        expect(() => transfer(s, { requestId: rid(), employeeId: who, fromLocationId: from, toLocationId: from === 'loc-m102' ? 'loc-m101' : 'loc-m102', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/permission/)
+  })
+
   it('only supply managers/admins can transfer out of the Main Closet', () => {
     let s = createSeed()
-    expect(() => transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/Only supply managers/)
-    expect(() => transfer(s, { requestId: rid(), employeeId: 'emp-emt', fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/Only supply managers/)
     expect(() => transfer(s, { requestId: rid(), employeeId: 'emp-sup', fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/Only supply managers/)
     s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 10 }], itemIds: [] })
-    // paramedics can still move stock between other locations, and INTO the Main Closet
-    s = transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-m101', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-iv16', qty: 4 }], itemIds: [] })
-    s = transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-m101', toLocationId: 'loc-main', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })
+    // FTOs can still move stock between other locations, and INTO the Main Closet
+    s = transfer(s, { requestId: rid(), employeeId: 'emp-sup', fromLocationId: 'loc-m101', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-iv16', qty: 4 }], itemIds: [] })
+    s = transfer(s, { requestId: rid(), employeeId: 'emp-sup', fromLocationId: 'loc-m101', toLocationId: 'loc-main', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })
     expect([onHand(s, 'loc-main', 'prod-iv16'), onHand(s, 'loc-m101', 'prod-iv16'), onHand(s, 'loc-m102', 'prod-iv16')]).toEqual([91, 5, 4])
   })
 

@@ -3,8 +3,8 @@
 ## Automated tests (all passing as of 2026-12-04)
 | Command | What it checks | Result |
 |---|---|---|
-| `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 30/30 pass |
-| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 25/25 checks pass |
+| `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 31/31 pass |
+| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 27/27 checks pass |
 | `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, 5 supplies listed, no equipment section, signature, replenishment filled, phone width) | 31/31 checks pass |
 | `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history, receiving (bulk + unique unit IDs, permission), checkoff signed only as yourself | 19/19 pass |
 
@@ -56,5 +56,5 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
   the user confirms it. If the wrong lot is tapped, lot counts drift until the next checkoff.
 - Purchasing and Narcotics show "Not built yet" pages.
 - Transferring an **expired** medication is allowed with a red warning — by design (owner decision).
-- Only Supply managers / Administrators can transfer out of the Main Closet. To test as a
-  paramedic, sign out and sign in as Firefighter / Paramedic: Main Closet shows a lock.
+- Firefighter / Paramedics cannot transfer at all (they request via Daily Checkoffs). Only
+  Administrators can transfer out of the Main Closet; FTOs can transfer between other locations: Main Closet shows a lock.

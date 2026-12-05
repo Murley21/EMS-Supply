@@ -19,6 +19,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
   restricted stockroom (only supply managers/admins transfer out); login = role drop-down
   (Administrator / FTO / Firefighter-Paramedic, `pages/Login.tsx`), real accounts later;
+  Firefighter / Paramedics cannot transfer — they only request through daily checkoffs;
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count);

@@ -113,7 +113,7 @@ export default function TransfersPage() {
     return (
       <div>
         <PageHeader back={() => go('inventory')} title="Transfers" />
-        <Card><Empty icon="lock" title="Your role can't transfer inventory">Switch to another demo user in the menu.</Empty></Card>
+        <Card><Empty icon="lock" title="Firefighter / Paramedics don't transfer supplies">Request supplies through Daily Checkoffs instead.</Empty></Card>
         <History />
       </div>
     )

@@ -89,7 +89,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   Paramedic — then Sign in. No passwords yet. Sidebar shows "Signed in as …" with Sign out (the old
   demo-user picker is gone). Role → permissions for now: Administrator = everything; FTO = the
   former Supervisor permissions (transfer, checkoff, adjust, edit layout); Firefighter / Paramedic =
-  transfer + checkoff. Later: real accounts, and an administrator grants privileges.
+  checkoff only — **no transfers**; medics request supplies through the daily checkoff (2026-12-05). Later: real accounts, and an administrator grants privileges.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

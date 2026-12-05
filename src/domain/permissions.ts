@@ -20,8 +20,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   admin: ['inventory.transfer', 'inventory.transfer_restricted', 'inventory.receive', 'checkoff.perform', 'replenishment.manage', 'inventory.adjust', 'layout.edit', 'catalog.edit', 'locations.manage', 'employees.manage', 'data.reset'],
   supply_manager: ['inventory.transfer', 'inventory.transfer_restricted', 'inventory.receive', 'checkoff.perform', 'replenishment.manage', 'inventory.adjust', 'layout.edit', 'catalog.edit'],
   supervisor: ['inventory.transfer', 'checkoff.perform', 'inventory.adjust', 'layout.edit'],
-  paramedic: ['inventory.transfer', 'checkoff.perform'],
-  emt: ['inventory.transfer', 'checkoff.perform'],
+  // Fire medics don't transfer; they request supplies through the daily checkoff (owner decision 2026-12-05).
+  paramedic: ['checkoff.perform'],
+  emt: ['checkoff.perform'],
   auditor: [],
 }
 

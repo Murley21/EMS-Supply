@@ -39,11 +39,12 @@ function rows(db: DbState, locationId: ID) {
 
 export default function InventoryHome() {
   const db = useDb()
+  const canTransfer = useCan('inventory.transfer')
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
   return (
     <div>
       <PageHeader title="Inventory" actions={<Button icon="box" onClick={() => go('catalog')}>Product catalog</Button>} />
-      <Button variant="primary" size="lg" icon="swap" className="mb-4 w-full sm:w-auto" onClick={() => go('transfers')}>Transfer supplies</Button>
+      {canTransfer && <Button variant="primary" size="lg" icon="swap" className="mb-4 w-full sm:w-auto" onClick={() => go('transfers')}>Transfer supplies</Button>}
       <div className="grid gap-3 sm:grid-cols-3">
         {sections.map((s) => {
           const r = rows(db, s.id)
