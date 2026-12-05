@@ -12,12 +12,13 @@ const shots = path.resolve('tests/screenshots')
 mkdirSync(shots, { recursive: true })
 
 // Sign in through the login screen (signs out first if someone is signed in).
+// Training mode resets all data at every real sign-in, so the tests switch roles WITHOUT
+// signing in (set the saved user and reload) to keep their data between steps.
+const ROLE_ID = { Administrator: 'emp-admin', FTO: 'emp-sup', 'Firefighter / Paramedic': 'emp-medic' }
 async function signIn(pg, label) {
-  const out = pg.getByRole('button', { name: 'Sign out' })
-  if (await out.first().isVisible().catch(() => false)) await out.first().click()
-  await pg.getByLabel('Role').selectOption({ label })
-  await pg.getByRole('button', { name: 'Sign in' }).click()
-  await pg.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' })
+  await pg.evaluate((id) => localStorage.setItem('ems-inventory:user', id), ROLE_ID[label])
+  await pg.reload()
+  await pg.locator('main').waitFor()
 }
 const results = []
 const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }

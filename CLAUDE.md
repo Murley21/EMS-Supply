@@ -36,6 +36,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests.
+- TRAINING MODE (temporary): `api.signInAs` replaces all data with `createTrainingData()` on every
+  sign-in — remove when real logins arrive. E2E tests switch roles via localStorage + reload instead.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
 

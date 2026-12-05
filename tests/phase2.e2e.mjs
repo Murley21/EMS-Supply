@@ -11,12 +11,13 @@ const shots = path.resolve('tests/screenshots')
 mkdirSync(shots, { recursive: true })
 
 // Sign in through the login screen (signs out first if someone is signed in).
+// Training mode resets all data at every real sign-in, so the tests switch roles WITHOUT
+// signing in (set the saved user and reload) to keep their data between steps.
+const ROLE_ID = { Administrator: 'emp-admin', FTO: 'emp-sup', 'Firefighter / Paramedic': 'emp-medic' }
 async function signIn(pg, label) {
-  const out = pg.getByRole('button', { name: 'Sign out' })
-  if (await out.first().isVisible().catch(() => false)) await out.first().click()
-  await pg.getByLabel('Role').selectOption({ label })
-  await pg.getByRole('button', { name: 'Sign in' }).click()
-  await pg.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' })
+  await pg.evaluate((id) => localStorage.setItem('ems-inventory:user', id), ROLE_ID[label])
+  await pg.reload()
+  await pg.locator('main').waitFor()
 }
 const results = []
 const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }
@@ -270,6 +271,15 @@ const st2vials = s.items.filter((i) => i.status === 'in_stock' && i.locationId =
 check('Requested supplies arrive at Station 2', st2('prod-nc') === 20 && st2vials.length === 6, `nc=${st2('prod-nc')} epi=${st2vials.length}`)
 check('No expired epi sent to the station', st2vials.every((i) => i.lot !== 'EP-DEMO-1093'))
 check('Request marked filled after the transfer', s.replenishments.find((r) => r.locationId === 'loc-st2' && r.checkoffId === null)?.status === 'filled' && mainNc - 20 === s.stock.find((x) => x.locationId === 'loc-main' && x.productId === 'prod-nc').qty)
+
+// ---------------------------------------------------------------- training mode: real sign-in resets data
+await page.getByRole('button', { name: 'Sign out' }).first().click()
+await page.getByLabel('Role').selectOption({ label: 'FTO' })
+await page.getByRole('button', { name: 'Sign in' }).click()
+await page.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' })
+s = await db()
+const openNow = s.replenishments.filter((r) => r.status === 'open')
+check('Signing in loads fresh training data with open supply requests', openNow.length === 3 && !s.locations.some((l) => l.name === 'M104') && s.stock.find((x) => x.locationId === 'loc-st1' && x.productId === 'prod-iv16')?.qty === 12, `open=${openNow.length}`)
 
 // phone view of a checkoff
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })

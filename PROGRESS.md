@@ -149,6 +149,11 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   button (e.g. back to Supply requests); Transfers, station lists, manual count, Supply list,
   Rooms / Units and checkoffs all use the same back. Finished forms are skipped when going back.
   The back button is always a red "‹ Back" alone in the top-left corner of the page (owner).
+- [x] **TRAINING MODE — reset at every sign-in** (owner, 2026-12-05; **remove when real
+  individual logins are added**): each time someone signs in, all data is replaced with fresh
+  training data (`domain/training.ts`): Station 1 / 2 partly stocked, open restock requests for
+  both stations, one M101 checkoff request from Station 1, a count due at both stations, and a
+  14-day restock schedule. Switching roles = sign out + sign in, so it also resets.
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).

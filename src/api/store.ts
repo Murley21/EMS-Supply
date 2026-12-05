@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
+import { createTrainingData } from '../domain/training'
 import { can, type Permission } from '../domain/permissions'
 import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
@@ -164,6 +165,9 @@ export const api = {
     emit()
   },
   signInAs(id: ID) {
+    // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
+    // Remove when real individual logins are added.
+    commit(createTrainingData())
     userId = id
     signedIn = true
     try {

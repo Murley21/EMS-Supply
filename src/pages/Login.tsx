@@ -33,7 +33,7 @@ export default function LoginScreen() {
           </Field>
           <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!choice}>Sign in</Button>
         </form>
-        <p className="mt-4 text-center text-xs text-slate-400">Prototype — no passwords yet. Fictional demonstration data only.</p>
+        <p className="mt-4 text-center text-xs text-slate-400">Prototype — no passwords yet. Fictional demonstration data only.<br />Training mode: signing in resets all numbers to fresh training data.</p>
       </div>
     </div>
   )
