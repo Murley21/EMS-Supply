@@ -4,10 +4,9 @@ import { needsReplacing } from '../domain/checkoff'
 import { locationById, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { ID } from '../domain/types'
-import { addDays, fmtDate } from '../domain/util'
+import { fmtDate } from '../domain/util'
 import { expTone } from '../ui/ExpiringSoon'
 import { Badge, Button, Card, Field, inputCls, Modal, PageHeader, toast } from '../ui/kit'
-import { vialGs1 } from '../ui/samples'
 import { Scanner, sourceLabel, type SimSample } from '../ui/Scanner'
 
 export type VialCheck = { lot: string; expiration: string }
@@ -64,16 +63,11 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
     setManual({ itemId: pick.id, lot: pick.lot, expiration: pick.expiration })
   }
 
-  // Simulated scans (camera is blocked in the preview): each drug's 2D codes, its plain barcode,
-  // and one vial whose date differs from the record, to show the scan updating it.
+  // Simulated scans (camera is blocked in the preview): only each drug's plain vial barcode
+  // (owner request 2026-12-06). Real 2D codes with lot + date still work when scanned for real.
   const samples: SimSample[] = products.flatMap((pid) => {
     const p = productById(db, pid)!
-    const lots = [...new Map(items.filter((i) => i.productId === pid).map((i) => [i.lot + i.expiration, i])).values()]
-    const out: SimSample[] = lots.map((i) => ({ label: `Vial 2D code: ${p.name} lot ${i.lot}`, code: vialGs1(p.barcode, i.lot, i.expiration), hint: `Exp ${fmtDate(i.expiration)}` }))
-    const other = addDays(lots[0].expiration, 45)
-    out.push({ label: `Vial 2D code: ${p.name} lot NEW-${p.manufacturerPart}`, code: vialGs1(p.barcode, `NEW-${p.manufacturerPart}`, other), hint: `Different lot · Exp ${fmtDate(other)}` })
-    if (p.barcode) out.push({ label: `Vial barcode (no date): ${p.name}`, code: p.barcode, hint: 'You type the expiration' })
-    return out
+    return p.barcode ? [{ label: `Vial barcode (no date): ${p.name}`, code: p.barcode, hint: 'You type the expiration' }] : []
   })
 
   const status = (

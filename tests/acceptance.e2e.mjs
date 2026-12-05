@@ -20,24 +20,27 @@ async function signIn(pg, label) {
   await pg.reload()
   await pg.locator('main').waitFor()
 }
-// Step 4 of a transfer: scan every drug vial (simulated 2D codes from the record).
+// Step 4 of a transfer: scan every drug vial (simulated plain vial barcodes; the date is confirmed by hand).
 async function scanAllVials(pg) {
   await pg.getByRole('button', { name: /Continue: scan/ }).click()
   // the scanner opens by itself
-  await pg.getByRole('button', { name: 'Simulate' }).click()
   const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
   const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
   let n = await remaining(), i = 0
   while (n > 0 && i < 60) {
-    const btns = pg.getByRole('dialog').getByRole('button', { name: /^Vial 2D code: (?!.*lot NEW-)/ })
+    if (!(await pg.getByRole('button', { name: 'Done scanning' }).count())) await pg.getByRole('button', { name: 'Scan vial' }).click()
+    await pg.getByRole('button', { name: 'Simulate' }).click()
+    const btns = pg.getByRole('dialog').getByRole('button', { name: /^Vial barcode \(no date\)/ })
     const c = await btns.count()
     if (!c) break
     await btns.nth(i % c).click()
+    await pg.waitForTimeout(100)
+    if (await pg.getByRole('button', { name: 'Save vial' }).count()) await pg.getByRole('button', { name: 'Save vial' }).click()
     const m = await remaining()
     if (m === n) i++
     n = m
   }
-  // ...and closes by itself once every vial is scanned
+  // ...and the scanner closes by itself once every vial is scanned
   await pg.getByRole('button', { name: 'Done scanning' }).waitFor({ state: 'detached' })
 }
 

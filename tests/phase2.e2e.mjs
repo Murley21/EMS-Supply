@@ -19,24 +19,27 @@ async function signIn(pg, label) {
   await pg.reload()
   await pg.locator('main').waitFor()
 }
-// Step 4 of a transfer: scan every drug vial (simulated 2D codes from the record).
+// Step 4 of a transfer: scan every drug vial (simulated plain vial barcodes; the date is confirmed by hand).
 async function scanAllVials(pg) {
   await pg.getByRole('button', { name: /Continue: scan/ }).click()
   // the scanner opens by itself
-  await pg.getByRole('button', { name: 'Simulate' }).click()
   const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
   const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
   let n = await remaining(), i = 0
   while (n > 0 && i < 60) {
-    const btns = pg.getByRole('dialog').getByRole('button', { name: /^Vial 2D code: (?!.*lot NEW-)/ })
+    if (!(await pg.getByRole('button', { name: 'Done scanning' }).count())) await pg.getByRole('button', { name: 'Scan vial' }).click()
+    await pg.getByRole('button', { name: 'Simulate' }).click()
+    const btns = pg.getByRole('dialog').getByRole('button', { name: /^Vial barcode \(no date\)/ })
     const c = await btns.count()
     if (!c) break
     await btns.nth(i % c).click()
+    await pg.waitForTimeout(100)
+    if (await pg.getByRole('button', { name: 'Save vial' }).count()) await pg.getByRole('button', { name: 'Save vial' }).click()
     const m = await remaining()
     if (m === n) i++
     n = m
   }
-  // ...and closes by itself once every vial is scanned
+  // ...and the scanner closes by itself once every vial is scanned
   await pg.getByRole('button', { name: 'Done scanning' }).waitFor({ state: 'detached' })
 }
 
@@ -287,8 +290,12 @@ check('Scanner opens by itself, showing vials left', (await page.getByRole('dial
 check('Review is locked until every vial is scanned', await page.locator('button', { hasText: 'Scan 12 more vials' }).isDisabled())
 // one Zofran vial turns out to be a different lot/date than the record: the scan wins
 await page.getByRole('button', { name: 'Simulate' }).click()
-await page.getByRole('dialog').getByRole('button', { name: /Vial 2D code: Zofran.*lot NEW-/ }).click()
-check('Scanner stays open for the next vial', (await page.getByRole('dialog').getByText('11 of 12 vials left').count()) === 1)
+check('Only plain vial barcodes are simulated', (await page.getByRole('dialog').getByRole('button', { name: /^Vial 2D code/ }).count()) === 0 && (await page.getByRole('dialog').getByRole('button', { name: /^Vial barcode \(no date\)/ }).count()) === 2)
+await page.getByRole('dialog').getByRole('button', { name: /Vial barcode \(no date\): Zofran/ }).click()
+await page.getByLabel('Vial lot').fill('NEW-ZF-TEST')
+await page.getByLabel('Vial expiration date').fill('2027-03-15')
+await page.getByRole('button', { name: 'Save vial' }).click()
+check('Scanner reopens for the next vial', (await page.getByRole('dialog').getByText('11 of 12 vials left').count()) === 1)
 await page.getByRole('button', { name: 'Done scanning' }).click()
 await page.getByRole('button', { name: 'Back' }).first().click()
 check('Back from the scan step returns to the transfer list', (await page.getByText('Transfer list').count()) === 1)
