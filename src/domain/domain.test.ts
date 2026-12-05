@@ -463,3 +463,17 @@ describe('checkoff replaces vials 1 day before expiration', () => {
     expect(needsReplacing('2028-02-28', '2028-02-26')).toBe(false)
   })
 })
+
+describe('Station 1 / 2 reorder and par', () => {
+  it('every product is stocked at the stations with demo reorder / par, quantities untouched', () => {
+    const s = createSeed()
+    for (const loc of ['loc-st1', 'loc-st2']) {
+      const nc = s.stock.find((x) => x.locationId === loc && x.productId === 'prod-nc')!
+      const epi = s.stock.find((x) => x.locationId === loc && x.productId === 'prod-epi')!
+      expect([nc.min, nc.max, nc.qty]).toEqual([10, 20, 0])
+      expect([epi.min, epi.max]).toEqual([3, 6])
+    }
+    expect(() => updateStock(s, ADMIN, s.stock.find((x) => x.locationId === 'loc-st1')!.id, { min: 30, max: 20 })).toThrow(/higher than par/)
+    expect(() => updateStock(s, MEDIC, s.stock.find((x) => x.locationId === 'loc-st1')!.id, { min: 5, max: 20 })).toThrow()
+  })
+})

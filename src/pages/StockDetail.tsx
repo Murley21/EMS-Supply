@@ -47,10 +47,10 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Minimum"><input inputMode="numeric" className={inputCls} value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>
-          <Field label="Maximum"><input inputMode="numeric" className={inputCls} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>
+          <Field label="Reorder at" hint="Shows Low below this"><input inputMode="numeric" className={inputCls} value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>
+          <Field label="Par" hint="Fill back up to this"><input inputMode="numeric" className={inputCls} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>
           <div className="flex items-end">
-            <Button className="w-full" disabled={!canCatalog || (String(st.min) === min && String(st.max) === max)} onClick={() => done(api.updateStock(st.id, { min: Number(min), max: Number(max) }), 'Min/max saved')}>Save min/max</Button>
+            <Button className="w-full" disabled={!canCatalog || (String(st.min) === min && String(st.max) === max)} onClick={() => done(api.updateStock(st.id, { min: Number(min), max: Number(max) }), 'Reorder / par saved')}>Save reorder / par</Button>
           </div>
         </div>
 

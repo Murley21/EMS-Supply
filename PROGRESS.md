@@ -113,6 +113,11 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] **Transfers built around picking, not scanning** (owner, 2026-12-05): "Start scanning" is now
   **Continue**; on the next screen the big button is **Add supplies** (pick from list + quantity),
   with **Scan drugs** beside it — only drugs normally get scanned.
+- [x] **Reorder and par for Station 1 / Station 2** (owner, 2026-12-05): every supply is now
+  stocked at both station closets with demo numbers — supplies reorder 10 / par 20, drugs
+  reorder 3 / par 6 (quantities start at 0; fill them with a transfer). "Min / Max" is now called
+  **Reorder / Par** everywhere: below Reorder shows "Low", "need N" fills back up to Par. Change
+  them by tapping a supply → Reorder at / Par → Save (Administrator / supply manager).
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).

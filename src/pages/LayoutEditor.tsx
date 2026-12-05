@@ -246,7 +246,7 @@ export default function LayoutEditor({ location }: { location: Location }) {
       </Modal>
 
       <Modal open={productOpen} onClose={() => setProductOpen(false)} title={`Add a product to ${location.name}`}>
-        <p className="mb-3 text-sm text-slate-500">Adds the product to this location's layout with 0 on hand, so it shows on checklists and can be given a min/max.</p>
+        <p className="mb-3 text-sm text-slate-500">Adds the product to this location's layout with 0 on hand, so it shows on checklists and can be given a reorder point and par.</p>
         <div className="space-y-2">
           {notHere.map((p) => <Button key={p.id} className="w-full justify-start" onClick={() => { addProduct(p.id); setProductOpen(false) }}>{p.name}</Button>)}
         </div>

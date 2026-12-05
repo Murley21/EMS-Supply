@@ -325,8 +325,8 @@ export function updateStock(prev: DbState, employeeId: ID, stockId: ID, patch: {
   if (!st) throw new OpError('Not found.')
   const min = patch.min ?? st.min
   const max = patch.max ?? st.max
-  if (!isInt(min) || !isInt(max)) throw new OpError('Min and max must be whole numbers.')
-  if (max && min > max) throw new OpError('Minimum cannot be greater than maximum.')
+  if (!isInt(min) || !isInt(max)) throw new OpError('Reorder and par must be whole numbers.')
+  if (max && min > max) throw new OpError('Reorder point cannot be higher than par.')
   if (patch.binBarcode !== undefined && patch.binBarcode.trim()) checkCodeFree(s, patch.binBarcode, st.productId)
   Object.assign(st, { min, max, binBarcode: patch.binBarcode !== undefined ? patch.binBarcode.trim() : st.binBarcode })
   const p = s.products.find((x) => x.id === st.productId)

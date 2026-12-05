@@ -85,7 +85,7 @@ function StockRow({ st, onOpen }: { st: Stock; onOpen: () => void }) {
             {st.binBarcode && <Icon name="scan" className="size-4 text-slate-400" />}
           </div>
           <div className="text-sm text-slate-500">
-            {st.min || st.max ? `Min ${st.min} · Max ${st.max}` : 'No min/max set'}
+            {st.min || st.max ? `Reorder ${st.min} · Par ${st.max}` : 'No reorder / par set'}
             {earliest && <> · Next exp {fmtDate(earliest.expiration)}</>}
           </div>
         </div>

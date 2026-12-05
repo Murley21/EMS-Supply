@@ -58,6 +58,32 @@ export function applyDemoPar(s: DbState): DbState {
   return s
 }
 
+/** Demo reorder point / par for the Station 1 and Station 2 supply closets (owner request 2026-12-05). */
+export const DEMO_STATION = { supply: { reorder: 10, par: 20 }, drug: { reorder: 3, par: 6 } }
+
+/**
+ * Stocks every product at Station 1 / Station 2 and gives it a demo reorder point and par.
+ * Never overwrites numbers someone already set; never changes quantities.
+ */
+export function applyDemoStationPar(s: DbState): DbState {
+  for (const loc of s.locations.filter((l) => (l.id === 'loc-st1' || l.id === 'loc-st2') && !l.archived)) {
+    for (const p of s.products.filter((x) => !x.archived)) {
+      let st = s.stock.find((x) => x.locationId === loc.id && x.productId === p.id)
+      if (!st) {
+        const sorts = s.stock.filter((x) => x.locationId === loc.id).map((x) => x.sort)
+        st = { id: `st-${loc.id}-${p.id}`, locationId: loc.id, productId: p.id, sectionId: null, sort: sorts.length ? Math.max(...sorts) + 1 : 0, qty: 0, min: 0, max: 0, binBarcode: '', checkMode: defaultCheckMode(p) }
+        s.stock.push(st)
+      }
+      if (st.min === 0 && st.max === 0) {
+        const d = p.tracking === 'individual' ? DEMO_STATION.drug : DEMO_STATION.supply
+        st.min = d.reorder
+        st.max = d.par
+      }
+    }
+  }
+  return s
+}
+
 export function createSeed(today = todayLocal()): DbState {
   const now = new Date().toISOString()
   const locations: Location[] = [
@@ -122,7 +148,7 @@ export function createSeed(today = todayLocal()): DbState {
     }
   }
 
-  return applyDemoPar({
+  return applyDemoStationPar(applyDemoPar({
     schemaVersion: SCHEMA_VERSION,
     department: { id: DEPT, name: 'Demo Fire Rescue' },
     employees: [
@@ -141,7 +167,7 @@ export function createSeed(today = todayLocal()): DbState {
     transactions: [],
     checkoffs: [],
     replenishments: [],
-    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive'],
+    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive', 'demo-station-par'],
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
-  })
+  }))
 }

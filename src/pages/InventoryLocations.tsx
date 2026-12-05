@@ -107,7 +107,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{r.p.name}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
-                      Min {r.st.min} · Max {r.st.max}
+                      Reorder {r.st.min} · Par {r.st.max}
                       {r.low && <Badge tone="amber">Low</Badge>}
                       {r.st.max > 0 && r.qty > r.st.max && <Badge tone="blue">Over par +{r.qty - r.st.max}</Badge>}
                       {r.p.tracking === 'individual' && <ExpiringSoon locationId={locationId} productId={r.p.id} />}

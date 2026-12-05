@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import { can, type Permission } from '../domain/permissions'
-import { applyDemoPar, createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
+import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
 import { newId } from '../domain/util'
 import { LocalStorageBackend, type Backend } from './backend'
@@ -89,6 +89,10 @@ function upgrade(s: DbState): DbState {
   if (!s.migrations.includes('no-archive')) {
     for (const l of s.locations) l.archived = false // Archive buttons removed (owner decision 2026-12-05): bring back anything archived
     s.migrations.push('no-archive')
+  }
+  if (!s.migrations.includes('demo-station-par')) {
+    applyDemoStationPar(s) // Station 1 / 2 reorder + par (demo numbers)
+    s.migrations.push('demo-station-par')
   }
   for (const r of s.replenishments ?? []) if (r.sourceLocationId === undefined) r.sourceLocationId = 'loc-main'
   s.checkoffs ??= []
