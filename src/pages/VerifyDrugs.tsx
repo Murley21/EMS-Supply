@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDb } from '../api/store'
 import { needsReplacing } from '../domain/checkoff'
 import { locationById, productById } from '../domain/queries'
@@ -16,8 +16,9 @@ export type VialCheck = { lot: string; expiration: string }
  * before it leaves. The scan gives the vial's real expiration (and lot, from a 2D code); that is
  * what gets saved, so the expiration rules apply to what was actually sent.
  */
-export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onReview }: {
+export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onReview, autoFinish }: {
   from: ID; to: ID; itemIds: ID[]; checks: Record<ID, VialCheck>; setChecks: (f: (c: Record<ID, VialCheck>) => Record<ID, VialCheck>) => void; onBack: () => void; onReview: () => void
+  autoFinish?: boolean // checkoff request: move everything as soon as the last vial is scanned
 }) {
   const db = useDb()
   // The scanner opens by itself and stays open until every vial is scanned (owner request 2026-12-06).
@@ -26,12 +27,17 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
   const items = itemIds.map((id) => db.items.find((x) => x.id === id)!).filter(Boolean)
   const products = [...new Set(items.map((i) => i.productId))]
   const left = items.filter((i) => !checks[i.id]).length
+  // When the last vial is scanned (by code or by typing its date): close the scanner, and in the
+  // checkoff flow move everything right away.
+  const prevLeft = useRef(left)
   useEffect(() => {
-    if (left === 0 && scanOpen) {
-      setScanOpen(false)
-      toast('All drug vials scanned — ready to review.')
-    }
-  }, [left, scanOpen])
+    const was = prevLeft.current
+    prevLeft.current = left
+    if (left !== 0 || was === 0) return
+    setScanOpen(false)
+    if (autoFinish) onReview()
+    else toast('All drug vials scanned — ready to review.')
+  }, [left]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const record = (itemId: ID, c: VialCheck, tag: string) => {
     setChecks((x) => ({ ...x, [itemId]: c }))

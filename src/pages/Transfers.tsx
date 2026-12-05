@@ -6,7 +6,7 @@ import { resolveScan } from '../domain/scan'
 import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { needsReplacing } from '../domain/checkoff'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
-import { goBack } from '../router'
+import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
 import { VerifyDrugs, type VialCheck } from './VerifyDrugs'
@@ -16,21 +16,26 @@ import { useClosetMovesHidden, visibleTransactions } from '../ui/visibility'
 let preset: ID | null = null
 let presetTo: ID | null = null
 let presetRequest: ID | null = null
+let presetAuto = false
 /**
  * Lets other pages open Transfers with origin (and destination) pre-selected. With a supply
  * request id, the transfer list is filled in from that request (owner request 2026-12-05).
+ * `auto` (checkoff submit, owner request 2026-12-06): go straight to scanning the drug vials,
+ * move everything as soon as they're scanned, and return to Daily Checkoffs — the request
+ * stays open until someone taps Mark filled once it's on the ambulance.
  */
-export function setTransferPreset(fromId: ID, toId?: ID, requestId?: ID) {
+export function setTransferPreset(fromId: ID, toId?: ID, requestId?: ID, auto = false) {
   preset = fromId
   presetTo = toId ?? null
   presetRequest = requestId ?? null
+  presetAuto = auto
 }
 
 /**
  * Fills a transfer from a supply request: supplies at the requested amount (or what's on hand),
  * drugs = soonest-expiring vials that are not expired / due for replacement. Returns shortfalls.
  */
-function prefillFromRequest(db: DbState, r: Replenishment, from: ID) {
+export function prefillFromRequest(db: DbState, r: Replenishment, from: ID) {
   const bulk: Record<ID, number> = {}
   const itemIds: ID[] = []
   const short: { productId: ID; want: number; got: number }[] = []
@@ -75,6 +80,11 @@ export default function TransfersPage() {
     const r = id ? db.replenishments.find((x) => x.id === id && x.status === 'open') : undefined
     return r && from && to ? { r, ...prefillFromRequest(db, r, from) } : null
   })
+  const [auto] = useState(() => {
+    const a = presetAuto
+    presetAuto = false
+    return a && !!fromRequest
+  })
   const [step, setStep] = useState<Step>(fromRequest ? 'scan' : 'pick')
   const [bulk, setBulk] = useState<Record<ID, number>>(fromRequest?.bulk ?? {})
   const [itemIds, setItemIds] = useState<ID[]>(fromRequest?.itemIds ?? [])
@@ -83,7 +93,7 @@ export default function TransfersPage() {
   const [pickOpen, setPickOpen] = useState(false)
   const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean } | null>(null)
   const [review, setReview] = useState(false)
-  const [verifying, setVerifying] = useState(false)
+  const [verifying, setVerifying] = useState(() => auto && !!fromRequest?.itemIds.length)
   const [checks, setChecks] = useState<Record<ID, VialCheck>>({})
   const [discard, setDiscard] = useState(false)
   const [requestId, setRequestId] = useState(() => api.newRequestId())
@@ -144,6 +154,11 @@ export default function TransfersPage() {
     setSubmitting(true)
     const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds, replenishmentId: fromRequest && to === fromRequest.r.locationId ? fromRequest.r.id : undefined, vialChecks: itemIds.filter((id) => checks[id]).map((id) => ({ itemId: id, ...checks[id] })) })
     setSubmitting(false)
+    if (auto && !err) {
+      toast(`Moved to ${toLoc?.name}. Tap Mark filled once it's on the ambulance.`)
+      go('checkoffs', true)
+      return
+    }
     if (done(err, `Transfer complete: ${count} units to ${toLoc?.name}`)) {
       const latest = fromRequest && currentDb().replenishments.find((x) => x.id === fromRequest.r.id)
       if (fromRequest && latest?.status === 'open' && canCloseRequest(currentDb(), me.id, latest, 'filled')) {
@@ -233,7 +248,7 @@ export default function TransfersPage() {
   if (verifying && from && to) {
     return (
       <>
-        <VerifyDrugs from={from} to={to} itemIds={itemIds} checks={checks} setChecks={setChecks} onBack={() => setVerifying(false)} onReview={() => setReview(true)} />
+        <VerifyDrugs from={from} to={to} itemIds={itemIds} checks={checks} setChecks={setChecks} onBack={() => setVerifying(false)} onReview={() => (auto ? complete() : setReview(true))} autoFinish={auto} />
         {reviewModal}
       </>
     )

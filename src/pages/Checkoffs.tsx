@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react'
-import { api, useCan, useDb, useMe } from '../api/store'
+import { api, currentDb, useCan, useDb, useMe } from '../api/store'
 import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, needsReplacing, suggestedQty, usable } from '../domain/checkoff'
 import { activeLocations, locationById, lotsAt, onHand, productById } from '../domain/queries'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
 import { fmtDateTime } from '../domain/util'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { go, goBack } from '../router'
-import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
+import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, toast, type Tone } from '../ui/kit'
 import { closetLabel, SECTIONS } from './InventoryLocations'
 import { UnitRequest } from './OpenRequests'
+import { prefillFromRequest, setTransferPreset } from './Transfers'
+import { canTransferFrom } from '../domain/ops'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -326,7 +328,27 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
   const shortAt = (cid: ID) => Object.entries(repl).filter(([pid, q]) => q > 0 && onHand(db, cid, pid) < q).length
   const submit = () => {
     const err = api.completeCheckoff({ id, locationId: loc.id, startedAt, signature: me.name, lines, equipment, notes: '', sourceLocationId: requesting ? source : null, replenish: Object.entries(repl).map(([productId, qty]) => ({ productId, qty })) })
-    if (done(err, requesting ? `Supply request sent: ${closetLabel(db, source)} → ${loc.name}` : `${loc.name} checkoff completed`)) go('checkoffs')
+    if (!done(err, requesting ? `Supply request sent: ${closetLabel(db, source)} → ${loc.name}` : `${loc.name} checkoff completed`)) return
+    // Submitting the request also moves the supplies (owner request 2026-12-06): supplies move now,
+    // drug vials are scanned first. The request stays open until Mark filled (on the ambulance).
+    const s = currentDb()
+    const r = s.replenishments.find((x) => x.status === 'open' && x.locationId === loc.id)
+    const src = source ? locationById(s, source) : undefined
+    if (r && src && canTransferFrom(s, me.id, src, loc)) {
+      const { bulk, itemIds, short } = prefillFromRequest(s, r, src.id)
+      const shortMsg = short.length ? ` Not enough at ${closetLabel(s, src.id)}: ${short.map((x) => `${productById(s, x.productId)?.name} (${x.got} of ${x.want})`).join(', ')}.` : ''
+      if (itemIds.length) {
+        if (shortMsg) toast(shortMsg.trim(), 'warn')
+        setTransferPreset(src.id, loc.id, r.id, true)
+        return go('transfers', true)
+      }
+      if (Object.keys(bulk).length) {
+        const terr = api.transfer({ requestId: api.newRequestId(), fromLocationId: src.id, toLocationId: loc.id, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds: [], replenishmentId: r.id })
+        if (!terr) toast(`Supplies moved ${closetLabel(s, src.id)} → ${loc.name}. Tap Mark filled once they're on the ambulance.${shortMsg}`, shortMsg ? 'warn' : 'ok')
+        else toast(terr, 'err')
+      } else if (shortMsg) toast(shortMsg.trim(), 'warn')
+    }
+    go('checkoffs')
   }
   return (
     <>
@@ -373,7 +395,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
               </div>
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500">One request for this whole checkoff. Suggested amounts restock to par. Supply managers see open requests on the Daily Checkoffs page.</p>
+          <p className="mt-2 text-xs text-slate-500">One request for this whole checkoff. Suggested amounts restock to par. Submitting moves the supplies from the closet you pick (drug vials are scanned first). Tap Mark filled on the unit's card once they're on the ambulance.</p>
         </div>
 
       </div>
