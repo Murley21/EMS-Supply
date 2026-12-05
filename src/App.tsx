@@ -15,7 +15,6 @@ import ReportsPage from './pages/Reports'
 import { Placeholder } from './pages/Placeholder'
 import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
-import UnitsPage from './pages/Units'
 import ManualCount from './pages/ManualCount'
 import LoginScreen, { LOGIN_OPTIONS } from './pages/Login'
 
@@ -28,9 +27,7 @@ export const NAV: { route: string; label: string; icon: string; soon?: boolean; 
   { route: 'purchasing', label: 'Purchasing', icon: 'cart', soon: true },
   { route: 'narcotics', label: 'Narcotics', icon: 'lock', soon: true },
   { route: 'reports', label: 'Reports', icon: 'chart' },
-  // Administration is a drop-down group: tap it to show its pages.
-  { route: 'admin', label: 'Settings', icon: 'gear', sub: true },
-  { route: 'units', label: 'Rooms / Units', icon: 'closet', sub: true },
+  { route: 'admin', label: 'Administration', icon: 'gear' },
 ]
 const MOBILE_TABS = ['dashboard', 'inventory', 'receiving', 'checkoffs']
 
@@ -71,8 +68,6 @@ function Page({ route }: { route: string }) {
       return <ExpirationsPage />
     case 'reports':
       return <ReportsPage />
-    case 'units':
-      return <UnitsPage />
     case 'admin':
       return <AdminPage />
     case 'receiving':
@@ -89,9 +84,6 @@ export default function App() {
   const route = useRoute()
   const [dark, setDark] = useTheme()
   const [menu, setMenu] = useState(false)
-  const inAdmin = route === 'admin' || route === 'units' || route === 'catalog'
-  const [adminOpen, setAdminOpen] = useState(inAdmin)
-  useEffect(() => { if (inAdmin) setAdminOpen(true) }, [inAdmin])
   const [lookup, setLookup] = useState(false)
   const me = useMe()
   const signedIn = useSignedIn()
@@ -100,17 +92,7 @@ export default function App() {
 
   const navList = (onClick?: () => void) => (
     <>
-      {NAV.filter((n) => !n.sub).map((n) => navLink(n, onClick))}
-      <button
-        onClick={() => setAdminOpen(!adminOpen)}
-        aria-expanded={adminOpen}
-        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-semibold ${inAdmin && !adminOpen ? 'bg-red-700 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
-      >
-        <Icon name="gear" />
-        <span className="flex-1">Administration</span>
-        <Icon name="chevron" className={`size-4 transition-transform ${adminOpen ? 'rotate-90' : ''}`} />
-      </button>
-      {adminOpen && NAV.filter((n) => n.sub).map((n) => navLink(n, onClick))}
+      {NAV.map((n) => navLink(n, onClick))}
     </>
   )
   const navLink = (n: (typeof NAV)[number], onClick?: () => void) => (

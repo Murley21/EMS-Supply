@@ -161,18 +161,10 @@ await page.screenshot({ path: `${shots}/15-checkoffs-overview.png`, fullPage: tr
 
 // ---------------------------------------------------------------- Rooms / Units
 await asUser('emp-admin')
-check('Rooms / Units is hidden until Administration is opened', (await page.locator('aside nav').getByText('Rooms / Units').count()) === 0)
-await page.locator('aside nav').getByRole('button', { name: 'Administration' }).click()
-await page.locator('aside nav').getByText('Rooms / Units').click()
-await page.getByRole('heading', { name: 'Rooms / Units' }).waitFor()
-const ut = await page.locator('main').textContent()
-check('Rooms / Units lists supply rooms and MICUs', ['Supply rooms', 'Units (MICUs)', 'Main Closet', 'Station 1', 'Station 2', 'M101', 'M102', 'M103'].every((x) => ut.includes(x)))
-await page.getByRole('button', { name: 'Add unit' }).click()
-await modal().getByPlaceholder('e.g. M104').fill('M104')
-await modal().getByRole('button', { name: 'Save' }).click()
-await page.locator('main li', { hasText: 'M104' }).waitFor()
-s = await db()
-check('New MICU can be added', s.locations.some((l) => l.name === 'M104' && l.kind === 'ambulance'))
+check('Rooms / Units removed from the menu', (await page.locator('aside nav').getByText('Rooms / Units').count()) === 0)
+await page.locator('aside nav').getByText('Administration').click()
+await page.getByRole('heading', { name: 'Administration' }).waitFor()
+check('Administration has no Rooms / Units link', (await page.getByText('Rooms / Units').count()) === 0)
 
 // ---------------------------------------------------------------- Copy layout: MICUs only
 await page.goto(url + '#layout-loc-main')
