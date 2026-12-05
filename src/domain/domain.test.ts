@@ -452,3 +452,14 @@ describe('medication expirations within 3 months', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   })
 })
+
+import { needsReplacing } from './checkoff'
+
+describe('checkoff replaces vials 1 day before expiration', () => {
+  it('flags expired and expiring-tomorrow vials, not 2 days out', () => {
+    expect(needsReplacing('2028-02-25', '2028-02-26')).toBe(true) // expired
+    expect(needsReplacing('2028-02-26', '2028-02-26')).toBe(true) // expires today
+    expect(needsReplacing('2028-02-27', '2028-02-26')).toBe(true) // expires tomorrow
+    expect(needsReplacing('2028-02-28', '2028-02-26')).toBe(false)
+  })
+})

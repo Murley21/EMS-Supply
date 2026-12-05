@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
-import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, suggestedQty, usable } from '../domain/checkoff'
+import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, needsReplacing, suggestedQty, usable } from '../domain/checkoff'
 import { canTransferFrom } from '../domain/ops'
 import { activeLocations, locationById, lotsAt, onHand, productById } from '../domain/queries'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
-import { daysUntil, fmtDateTime } from '../domain/util'
+import { fmtDateTime } from '../domain/util'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { go } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
@@ -15,7 +15,7 @@ const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
   short: { label: 'Below minimum', tone: 'amber' },
   missing: { label: 'Missing', tone: 'red' },
-  expired: { label: 'Expired', tone: 'red' },
+  expired: { label: 'Expired / expiring', tone: 'red' },
   damaged: { label: 'Damaged', tone: 'red' },
 }
 
@@ -279,7 +279,7 @@ function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locat
   // Medications: one simple count like everything else. Expired units on the truck are flagged
   // (counted first), so an expired vial still needs replacing even when the count is at par.
   const lots = p.tracking === 'individual' ? lotsAt(db, locationId, p.id) : []
-  const expiredHere = lots.filter((g) => daysUntil(g.expiration) < 0).flatMap((g) => g.items.map((u) => u.id))
+  const expiredHere = lots.filter((g) => needsReplacing(g.expiration)).flatMap((g) => g.items.map((u) => u.id))
   const setFound = (found: number) => set(p.tracking === 'individual' ? { found, scannedItemIds: [], expiredItemIds: expiredHere.slice(0, Math.max(0, found)) } : { found })
   return (
     <li data-unchecked={touched ? undefined : ''} className={`px-4 py-3 ${touched ? '' : 'bg-amber-50/50 dark:bg-amber-950/10'}`}>
@@ -355,7 +355,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
           <h3 className="mb-1 font-bold">Issues found ({issues.length + equipIssues.length})</h3>
           {issues.length + equipIssues.length === 0 ? <p className="text-emerald-700 dark:text-emerald-400">Everything checked OK.</p> : (
             <ul className="space-y-1 text-sm">
-              {issues.map(({ l, status }) => <li key={l.productId} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name} <span className="text-slate-500">— found {Math.max(0, l.found)}{l.found < 0 ? `, ${-l.found} extra requested` : ''}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
+              {issues.map(({ l, status }) => <li key={l.productId} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name} <span className="text-slate-500">— found {Math.max(0, l.found)}{l.found < 0 ? `, ${-l.found} extra requested` : ''}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired or expiring, replace` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
               {equipIssues.map((e) => <li key={e.name} className="flex justify-between gap-2"><span>{e.name} <span className="text-slate-500">— {e.note}</span></span><Badge tone="red">Equipment</Badge></li>)}
             </ul>
           )}

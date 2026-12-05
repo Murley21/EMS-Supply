@@ -41,9 +41,15 @@ export function minFor(s: DbState, locationId: ID, productId: ID): number {
   return s.stock.find((x) => x.locationId === locationId && x.productId === productId)?.min ?? 0
 }
 
-/** Units of a product at a location that are past their expiration date. */
+/** A checkoff asks to replace a vial this many days before its expiration date (owner decision 2026-12-05: 1 day before). */
+export const REPLACE_DAYS_BEFORE = 1
+
+/** True when a vial must be replaced on a checkoff: expired, or expiring within REPLACE_DAYS_BEFORE days. */
+export const needsReplacing = (expiration: string, today = todayLocal()) => daysUntil(expiration, today) <= REPLACE_DAYS_BEFORE
+
+/** Units of a product at a location that must be replaced (expired or expiring tomorrow). */
 export function expiredUnits(s: DbState, locationId: ID, productId: ID): ID[] {
-  return itemsAt(s, locationId, productId).filter((i) => daysUntil(i.expiration) < 0).map((i) => i.id)
+  return itemsAt(s, locationId, productId).filter((i) => needsReplacing(i.expiration)).map((i) => i.id)
 }
 
 /** Priority: damaged > expired > missing > short > ok. */
