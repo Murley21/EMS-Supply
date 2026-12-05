@@ -3,10 +3,11 @@ import { api, useCan, useDb, useMe } from '../api/store'
 import { canManualCount, canTransferFrom } from '../domain/ops'
 import { itemsAt, locationById, onHand, productById } from '../domain/queries'
 import type { DbState, ID, Location, Stock } from '../domain/types'
-import { daysUntil, fmtDate } from '../domain/util'
+import { daysUntil } from '../domain/util'
 import { go } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, inputCls, PageHeader } from '../ui/kit'
 import { StockDetail } from './StockDetail'
+import { SoonestExp } from '../ui/SoonestExp'
 import { setTransferPreset } from './Transfers'
 
 /** The three supply-room sections shown on the Inventory page (owner decision 2026-12-04). */
@@ -28,10 +29,9 @@ function rows(db: DbState, locationId: ID) {
       const qty = onHand(db, locationId, p.id)
       const units = p.tracking === 'individual' ? itemsAt(db, locationId, p.id) : []
       const expired = units.filter((u) => daysUntil(u.expiration) < 0).length
-      const nextExp = units.find((u) => daysUntil(u.expiration) >= 0)?.expiration
       const low = st.min > 0 && qty < st.min
       const need = st.max > qty ? st.max - qty : 0
-      return { st, p, qty, expired, nextExp, low, need }
+      return { st, p, qty, expired, low, need }
     })
     .filter((r) => r !== null)
     .sort((a, b) => a.p.name.localeCompare(b.p.name))
@@ -110,8 +110,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                       Min {r.st.min} · Max {r.st.max}
                       {r.low && <Badge tone="amber">Low</Badge>}
                       {r.st.max > 0 && r.qty > r.st.max && <Badge tone="blue">Over par +{r.qty - r.st.max}</Badge>}
-                      {r.expired > 0 && <Badge tone="red">{r.expired} expired</Badge>}
-                      {r.nextExp && <span>· next exp {fmtDate(r.nextExp)}</span>}
+                      {r.p.tracking === 'individual' && <SoonestExp locationId={locationId} productId={r.p.id} />}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">

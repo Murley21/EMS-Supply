@@ -4,7 +4,8 @@ import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, sug
 import { canTransferFrom } from '../domain/ops'
 import { activeLocations, locationById, lotsAt, onHand, productById } from '../domain/queries'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
-import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
+import { daysUntil, fmtDateTime } from '../domain/util'
+import { SoonestExp } from '../ui/SoonestExp'
 import { go } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
 import { setTransferPreset } from './Transfers'
@@ -305,14 +306,7 @@ function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locat
         </div>
       )}
 
-      {lots.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-          {lots.map((g) => {
-            const exp = daysUntil(g.expiration) < 0
-            return <span key={g.key} className={`rounded-lg px-2 py-1 ring-1 ${exp ? 'bg-red-50 font-semibold text-red-800 ring-red-200 dark:bg-red-950/30 dark:text-red-300 dark:ring-red-900' : 'text-slate-500 ring-slate-200 dark:ring-slate-700'}`}>Lot {g.lot} · Exp {fmtDate(g.expiration)} × {g.items.length}{exp ? ' — EXPIRED, replace' : ''}</span>
-          })}
-        </div>
-      )}
+      {lots.length > 0 && <div className="mt-2"><SoonestExp locationId={locationId} productId={p.id} /></div>}
 
       {line.mode === 'confirm' && (
         <div className="mt-2 flex gap-2">

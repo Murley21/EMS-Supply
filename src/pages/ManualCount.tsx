@@ -6,6 +6,7 @@ import type { ID } from '../domain/types'
 import { go } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, Modal, PageHeader } from '../ui/kit'
 import { closetLabel } from './InventoryLocations'
+import { SoonestExp } from '../ui/SoonestExp'
 
 /**
  * Manual count of a supply closet (owner decision 2026-12-05): fire medics fix discrepancies
@@ -58,7 +59,8 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
                       Was {qty}
                       {v !== qty && <Badge tone={v < qty ? 'red' : 'blue'}>{v > qty ? '+' : ''}{v - qty}</Badge>}
-                      {med && <span>· medications can only go down here (receive or transfer to add)</span>}
+                      {med && <SoonestExp locationId={loc.id} productId={p!.id} />}
+                      {med && <span>· meds can only go down here (receive or transfer to add)</span>}
                     </span>
                   </span>
                   <span className="flex items-center gap-2">

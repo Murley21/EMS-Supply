@@ -434,3 +434,16 @@ describe('manual count (fire medics fix Station closet discrepancies)', () => {
     expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: -1 }] })).toThrow(/whole numbers/)
   })
 })
+
+import { soonestExpiration } from './queries'
+
+describe('soonest medication expiration', () => {
+  it('shows only the soonest date and how many vials expire that day', () => {
+    const s = createSeed()
+    const e = soonestExpiration(s, 'loc-main', 'prod-zofran')!
+    const units = itemsAt(s, 'loc-main', 'prod-zofran')
+    expect(e.date).toBe(units[0].expiration)
+    expect(e.qty).toBe(15) // the 25-day lot, not the 300-day lot
+    expect(soonestExpiration(s, 'loc-m101', 'prod-zofran')).toBeNull()
+  })
+})

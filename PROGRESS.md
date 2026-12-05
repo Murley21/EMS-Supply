@@ -104,6 +104,11 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   a proper delete with the owner.)
 - [x] **Rooms / Units removed from the menu** (owner, 2026-12-05). Administration is a plain menu
   item again (no drop-down); Rooms / Units opens from a button inside Administration.
+- [x] **Soonest expiration for medications** (owner, 2026-12-05): wherever a drug is listed
+  (supply closet lists, daily checkoff, manual count) only ONE date shows — the soonest — with how
+  many vials expire that day, e.g. "Soonest exp Oct 27, 2026 × 2". Amber within 30 days, red
+  "EXPIRED … — replace" once past. Each vial's lot/expiration is still stored behind the scenes
+  (needed for transfers and narcotics later).
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).

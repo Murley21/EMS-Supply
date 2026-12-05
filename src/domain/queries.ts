@@ -13,6 +13,17 @@ export function itemsAt(s: DbState, locationId: ID, productId?: ID): Item[] {
     .sort((a, b) => a.expiration.localeCompare(b.expiration)) // earliest expiration first (FEFO)
 }
 
+/**
+ * Soonest expiration of a medication at a location, and how many vials expire on that date
+ * (owner decision 2026-12-05: only the soonest date matters, e.g. 2 × 10/27, not the 4 × 10/28).
+ */
+export function soonestExpiration(s: DbState, locationId: ID, productId: ID): { date: string; qty: number } | null {
+  const units = itemsAt(s, locationId, productId)
+  if (!units.length) return null
+  const date = units[0].expiration
+  return { date, qty: units.filter((u) => u.expiration === date).length }
+}
+
 /** Quantity on hand for one product at one location. */
 export function onHand(s: DbState, locationId: ID, productId: ID): number {
   const p = productById(s, productId)

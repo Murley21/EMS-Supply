@@ -24,7 +24,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count);
-  NO scanning on checkoffs (scan only for transfers/receiving); demo MICU par: supplies 5, drugs 2;
+  NO scanning on checkoffs (scan only for transfers/receiving); demo MICU par: supplies 5, drugs 2; drugs display ONLY the soonest expiration date + qty
+  expiring that day (`soonestExpiration` in queries.ts, `ui/SoonestExp.tsx`);
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.

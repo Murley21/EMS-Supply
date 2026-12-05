@@ -114,7 +114,7 @@ check('All present sets the count to par', (await page.getByLabel('16g IV cathet
 check('No scanning on the checkoff', (await page.getByRole('button', { name: /Scan/ }).count()) === 0)
 const epiRow = page.locator('main li', { hasText: 'Epinephrine' })
 check('Medication par is 2', (await epiRow.textContent()).includes('Par 2'))
-check('Expired vials on the truck are flagged', (await epiRow.textContent()).includes('EXPIRED, replace'))
+check('Expired vials on the truck are flagged', (await epiRow.textContent()).includes('EXPIRED'))
 await epiRow.getByRole('button', { name: 'All present' }).click()
 await page.getByLabel(/Zofran.* count/).fill('0')
 check('No equipment readiness section', (await page.getByText('Equipment readiness').count()) === 0)
