@@ -69,6 +69,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] Checkoff "All present" sets the count to **par** (counted supplies). Counts can go **negative**
   to request extra: par 5, count −2 → request 7 (shown as "Requests 7 (2 extra above par)").
   Medications (counted by lot) can't go negative — raise the amount in the supply request instead.
+- [x] "Review & sign" is now **Submit request**: no notes, no typed signature (the checkoff is saved
+  under the demo user's name and time). Tapping Submit opens a popup confirming
+  **FROM <closet> → TO <MICU>** with the item list → "Yes, submit" or "Go back".
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

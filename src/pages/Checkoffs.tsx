@@ -7,7 +7,7 @@ import { resolveScan } from '../domain/scan'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Item, Location } from '../domain/types'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
 import { go } from '../router'
-import { Badge, Button, Card, ConfirmDialog, done, Empty, Field, Icon, inputCls, Modal, PageHeader, toast, type Tone } from '../ui/kit'
+import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, toast, type Tone } from '../ui/kit'
 import { Scanner } from '../ui/Scanner'
 import { simSamples } from '../ui/samples'
 import { setTransferPreset } from './Transfers'
@@ -232,7 +232,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
     } else {
       const remaining = lots.map((g) => ({ ...g, items: g.items.filter((u) => !l.scannedItemIds.includes(u.id)) })).filter((g) => g.items.length)
       const m = matchLot(remaining, r.gs1)
-      if (m.notFound) return toast(r.gs1?.lot ? `Lot ${r.gs1.lot}: no more of this lot is expected on ${loc.name}. Add a note when you sign.` : `All ${l.expected} ${r.product.name} are already counted. Extra vials? Add a note when you sign.`, 'warn')
+      if (m.notFound) return toast(r.gs1?.lot ? `Lot ${r.gs1.lot}: no more of this lot is expected on ${loc.name}.` : `All ${l.expected} ${r.product.name} are already counted.`, 'warn')
       pick = m.group!.items[0]
       if (m.ambiguous) toast(`Counted under lot ${pick.lot} (earliest expiration). If the vial shows another lot, fix it with − / + on that lot.`, 'warn')
     }
@@ -279,7 +279,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
             {totalCount - doneCount} item{totalCount - doneCount > 1 ? 's' : ''} left — go to next
           </Button>
         ) : (
-          <Button variant="success" size="lg" className="w-full shadow-lg" onClick={() => setFinish(true)}>Review & sign</Button>
+          <Button variant="success" size="lg" className="w-full shadow-lg" onClick={() => setFinish(true)}>Submit request</Button>
         )}
       </div>
 
@@ -361,7 +361,6 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
               )
             })}
           </ul>
-          {lots.length > 0 && <p className="mt-1 text-xs text-slate-500">Found extra vials? Add them in the notes when you sign — a supervisor can adjust inventory.</p>}
         </div>
       )}
 
@@ -400,9 +399,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
     return { l, status: lineStatus(l, min), suggest: suggestedQty(l, min) }
   }), [db, lines, loc.id])
   const [repl, setRepl] = useState<Record<ID, number>>(() => Object.fromEntries(scored.filter((x) => x.suggest > 0).map((x) => [x.l.productId, x.suggest])))
-  const [signature, setSignature] = useState('')
-  const [certify, setCertify] = useState(false)
-  const [notes, setNotes] = useState('')
+  const [confirm, setConfirm] = useState(false)
   const issues = scored.filter((x) => x.status !== 'ok')
   const equipIssues = equipment.filter((e) => !e.ok)
   const [source, setSource] = useState<ID | null>(null)
@@ -410,11 +407,12 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
   const closets = SECTIONS.map((c) => locationById(db, c.id)).filter((c): c is Location => !!c && !c.archived)
   const shortAt = (cid: ID) => Object.entries(repl).filter(([pid, q]) => q > 0 && onHand(db, cid, pid) < q).length
   const submit = () => {
-    const err = api.completeCheckoff({ id, locationId: loc.id, startedAt, signature, lines, equipment, notes, sourceLocationId: requesting ? source : null, replenish: Object.entries(repl).map(([productId, qty]) => ({ productId, qty })) })
-    if (done(err, `${loc.name} checkoff completed`)) go('checkoffs')
+    const err = api.completeCheckoff({ id, locationId: loc.id, startedAt, signature: me.name, lines, equipment, notes: '', sourceLocationId: requesting ? source : null, replenish: Object.entries(repl).map(([productId, qty]) => ({ productId, qty })) })
+    if (done(err, requesting ? `Supply request sent: ${closetLabel(db, source)} → ${loc.name}` : `${loc.name} checkoff completed`)) go('checkoffs')
   }
   return (
-    <Modal open onClose={onClose} wide title={`Review & sign: ${loc.name}`} footer={<><Button onClick={onClose}>Back</Button><Button variant="success" size="lg" icon="check" disabled={!signature.trim() || !certify || (requesting && !source)} onClick={submit}>Complete checkoff</Button></>}>
+    <>
+    <Modal open onClose={onClose} wide title={`Submit request: ${loc.name}`} footer={<><Button onClick={onClose}>Back</Button><Button variant="success" size="lg" icon="check" disabled={requesting && !source} onClick={() => setConfirm(true)}>Submit request</Button></>}>
       <div className="space-y-5">
         <div>
           <h3 className="mb-1 font-bold">Issues found ({issues.length + equipIssues.length})</h3>
@@ -460,14 +458,21 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
           <p className="mt-2 text-xs text-slate-500">One request for this whole checkoff. Suggested amounts restock to par. Supply managers see open requests on the Daily Checkoffs page.</p>
         </div>
 
-        <Field label="Notes (optional)"><textarea className={`${inputCls} min-h-20 py-2`} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-
-        <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
-          <Field label="Signature — type your full name"><input className={`${inputCls} font-serif text-xl italic`} value={signature} onChange={(e) => setSignature(e.target.value)} placeholder={me.name} autoComplete="name" /></Field>
-          <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-5" checked={certify} onChange={(e) => setCertify(e.target.checked)} /> I personally checked {loc.name} and this checkoff is accurate.</label>
-          <p className="mt-2 text-xs text-slate-500">Saved with {me.name}'s account and the date and time. (Prototype: no login yet.)</p>
-        </div>
       </div>
     </Modal>
+      <Modal open={confirm} onClose={() => setConfirm(false)} title="Confirm supply request" footer={<><Button onClick={() => setConfirm(false)}>Go back</Button><Button variant="success" size="lg" icon="check" onClick={submit}>Yes, submit</Button></>}>
+        {requesting ? (
+          <div className="space-y-3">
+            <p className="text-lg">You are requesting supplies</p>
+            <div className="flex items-center justify-center gap-3 rounded-2xl bg-slate-100 p-4 text-center dark:bg-slate-800">
+              <span><span className="block text-xs text-slate-500">FROM</span><span className="text-xl font-bold">{closetLabel(db, source)}</span></span>
+              <Icon name="chevron" className="size-7 text-slate-400" />
+              <span><span className="block text-xs text-slate-500">TO</span><span className="text-xl font-bold">{loc.name}</span></span>
+            </div>
+            <ul className="space-y-1">{Object.entries(repl).filter(([, q]) => q > 0).map(([pid, q]) => <li key={pid} className="flex justify-between gap-2"><span>{productById(db, pid)?.name}</span><b className="num">{q}</b></li>)}</ul>
+          </div>
+        ) : <p className="text-lg">Nothing to request. Submit the {loc.name} checkoff?</p>}
+      </Modal>
+    </>
   )
 }
