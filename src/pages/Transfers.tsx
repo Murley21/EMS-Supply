@@ -217,7 +217,7 @@ export default function TransfersPage() {
 
   const drugCount = itemIds.length
   const reviewModal = (
-    <Modal open={review} onClose={() => setReview(false)} title="Review transfer" footer={<><Button onClick={() => setReview(false)}>Back</Button><Button variant="success" size="lg" icon="check" disabled={submitting} onClick={complete}>Complete transfer</Button></>}>
+    <Modal center open={review} onClose={() => setReview(false)} title="Review transfer" footer={<><Button onClick={() => setReview(false)}>Back</Button><Button variant="success" size="lg" icon="check" disabled={submitting} onClick={complete}>Complete transfer</Button></>}>
         <div className="mb-3 rounded-xl bg-slate-100 p-3 text-center text-lg font-bold dark:bg-slate-800">{fromLoc?.name} → {toLoc?.name}</div>
         <ul className="space-y-1">
           {Object.entries(bulk).map(([pid, q]) => <li key={pid} className="flex justify-between"><span>{productById(db, pid)?.name}</span><b className="num">{q}</b></li>)}
