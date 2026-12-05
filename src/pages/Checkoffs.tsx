@@ -11,7 +11,7 @@ import { closetLabel, SECTIONS } from './InventoryLocations'
 import { UnitRequest } from './OpenRequests'
 import { PullExpired } from './PullExpired'
 import { prefillFromRequest, setTransferPreset } from './Transfers'
-import { canTransferFrom } from '../domain/ops'
+import { canTransferFrom, expiredToPull } from '../domain/ops'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -47,6 +47,7 @@ function Overview() {
           {locs.map((l) => {
             const d = checkoffDoneToday(db, l.id)
             const items = buildChecklist(db, l.id).length
+            const expiring = expiredToPull(db, l.id).length // notice only, not a button (owner 2026-12-06)
             const issues = d ? d.lines.filter((x) => x.status !== 'ok').length + d.equipment.filter((e) => !e.ok).length : 0
             return (
               <Card key={l.id} className="p-4">
@@ -56,11 +57,14 @@ function Overview() {
                     <div className="text-xl font-bold">{l.name}</div>
                     <div className="text-sm text-slate-500">{items} supplies</div>
                   </div>
+                  <div className="flex flex-col items-end gap-1.5">
                   {d ? (issues && db.replenishments.find((x) => x.id === d.replenishmentId)?.status === 'filled'
                     ? <button onClick={() => setIssuesOf(d)} aria-label="Show restocked issues" className="rounded-full focus-visible:outline-2 focus-visible:outline-red-600"><Badge tone="green" className="cursor-pointer underline decoration-dotted underline-offset-2">Done · restocked ⓘ</Badge></button>
                     : issues
                     ? <button onClick={() => setIssuesOf(d)} aria-label={`Show ${issues} issue${issues > 1 ? 's' : ''}`} className="rounded-full focus-visible:outline-2 focus-visible:outline-red-600"><Badge tone="amber" className="cursor-pointer underline decoration-dotted underline-offset-2">Done · {issues} issue{issues > 1 ? 's' : ''} ⓘ</Badge></button>
                     : <Badge tone="green">Done</Badge>) : <Badge tone="red">Not done today</Badge>}
+                    {expiring > 0 && <Badge tone="red">{expiring} expiring drug{expiring > 1 ? 's' : ''}</Badge>}
+                  </div>
                 </div>
                 {d && <button className="mt-2 text-left text-sm text-slate-500 underline" onClick={() => setView(d)}>By {d.signature} at {fmtDateTime(d.completedAt)}</button>}
                 <UnitRequest locationId={l.id} />

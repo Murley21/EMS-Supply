@@ -255,3 +255,4 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 ## Wording: "Remove" instead of "Pull" (2026-12-06) ✅
 - Every on-screen use of "Pull" for expiring drugs now says "Remove" (buttons, pop-up, history reason "Expired — removed").
 - Removing an expiring vial during a checkoff lowers the count already entered for that drug by the number removed (it just came off the truck), so the replacement is requested.
+- Daily Checkoffs MICU cards show a plain red "N expiring drugs" notice under the status badge (information only, not a button).

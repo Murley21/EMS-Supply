@@ -47,7 +47,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   the vial scanner opens by itself, stays open showing vials left per drug, and closes when all are scanned; Scanner remembers the last tab;
   Transfer complete screen has only Back (no Another / New transfer / View buttons); tapping its check mark closes the summary;
   "Expiring Drugs" (`pages/PullExpired.tsx`, `pullExpired(itemIds?)`/`expiredToPull` in ops.ts) (owner: always say "Remove", never "Pull", in the UI) for expired / due-for-replacement drug vials
-  (not held, not narcotics): NOT on the Daily Checkoffs cards; on the checkoff screen it's a button right of "Set all to All present" plus a
+  (not held, not narcotics): Daily Checkoffs cards show only a plain red "N expiring drugs" notice under the status (not a button); on the checkoff screen it's a button right of "Set all to All present" plus a
   small "Remove" beside each drug's EXPIRED tag; also a banner on `#inv-`/`#loc-` pages. Modal lists vials line by line with Select all →
   "Remove expiring drugs (N)" → vials disposed (and on a checkoff the entered count drops by the number removed, `onRemoved`), one adjust tx 'Expired — removed'. `Modal` renders in a portal (sticky blur header traps fixed overlays);
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.

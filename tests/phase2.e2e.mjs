@@ -431,6 +431,7 @@ check('Banner goes away when none are left', (await page.getByRole('button', { n
 
 await page.goto(url + '#checkoffs')
 await page.getByRole('heading', { name: 'Daily Checkoffs' }).waitFor()
+check('M101 card shows a plain "1 expiring drug" notice (not a button)', (await page.locator('main .rounded-2xl', { has: page.getByText('M101', { exact: true }) }).first().getByText('1 expiring drug', { exact: true }).count()) === 1 && (await page.getByRole('button', { name: /expiring drug/ }).count()) === 0)
 check('No pull button on the Daily Checkoffs cards', (await page.getByRole('button', { name: /Pull expired|Expiring Drugs/ }).count()) === 0)
 await page.locator('main .rounded-2xl', { has: page.getByText('M101', { exact: true }) }).first().getByRole('button', { name: /Start checkoff|Check again/ }).click()
 await page.getByRole('heading', { name: 'M101 checkoff' }).waitFor()
