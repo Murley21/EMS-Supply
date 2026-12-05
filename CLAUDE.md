@@ -21,7 +21,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   (Administrator / FTO / Firefighter-Paramedic, `pages/Login.tsx`), real accounts later;
   Firefighter / Paramedics request through daily checkoffs and may transfer ONLY station closet → MICU
   to fill those requests (`inventory.fill_unit`, `canTransferFrom(s, emp, from, to)`; they can Mark filled a MICU
-  request after its transfer, never Cancel, never touch station→Main restocks), and
+  request after its transfer, never Cancel, never touch station→Main restocks); medics don't even SEE closet↔closet requests/transfers
+  (`ui/visibility.ts`: request lists, tab counts, Restock badge, Recent transfers, Reports, item history), and
   they may do a Manual count of ANY supply closet incl. Main Inventory (`manualCount`, `pages/ManualCount.tsx`; meds only go down);
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a

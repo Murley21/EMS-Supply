@@ -8,6 +8,7 @@ import { go } from '../router'
 import { Badge, Button, Card, done } from '../ui/kit'
 import { closetLabel } from './InventoryLocations'
 import { setTransferPreset } from './Transfers'
+import { useClosetMovesHidden, visibleRequests } from '../ui/visibility'
 
 /**
  * Open supply requests: from finished checkoffs (unit → closet) and from scheduled
@@ -17,7 +18,8 @@ export function OpenRequests({ filter, title = 'Open supply requests', empty }: 
   const db = useDb()
   const me = useMe()
   const canManage = useCan('replenishment.manage')
-  const open = db.replenishments.filter((r) => r.status === 'open' && (!filter || filter(r)))
+  const hide = useClosetMovesHidden()
+  const open = visibleRequests(db, hide).filter((r) => r.status === 'open' && (!filter || filter(r)))
   const who = (id: ID) => (id === SYSTEM_ID ? 'Automatic schedule' : db.employees.find((e) => e.id === id)?.name ?? '?')
   return (
     <Card>

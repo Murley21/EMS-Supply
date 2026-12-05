@@ -3,12 +3,14 @@ import { useDb } from '../api/store'
 import { activeLocations, onHand } from '../domain/queries'
 import { fmtDateTime, money } from '../domain/util'
 import { Badge, Button, Card, PageHeader, toast } from '../ui/kit'
+import { useClosetMovesHidden, visibleTransactions } from '../ui/visibility'
 
 type Tab = 'quantities' | 'transactions'
 
 export default function ReportsPage() {
   const db = useDb()
   const [tab, setTab] = useState<Tab>('quantities')
+  const hide = useClosetMovesHidden()
   const locs = activeLocations(db)
   const products = db.products.filter((p) => !p.archived)
   const n = (id: string | null) => (id ? db.locations.find((l) => l.id === id)?.name ?? '?' : '')
@@ -17,7 +19,7 @@ export default function ReportsPage() {
 
   const qtyRows = products.map((p) => [p.name, ...locs.map((l) => onHand(db, l.id, p.id))])
   const value = products.reduce((a, p) => a + locs.reduce((b, l) => b + onHand(db, l.id, p.id), 0) * p.unitCost, 0)
-  const tx = [...db.transactions].reverse()
+  const tx = [...visibleTransactions(db, hide)].reverse()
 
   const copyCsv = async () => {
     const rows =

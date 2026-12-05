@@ -10,6 +10,7 @@ import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal,
 import { closetLabel, SECTIONS } from './InventoryLocations'
 import { OpenRequests } from './OpenRequests'
 import { Tabs, useTab } from '../ui/Tabs'
+import { useClosetMovesHidden, visibleRequests } from '../ui/visibility'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -29,6 +30,7 @@ function Overview() {
   const db = useDb()
   const canConfig = useCan('layout.edit')
   const canPerform = useCan('checkoff.perform')
+  const hide = useClosetMovesHidden()
   const [showAll, setShowAll] = useState(false)
   const [tab, setTab] = useTab<'units' | 'requests' | 'history'>('checkoffs', 'units')
   const [config, setConfig] = useState<Location | null>(null)
@@ -39,7 +41,7 @@ function Overview() {
   return (
     <div className="space-y-6">
       <PageHeader title="Daily Checkoffs" subtitle="Checklists follow each unit's saved layout: section by section, shelf order." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'units', label: 'Units' }, { id: 'requests', label: 'Supply requests', count: db.replenishments.filter((r) => r.status === 'open').length }, { id: 'history', label: 'History' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'units', label: 'Units' }, { id: 'requests', label: 'Supply requests', count: visibleRequests(db, hide).filter((r) => r.status === 'open').length }, { id: 'history', label: 'History' }]} />
 
       {tab === 'units' && <section>
         <div className="mb-3 flex items-center justify-between">

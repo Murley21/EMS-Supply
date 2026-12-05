@@ -7,6 +7,7 @@ import { Badge, Button, done, Field, inputCls, Modal, toast } from '../ui/kit'
 import { QrCode } from '../ui/QrCode'
 import { isStationCloset } from '../domain/schedule'
 import { Scanner, sourceLabel } from '../ui/Scanner'
+import { useClosetMovesHidden, visibleTransactions } from '../ui/visibility'
 
 export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: () => void }) {
   const db = useDb()
@@ -27,12 +28,13 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
     }
   }, [st?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const hide = useClosetMovesHidden()
   if (!st) return null
   const p = productById(db, st.productId)!
   const loc = locationById(db, st.locationId)!
   const qty = onHand(db, loc.id, p.id)
   const units = p.tracking === 'individual' ? itemsAt(db, loc.id, p.id) : []
-  const history = db.transactions
+  const history = visibleTransactions(db, hide)
     .filter((t) => (t.fromLocationId === loc.id || t.toLocationId === loc.id) && t.lines.some((l) => l.productId === p.id))
     .slice(-8)
     .reverse()

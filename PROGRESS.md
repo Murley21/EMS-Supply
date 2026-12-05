@@ -196,6 +196,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 ## Medics fill MICU requests (2026-12-06) ✅
 - Firefighter / Paramedics can transfer from Station 1 / Station 2 to a MICU (not from Main Inventory, not between closets or units).
 - On Checkoffs → Supply requests they see **Transfer from Station N** on MICU requests and **Mark filled** after the transfer; Cancel stays with supply managers / admins.
+- Medics don't see transfers or requests between supply closets (request lists, Recent transfers, Reports, item history) — `ui/visibility.ts`.
 - To do in the Supabase phase: add `inventory.fill_unit` to the database rules (`supabase/migrations`), which are not deployed yet.
 
 ## Phase 3

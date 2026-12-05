@@ -11,6 +11,7 @@ import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeade
 import { Scanner, sourceLabel } from '../ui/Scanner'
 import { VerifyDrugs, type VialCheck } from './VerifyDrugs'
 import { simSamples } from '../ui/samples'
+import { useClosetMovesHidden, visibleTransactions } from '../ui/visibility'
 
 let preset: ID | null = null
 let presetTo: ID | null = null
@@ -461,7 +462,8 @@ function LocPicker({ label, locs, value, onChange, disabled, locked }: { label: 
 
 function History() {
   const db = useDb()
-  const tx = db.transactions.filter((t) => t.type === 'transfer').slice(-15).reverse()
+  const hide = useClosetMovesHidden()
+  const tx = visibleTransactions(db, hide).filter((t) => t.type === 'transfer').slice(-15).reverse()
   const n = (id: ID | null) => (id ? locationById(db, id)?.name : '—')
   const [open, setOpen] = useState<ID | null>(null)
   const sel = useMemo(() => tx.find((t) => t.id === open), [tx, open])

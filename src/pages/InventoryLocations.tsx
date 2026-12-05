@@ -12,6 +12,7 @@ import { OpenRequests } from './OpenRequests'
 import { Tabs, useTab } from '../ui/Tabs'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { setTransferPreset } from './Transfers'
+import { useClosetMovesHidden, visibleRequests } from '../ui/visibility'
 
 /** The three supply-room sections shown on the Inventory page (owner decision 2026-12-04). */
 export const SECTIONS: { id: ID; label: string }[] = [
@@ -45,7 +46,8 @@ export default function InventoryHome() {
   const db = useDb()
   const canTransfer = [useCan('inventory.transfer'), useCan('inventory.fill_unit')].some(Boolean)
   const [tab, setTab] = useTab<'inventory' | 'requests'>('inventory', 'inventory')
-  const openCount = db.replenishments.filter((r) => r.status === 'open').length
+  const hide = useClosetMovesHidden()
+  const openCount = visibleRequests(db, hide).filter((r) => r.status === 'open').length
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
   return (
     <div>
@@ -62,7 +64,7 @@ export default function InventoryHome() {
           const exp = r.reduce((a, x) => a + x.expired, 0)
           const station = isStationCloset(s.loc)
           const cDue = station ? countDue(db, s.id) : null
-          const restockOpen = db.replenishments.some((x) => x.status === 'open' && x.locationId === s.id && x.sourceLocationId === MAIN_ID && x.checkoffId === null)
+          const restockOpen = !hide && db.replenishments.some((x) => x.status === 'open' && x.locationId === s.id && x.sourceLocationId === MAIN_ID && x.checkoffId === null)
           return (
             <button key={s.id} onClick={() => go(`inv-${s.id}`)} className="group rounded-2xl bg-white p-5 text-left ring-1 ring-slate-200 transition hover:shadow-md hover:ring-red-300 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-red-800">
               <div className="flex items-center gap-3">
