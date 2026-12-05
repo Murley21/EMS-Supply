@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 // ---------------------------------------------------------------- icons
@@ -148,7 +149,8 @@ export function Modal({ open, onClose, title, children, footer, wide, center }: 
     return () => window.removeEventListener('keydown', k)
   }, [open, onClose])
   if (!open) return null
-  return (
+  // Portal to <body>: a parent with a blur / transform (e.g. a sticky header) would otherwise trap the overlay.
+  return createPortal(
     <div className={`fixed inset-0 z-50 flex justify-center bg-slate-950/50 ${center ? 'items-center p-4' : 'items-end sm:items-center sm:p-4'}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`flex max-h-[92dvh] w-full flex-col ${center ? 'rounded-2xl' : 'rounded-t-3xl'} bg-white shadow-2xl sm:rounded-2xl dark:bg-slate-900 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`} role="dialog" aria-modal>
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
@@ -160,7 +162,8 @@ export function Modal({ open, onClose, title, children, footer, wide, center }: 
         <div className="overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-800">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

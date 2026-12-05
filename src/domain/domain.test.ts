@@ -592,5 +592,12 @@ describe('Pull expired drugs', () => {
     expect(() => pullExpired(s, { requestId: 'pull-2', employeeId: MEDIC, locationId: 'loc-main' })).toThrow(/No expired drugs/)
     expect(() => pullExpired(s, { requestId: 'pull-1', employeeId: MEDIC, locationId: 'loc-main' })).toThrow(/Already saved/) // same tap twice = no double record
     expect(() => pullExpired(createSeed(), { requestId: 'pull-3', employeeId: AUDITOR, locationId: 'loc-main' })).toThrow(OpError)
+    // pick only some vials
+    let t = createSeed()
+    const two = expiredToPull(t, 'loc-main').slice(0, 2).map((i) => i.id)
+    t = pullExpired(t, { requestId: 'pull-4', employeeId: MEDIC, locationId: 'loc-main', itemIds: two })
+    expect(expiredToPull(t, 'loc-main').length).toBe(3)
+    expect(() => pullExpired(t, { requestId: 'pull-5', employeeId: MEDIC, locationId: 'loc-main', itemIds: two })).toThrow(/no longer/)
+    expect(() => pullExpired(t, { requestId: 'pull-6', employeeId: MEDIC, locationId: 'loc-main', itemIds: [] })).toThrow(/at least one/)
   })
 })

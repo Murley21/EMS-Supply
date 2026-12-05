@@ -5,7 +5,7 @@
 |---|---|---|
 | `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing, manual count (all supply closets, not MICUs, meds only go down, expired removed first), medication expirations within 3 months | 56/56 pass (incl. pull expired drugs,. restock schedule rules, live requests, training data) |
 | `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 30/30 checks pass |
-| `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, 5 supplies listed, no equipment section, signature, replenishment filled, phone width, medic manual count of Station 1, Manual count on Main Inventory for medics) | 81/81 checks pass (incl. Set all to All present, Pull expired at Main Closet,. every drug vial scanned on transfers, scanned date saved) |
+| `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, 5 supplies listed, no equipment section, signature, replenishment filled, phone width, medic manual count of Station 1, Manual count on Main Inventory for medics) | 86/86 checks pass (incl. Expiring Drugs pick-and-pull, Set all to All present, Pull expired at Main Closet,. every drug vial scanned on transfers, scanned date saved) |
 | `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history, receiving (bulk + unique unit IDs, permission), checkoff signed only as yourself | 19/19 pass |
 
 ## Manual test script (your acceptance tests)
@@ -40,11 +40,11 @@ M2. Change a number (− / + or type it) → **Save count** → **Yes, save**. T
 M3. Main Inventory and Station 2 also have Manual count (MICUs don't — they use the daily checkoff).
 ### Medication expirations
 E1. Inventory → Main Inventory: Zofran shows one yellow date × 15 (its lot 10 months out is hidden); Epinephrine shows red "EXPIRED … × 5" and a plain date × 15 (~2.5 months out).
-### Pull expired drugs
-1. Sign in → Inventory → Main Closet. A red banner says "5 expired drug vials at Main Closet".
-2. Tap **Pull expired** → check the list (Epinephrine, lot EP-DEMO-1093) → **Pull 5 vials**.
-3. Banner disappears; the vials are gone from the count and history shows "Expired — pulled" with your name.
-4. Daily Checkoffs → M101 card shows "1 expired drug vial at M101" (Zofran, lot ZF-DEMO-0311). Pull it the same way.
+### Expiring Drugs
+1. Inventory → Main Closet: red banner "5 expiring drug vials at Main Closet" → **Expiring Drugs**.
+2. Each vial is its own line, all checked. Uncheck **Select all** → Pull is greyed out. Check 2 vials → **Pull expiring drugs (2)**. 3 remain.
+3. Daily Checkoffs: the M101 card has NO pull button. Start the M101 checkoff: **Expiring Drugs 1** sits right of "Set all to All present".
+4. Scroll to Zofran: a small **Pull** sits beside "EXPIRED". Tap it → **Pull expiring drugs (1)**. The expired tag and the Expiring Drugs button disappear.
 
 ### Station par & scheduled restock
 P1. Administrator → Inventory → Station 1: each supply shows "Par 20" (drugs 6), no reorder number.

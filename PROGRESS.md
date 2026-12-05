@@ -241,3 +241,13 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
   every line in one tap; the medic then changes only what's short or missing and submits.
   (Briefly every line started as All present; changed so the medic makes a deliberate tap.)
 - Expired vials still count as needing replacement. Back asks "Leave this checkoff?" only after a change.
+
+## Expiring Drugs on the checkoff screen (2026-12-06) ✅
+- "Pull expired" renamed **Expiring Drugs** and moved off the Daily Checkoffs cards onto the
+  checkoff screen, right of "Set all to All present" (still a banner on closet / MICU supply lists).
+- It lists each expiring vial on its own line with checkboxes and **Select all**, then
+  **Pull expiring drugs (N)** pulls only the checked ones.
+- Each drug line with an expiring vial also has a small **Pull** button beside its EXPIRED tag
+  (same list, just that drug).
+- A vial pulled mid-checkoff stops counting as on the truck, so the request comes out right.
+- Fix: pop-ups now open above everything (they were trapped inside the sticky checkoff header).

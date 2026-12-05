@@ -298,14 +298,17 @@ export function expiredToPull(s: DbState, locationId: ID, today?: string) {
  * "Pull expired" (owner request 2026-12-06): removes every expired / due-for-replacement drug vial
  * at a location in one step, recorded with who and when. Fire medics may do this (MICUs and closets).
  */
-export function pullExpired(prev: DbState, inp: { requestId: ID; employeeId: ID; locationId: ID }): DbState {
+/** Pulls expired / due-for-replacement vials; `itemIds` picks which ones (default: all of them). */
+export function pullExpired(prev: DbState, inp: { requestId: ID; employeeId: ID; locationId: ID; itemIds?: ID[] }): DbState {
   const s = structuredClone(prev)
   const e = actor(s, inp.employeeId)
   if (!can(e.role, 'inventory.adjust') && !can(e.role, 'checkoff.perform')) throw new OpError('You do not have permission to do that.')
   if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('Already saved.')
   const loc = activeLoc(s, inp.locationId)
-  const pull = expiredToPull(s, loc.id)
-  if (!pull.length) throw new OpError(`No expired drugs at ${loc.name}.`)
+  const all = expiredToPull(s, loc.id)
+  if (inp.itemIds && inp.itemIds.some((id) => !all.some((it) => it.id === id))) throw new OpError(`A picked vial is no longer an expiring drug at ${loc.name}. Close and try again.`)
+  const pull = inp.itemIds ? all.filter((it) => inp.itemIds!.includes(it.id)) : all
+  if (!pull.length) throw new OpError(inp.itemIds ? 'Pick at least one vial to pull.' : `No expired drugs at ${loc.name}.`)
   const byProduct = new Map<ID, ID[]>()
   for (const it of pull) {
     it.status = 'disposed'

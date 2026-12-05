@@ -3,35 +3,63 @@ import { api, useCan, useDb } from '../api/store'
 import { expiredToPull } from '../domain/ops'
 import { locationById, productById } from '../domain/queries'
 import type { ID } from '../domain/types'
-import { fmtDate } from '../domain/util'
+import { fmtDate, todayLocal } from '../domain/util'
 import { Button, done, Modal } from '../ui/kit'
 
 /**
- * "Pull expired" step (owner request 2026-12-06): shows when a location has expired / due-for-
- * replacement drug vials; one tap (plus a confirm) removes them all and records who and when.
+ * "Expiring Drugs" (owner request 2026-12-06): lists every expired / due-for-replacement drug vial
+ * at a location line by line, with Select all, and pulls the picked ones (recorded with who and when).
+ *  - kind 'header': button on the checkoff screen, next to "Set all to All present"
+ *  - kind 'line':   small "Pull" button on one drug's checkoff line (only that drug)
+ *  - kind 'banner': red banner on a closet / MICU supply list
  */
-export function PullExpired({ locationId, className = '' }: { locationId: ID; className?: string }) {
+export function PullExpired({ locationId, productId, kind = 'banner', className = '' }: { locationId: ID; productId?: ID; kind?: 'header' | 'line' | 'banner'; className?: string }) {
   const db = useDb()
   const allowed = [useCan('inventory.adjust'), useCan('checkoff.perform')].some(Boolean)
   const [open, setOpen] = useState(false)
-  const pull = expiredToPull(db, locationId)
-  if (!allowed || !pull.length) return null
+  const [picked, setPicked] = useState<Set<ID>>(new Set())
+  const today = todayLocal()
+  const vials = expiredToPull(db, locationId)
+    .filter((i) => !productId || i.productId === productId)
+    .sort((a, b) => (productById(db, a.productId)?.name ?? '').localeCompare(productById(db, b.productId)?.name ?? '') || a.expiration.localeCompare(b.expiration))
+  if (!allowed || !vials.length) return null
   const name = locationById(db, locationId)?.name
-  const groups = [...new Map(pull.map((i) => [`${i.productId}|${i.lot}|${i.expiration}`, { ...i, n: pull.filter((x) => x.productId === i.productId && x.lot === i.lot && x.expiration === i.expiration).length }])).values()]
+  const show = () => { setPicked(new Set(vials.map((v) => v.id))); setOpen(true) }
+  const chosen = vials.filter((v) => picked.has(v.id))
+  const allOn = chosen.length === vials.length
+  const toggle = (id: ID) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const pull = () => {
+    if (done(api.pullExpired(locationId, chosen.map((v) => v.id)), `Pulled ${chosen.length} expiring vial${chosen.length > 1 ? 's' : ''} from ${name}`)) setOpen(false)
+  }
+  const box = 'size-6 shrink-0 accent-red-700'
   return (
     <>
-      <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 p-3 ring-1 ring-red-200 dark:bg-red-950/40 dark:ring-red-900 ${className}`}>
-        <span className="text-sm font-semibold text-red-800 dark:text-red-300">{pull.length} expired drug vial{pull.length > 1 ? 's' : ''} at {name}</span>
-        <Button size="sm" variant="danger" onClick={() => setOpen(true)}>Pull expired</Button>
-      </div>
-      <Modal center open={open} onClose={() => setOpen(false)} title={`Pull expired: ${name}`}
-        footer={<><Button onClick={() => setOpen(false)}>Cancel</Button><Button variant="danger" onClick={() => { if (done(api.pullExpired(locationId), `Pulled ${pull.length} expired vial${pull.length > 1 ? 's' : ''} from ${name}`)) setOpen(false) }}>Pull {pull.length} vial{pull.length > 1 ? 's' : ''}</Button></>}>
-        <p className="mb-3 text-sm text-slate-500">Take these out of {name} now. They are removed from inventory and recorded with your name and the time.</p>
+      {kind === 'banner' && (
+        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 p-3 ring-1 ring-red-200 dark:bg-red-950/40 dark:ring-red-900 ${className}`}>
+          <span className="text-sm font-semibold text-red-800 dark:text-red-300">{vials.length} expiring drug vial{vials.length > 1 ? 's' : ''} at {name}</span>
+          <Button size="sm" variant="danger" onClick={show}>Expiring Drugs</Button>
+        </div>
+      )}
+      {kind === 'header' && <Button size="sm" variant="danger" className={`whitespace-nowrap ${className}`} onClick={show} aria-label={`Expiring Drugs (${vials.length})`}>Expiring Drugs <span className="ml-1 rounded-full bg-red-700 px-1.5 text-xs text-white">{vials.length}</span></Button>}
+      {kind === 'line' && <Button size="sm" variant="danger" className={className} onClick={show} aria-label={`Pull expiring ${productById(db, productId!)?.name}`}>Pull</Button>}
+
+      <Modal center open={open} onClose={() => setOpen(false)} title={`Expiring Drugs: ${name}`}
+        footer={<><Button onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" disabled={!chosen.length} onClick={pull}>Pull expiring drugs ({chosen.length})</Button></>}>
+        <p className="mb-3 text-sm text-slate-500">Check the vials you are taking off {name}. Pulled vials are removed from inventory and recorded with your name and the time.</p>
+        <label className="mb-2 flex items-center gap-3 rounded-xl px-3 py-2 font-semibold ring-1 ring-slate-200 dark:ring-slate-700">
+          <input type="checkbox" className={box} checked={allOn} onChange={() => setPicked(allOn ? new Set() : new Set(vials.map((v) => v.id)))} />
+          Select all ({vials.length})
+        </label>
         <ul className="space-y-2">
-          {groups.map((g) => (
-            <li key={`${g.productId}${g.lot}${g.expiration}`} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-              <span><b>{productById(db, g.productId)?.name}</b><span className="block text-sm text-slate-500">Lot {g.lot} · Exp {fmtDate(g.expiration)}</span></span>
-              <b className="num text-xl">{g.n}</b>
+          {vials.map((v) => (
+            <li key={v.id}>
+              <label className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                <input type="checkbox" className={box} checked={picked.has(v.id)} onChange={() => toggle(v.id)} aria-label={`${productById(db, v.productId)?.name} lot ${v.lot}`} />
+                <span className="min-w-0">
+                  <b>{productById(db, v.productId)?.name}</b>
+                  <span className="block text-sm text-slate-500">Lot {v.lot} · <span className="font-semibold text-red-700 dark:text-red-300">{v.expiration < today ? 'EXPIRED' : 'Expires'} {fmtDate(v.expiration)}</span></span>
+                </span>
+              </label>
             </li>
           ))}
         </ul>

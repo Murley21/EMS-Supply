@@ -64,7 +64,6 @@ function Overview() {
                 </div>
                 {d && <button className="mt-2 text-left text-sm text-slate-500 underline" onClick={() => setView(d)}>By {d.signature} at {fmtDateTime(d.completedAt)}</button>}
                 <UnitRequest locationId={l.id} />
-                <PullExpired locationId={l.id} className="mt-3" />
                 <div className="mt-3 flex flex-wrap gap-2">
                   {canPerform && <Button variant={d ? 'secondary' : 'primary'} icon="clipboard" onClick={() => go(`checkoff-${l.id}`)}>{d ? 'Check again' : 'Start checkoff'}</Button>}
                   {canConfig && <Button variant="ghost" icon="gear" onClick={() => setConfig(l)}>Configure</Button>}
@@ -198,6 +197,9 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
     setTouched((t) => new Set(t).add(i))
     setChanged(true)
   }
+  // Vials pulled during this checkoff ("Expiring Drugs" / "Pull") are gone: drop them from the
+  // line's expired list. The count stays as entered, so a short drug is still requested.
+  const live = lines.map((l) => (l.expiredItemIds.length ? { ...l, expiredItemIds: l.expiredItemIds.filter((id) => db.items.some((it) => it.id === id && it.status === 'in_stock' && it.locationId === locationId)) } : l))
   const doneCount = touched.size
   const totalCount = lines.length
   const groups = groupBySection(lines)
@@ -216,13 +218,16 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"><div className="h-full bg-emerald-600 transition-all" style={{ width: `${totalCount ? (doneCount / totalCount) * 100 : 100}%` }} /></div>
           {doneCount}/{totalCount} checked
         </div>
-        {lines.length > 0 && (
-          <Button size="sm" variant="secondary" icon="check" className="mt-2" onClick={() => {
-            setLines((ls) => ls.map((l) => allPresent(db, locationId, l)))
-            setTouched(new Set(lines.map((_, i) => i)))
-            setChanged(true)
-          }}>Set all to All present</Button>
-        )}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {lines.length > 0 && (
+            <Button size="sm" variant="secondary" icon="check" className="whitespace-nowrap" onClick={() => {
+              setLines((ls) => ls.map((l) => allPresent(db, locationId, l)))
+              setTouched(new Set(lines.map((_, i) => i)))
+              setChanged(true)
+            }}>Set all to All present</Button>
+          )}
+          <PullExpired locationId={locationId} kind="header" />
+        </div>
       </div>
 
       {lines.length === 0 && <Card className="mb-4"><Empty title="No supplies on this checklist">Assign supplies to {loc.name} (transfer or Edit layout), or change their check mode in Configure.</Empty></Card>}
@@ -232,7 +237,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
           <Card key={g.name} className="overflow-hidden">
             <h2 className="bg-slate-800 px-4 py-2.5 font-bold text-white">{g.name}</h2>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {g.idx.map((i) => <LineRow key={lines[i].productId} line={lines[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} />)}
+              {g.idx.map((i) => <LineRow key={lines[i].productId} line={live[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} />)}
             </ul>
           </Card>
         ))}
@@ -249,7 +254,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
         )}
       </div>
 
-      {finish && <FinishModal loc={loc} id={id} startedAt={startedAt} lines={lines} onClose={() => setFinish(false)} />}
+      {finish && <FinishModal loc={loc} id={id} startedAt={startedAt} lines={live} onClose={() => setFinish(false)} />}
       <ConfirmDialog open={leave} onClose={() => setLeave(false)} title="Leave this checkoff?" body="Your progress on this checkoff will be lost." confirmLabel="Leave" danger onConfirm={() => go('checkoffs')} />
     </div>
   )
@@ -314,7 +319,7 @@ function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locat
         </div>
       )}
 
-      {lots.length > 0 && <div className="mt-2"><ExpiringSoon locationId={locationId} productId={p.id} /></div>}
+      {lots.length > 0 && <div className="mt-2 flex items-start gap-2"><div className="min-w-0"><ExpiringSoon locationId={locationId} productId={p.id} /></div><PullExpired locationId={locationId} productId={p.id} kind="line" className="shrink-0" /></div>}
 
       {line.mode === 'confirm' && (
         <div className="mt-2 flex gap-2">
