@@ -60,10 +60,12 @@ await page.getByRole('button', { name: /16g IV catheter/ }).first().click()
 check('Tapping a supply opens its details', (await page.getByRole('dialog').count()) === 1)
 await page.getByRole('button', { name: 'Close' }).click()
 
-// 2. five test supplies (product catalog)
+// 2. five test supplies (Supply list, under Administration → Settings)
 await page.goto(url.split('#')[0] + '#inventory')
-await page.getByRole('button', { name: 'Product catalog' }).click()
-await page.getByRole('heading', { name: 'Product catalog' }).waitFor()
+check('No Product catalog button on Inventory', (await page.getByRole('button', { name: 'Product catalog' }).count()) === 0)
+await page.goto(url.split('#')[0] + '#admin')
+await page.getByRole('button', { name: 'Open Supply list' }).click()
+await page.getByRole('heading', { name: 'Supply list' }).waitFor()
 const names = ['16g IV catheter', '18g IV catheter', 'Adult nasal cannula', 'Zofran', 'Epinephrine']
 all = true
 for (const n of names) all &&= (await page.getByText(n, { exact: false }).count()) > 0

@@ -89,14 +89,14 @@ export default function App() {
   const route = useRoute()
   const [dark, setDark] = useTheme()
   const [menu, setMenu] = useState(false)
-  const inAdmin = route === 'admin' || route === 'units'
+  const inAdmin = route === 'admin' || route === 'units' || route === 'catalog'
   const [adminOpen, setAdminOpen] = useState(inAdmin)
   useEffect(() => { if (inAdmin) setAdminOpen(true) }, [inAdmin])
   const [lookup, setLookup] = useState(false)
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'catalog' || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' ? 'admin' : route
 
   const navList = (onClick?: () => void) => (
     <>

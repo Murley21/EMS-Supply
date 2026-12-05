@@ -43,7 +43,7 @@ export default function InventoryHome() {
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
   return (
     <div>
-      <PageHeader title="Inventory" actions={<Button icon="box" onClick={() => go('catalog')}>Product catalog</Button>} />
+      <PageHeader title="Inventory" />
       {canTransfer && <Button variant="primary" size="lg" icon="swap" className="mb-4 w-full sm:w-auto" onClick={() => go('transfers')}>Transfer supplies</Button>}
       <div className="grid gap-3 sm:grid-cols-3">
         {sections.map((s) => {

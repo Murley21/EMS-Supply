@@ -27,6 +27,11 @@ export default function AdminPage() {
         <Button icon="closet" onClick={() => go('units')}>Open Rooms / Units</Button>
       </Card>
 
+      <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+        <span><b>Supply list</b><span className="block text-sm text-slate-500">Add a new supply or fix its name or barcode.</span></span>
+        <Button icon="box" onClick={() => go('catalog')}>Open Supply list</Button>
+      </Card>
+
       <Card className="p-4">
         <h2 className="mb-1 text-lg font-bold">Employees & roles</h2>
         <p className="mb-3 text-sm text-slate-500">Demo accounts. Real sign-in (email/password via Supabase Auth) arrives in Phase 2.</p>

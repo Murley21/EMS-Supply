@@ -101,7 +101,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   had been archived (e.g. Station 1 / Station 2) was brought back automatically. Rooms / Units now
   only has Add, Edit and Supplies / Shelf layout. (If removing a room is ever needed, we'll design
   a proper delete with the owner.)
-- [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
+- [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
+  called **Supply list** and lives in Administration → Settings → Open Supply list (needed to add a
+  new supply type or fix a barcode).
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode
 - No internal QR label per vial. Scan the barcode/2D code that comes on the vial.

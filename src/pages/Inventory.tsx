@@ -23,7 +23,7 @@ export default function InventoryPage() {
 
   return (
     <div>
-      <PageHeader back={() => go('inventory')} title="Product catalog" subtitle="Master supply catalog — each product is created once and can be stocked at any location." actions={canEdit && <Button variant="primary" icon="plus" onClick={() => setEdit(blank())}>New product</Button>} />
+      <PageHeader back={() => go('admin')} title="Supply list" subtitle="Every supply the department uses (name, barcode, medication or not). Add a new supply here once, then stock it anywhere." actions={canEdit && <Button variant="primary" icon="plus" onClick={() => setEdit(blank())}>New product</Button>} />
       <input className={`${inputCls} mb-4`} placeholder="Search products, categories, barcodes…" value={q} onChange={(e) => setQ(e.target.value)} />
 
       <div className="space-y-3">

@@ -45,7 +45,7 @@ Future mobile: React Native + Expo sharing the same backend.
   The Supabase backend will implement the same `Backend` idea, with the ops
   moved into Postgres functions (`supabase/migrations/`).
 - `src/pages/` — screens. `src/ui/` — shared components (kit, Scanner, QR).
-- Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#catalog`, `#units` Rooms / Units, `#loc-<id>` shelf layout, `#count-<id>` manual count, `#layout-<id>`) — must stay
+- Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#catalog` Supply list (Administration only, no Inventory button), `#units` Rooms / Units, `#loc-<id>` shelf layout, `#count-<id>` manual count, `#layout-<id>`) — must stay
   plain names so they work inside the artifact preview.
 - Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
   Checklists must follow `layoutOf()` order (`domain/checkoff.ts`). Layout changes never touch quantities.
