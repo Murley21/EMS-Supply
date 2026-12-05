@@ -86,6 +86,10 @@ function upgrade(s: DbState): DbState {
     applyDemoPar(s) // re-applies demo pars: supplies 5, medications 2
     s.migrations.push('demo-micu-drug-par-2')
   }
+  if (!s.migrations.includes('no-archive')) {
+    for (const l of s.locations) l.archived = false // Archive buttons removed (owner decision 2026-12-05): bring back anything archived
+    s.migrations.push('no-archive')
+  }
   for (const r of s.replenishments ?? []) if (r.sourceLocationId === undefined) r.sourceLocationId = 'loc-main'
   s.checkoffs ??= []
   s.replenishments ??= []
@@ -157,7 +161,6 @@ export const api = {
   updateStock: (stockId: ID, patch: { min?: number; max?: number; binBarcode?: string }) => run((s) => ops.updateStock(s, userId, stockId, patch)),
   addProductToLocation: (locationId: ID, productId: ID) => run((s) => ops.addProductToLocation(s, userId, locationId, productId)),
   saveLocation: (loc: { id?: ID; name: string; kind: Location['kind']; restricted?: boolean }) => run((s) => ops.saveLocation(s, userId, loc)),
-  setLocationArchived: (id: ID, archived: boolean) => run((s) => ops.setLocationArchived(s, userId, id, archived)),
   setEmployeeRole: (id: ID, role: Employee['role']) => run((s) => ops.setEmployeeRole(s, userId, id, role)),
   resetDemoData: () => run((s) => ops.resetDemoData(s, userId)),
   receive: (inp: Omit<ops.ReceiveInput, 'employeeId'>) => run((s) => ops.receive(s, { ...inp, employeeId: userId })),

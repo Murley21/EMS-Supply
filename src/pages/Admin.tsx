@@ -23,7 +23,7 @@ export default function AdminPage() {
       {!canLoc && <Card className="bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">Most settings require the Administrator role. Switch demo user in the menu to test.</Card>}
 
       <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-        <span><b>Supply rooms and units</b><span className="block text-sm text-slate-500">Add, rename, restrict or archive locations.</span></span>
+        <span><b>Supply rooms and units</b><span className="block text-sm text-slate-500">Add, rename or restrict supply rooms and units.</span></span>
         <Button icon="closet" onClick={() => go('units')}>Open Rooms / Units</Button>
       </Card>
 

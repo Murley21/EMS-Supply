@@ -81,7 +81,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] Supply-request confirmation popup now appears in the middle of the screen (not a bottom sheet).
 - [x] **Rooms / Units** added to the main menu: tap Administration → drop-down shows Settings and Rooms / Units (step 1 — to be built out step by step with the
   owner): lists Supply rooms and Units (MICUs); add, rename, change type, mark a room restricted,
-  archive/restore, open a room's supplies or a unit's shelf layout. Moved here from Administration
+  open a room's supplies or a unit's shelf layout. Moved here from Administration
   (Administration links to it).
 - [x] "Copy layout from…" removed for supply closets (no two station closets are the same); kept
   for MICUs, and a MICU can only copy from another MICU.
@@ -97,6 +97,10 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   first); adding meds still goes through Receiving or a Transfer so lot/expiration are recorded.
   Every change is recorded as "Manual count" under the person's name. Shelf layout is still
   reachable from Administration → Rooms / Units.
+- [x] **Archive buttons removed** from Rooms / Units (owner decision 2026-12-05). Anything that
+  had been archived (e.g. Station 1 / Station 2) was brought back automatically. Rooms / Units now
+  only has Add, Edit and Supplies / Shelf layout. (If removing a room is ever needed, we'll design
+  a proper delete with the owner.)
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

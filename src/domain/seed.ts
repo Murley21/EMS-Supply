@@ -141,7 +141,7 @@ export function createSeed(today = todayLocal()): DbState {
     transactions: [],
     checkoffs: [],
     replenishments: [],
-    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2'],
+    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive'],
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
   })
 }
