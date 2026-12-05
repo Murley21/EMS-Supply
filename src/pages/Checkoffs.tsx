@@ -8,9 +8,6 @@ import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
 import { closetLabel, SECTIONS } from './InventoryLocations'
-import { OpenRequests } from './OpenRequests'
-import { Tabs, useTab } from '../ui/Tabs'
-import { useClosetMovesHidden, visibleRequests } from '../ui/visibility'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -30,24 +27,17 @@ function Overview() {
   const db = useDb()
   const canConfig = useCan('layout.edit')
   const canPerform = useCan('checkoff.perform')
-  const hide = useClosetMovesHidden()
-  const [showAll, setShowAll] = useState(false)
-  const [tab, setTab] = useTab<'units' | 'requests' | 'history'>('checkoffs', 'units')
   const [config, setConfig] = useState<Location | null>(null)
   const [view, setView] = useState<Checkoff | null>(null)
-  const locs = activeLocations(db).filter((l) => showAll || l.kind === 'ambulance')
-  const history = [...db.checkoffs].reverse().slice(0, 20)
+  // Units only — no tabs, no supply-closet toggle, no history list (owner request 2026-12-06).
+  // Supply requests live under Inventory → Supply requests.
+  const locs = activeLocations(db).filter((l) => l.kind === 'ambulance')
 
   return (
     <div className="space-y-6">
       <PageHeader title="Daily Checkoffs" subtitle="Checklists follow each unit's saved layout: section by section, shelf order." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'units', label: 'Units' }, { id: 'requests', label: 'Supply requests', count: visibleRequests(db, hide).filter((r) => r.status === 'open').length }, { id: 'history', label: 'History' }]} />
-
-      {tab === 'units' && <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Today</h2>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show supply closets too</label>
-        </div>
+      <section>
+        <h2 className="mb-3 text-lg font-bold">Today</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {locs.map((l) => {
             const d = checkoffDoneToday(db, l.id)
@@ -72,28 +62,7 @@ function Overview() {
             )
           })}
         </div>
-      </section>}
-
-      {tab === 'requests' && <OpenRequests empty="None. A request is made when a finished checkoff finds supplies below par or expired, or when a station's scheduled restock is due." />}
-
-      {tab === 'history' && <Card>
-        <h2 className="border-b border-slate-200 px-4 py-3 text-lg font-bold dark:border-slate-800">Completed checkoffs</h2>
-        {history.length === 0 ? <p className="px-4 py-4 text-slate-500">None yet.</p> : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {history.map((c) => {
-              const issues = c.lines.filter((x) => x.status !== 'ok').length + c.equipment.filter((e) => !e.ok).length
-              return (
-                <li key={c.id}>
-                  <button className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60" onClick={() => setView(c)}>
-                    <span><b>{locationById(db, c.locationId)?.name}</b><span className="block text-sm text-slate-500">{c.signature} · {fmtDateTime(c.completedAt)}</span></span>
-                    <Badge tone={issues ? 'amber' : 'green'}>{issues ? `${issues} issue${issues > 1 ? 's' : ''}` : 'All OK'}</Badge>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Card>}
+      </section>
 
       {config && <ConfigModal location={config} onClose={() => setConfig(null)} />}
       {view && <CheckoffDetail c={view} onClose={() => setView(null)} />}

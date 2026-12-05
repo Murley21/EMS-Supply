@@ -41,7 +41,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Transfer complete screen has only Back (no Another / New transfer / View buttons);
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
-  (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Tabs are the prominent control (big, active = solid red);
+  (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Daily Checkoffs = MICU cards only (no tabs,
+  no supply-closet toggle, no history list); supply requests live only under Inventory → Supply requests. Tabs are the prominent control (big, active = solid red);
   secondary actions like "Transfer supplies" are small ghost buttons under them.
 - TRAINING MODE (temporary): `api.signInAs` replaces all data with `createTrainingData()` on every
   sign-in — remove when real logins arrive. E2E tests switch roles via localStorage + reload instead.

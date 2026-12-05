@@ -176,7 +176,8 @@ check('M101 shows done today', (await m101.getByText(/^Done/).count()) === 1)
 
 // supply manager fills the request
 await asUser('emp-supply')
-check('Checkoffs page has Units / Supply requests / History tabs', (await page.getByRole('tab').allTextContents()).join('|').includes('Supply requests'))
+check('Checkoffs page has no tabs, no closet toggle, no history', (await page.getByRole('tab').count()) === 0 && (await page.getByText('Show supply closets too').count()) === 0 && (await page.getByText('Completed checkoffs').count()) === 0)
+await page.goto(url + '#inventory')
 await page.getByRole('tab', { name: /Supply requests/ }).click()
 check('Request shows the chosen closet', (await page.getByText('requests from').first().textContent()) !== null && (await page.getByRole('button', { name: 'Transfer from Station 1' }).count()) === 1)
 check('Mark filled is locked until the transfer is done', await page.getByRole('button', { name: 'Mark filled' }).isDisabled())
@@ -317,7 +318,7 @@ check('Signing in loads fresh training data with open supply requests', openNow.
 
 // medic completes the M101 request from Station 1 (owner decision 2026-12-06)
 await signIn(page, 'Firefighter / Paramedic')
-await page.goto(url + '#checkoffs')
+await page.goto(url + '#inventory')
 await page.getByRole('tab', { name: /Supply requests/ }).click()
 check('Medic does not see Station → Main Inventory requests', !(await page.locator('main').innerText()).includes('requests from Main Inventory') && (await page.locator('main').innerText()).includes('M101'))
 check('Medic sees Transfer only on MICU requests, no Cancel', (await page.getByRole('button', { name: 'Transfer from Station 1' }).count()) === 1 && (await page.getByRole('button', { name: 'Transfer from Main Inventory' }).count()) === 0 && (await page.getByRole('button', { name: 'Cancel request' }).count()) === 0)
@@ -327,7 +328,7 @@ check('Medic: request pre-fills the transfer (epi short at Station 1)', (await p
 await page.getByRole('button', { name: /Review transfer/ }).click()
 await page.getByRole('button', { name: 'Complete transfer' }).click()
 await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
-await page.goto(url + '#checkoffs')
+await page.goto(url + '#inventory')
 await page.getByRole('tab', { name: /Supply requests/ }).click()
 await page.getByRole('button', { name: 'Mark filled' }).first().click()
 await page.waitForTimeout(300)

@@ -47,7 +47,7 @@ P3. Inventory: Station 1 and Station 2 show "Restock requested"; the requests li
 P3b. Tap **Transfer from Main Inventory** on a request → the list is already filled in → Review transfer → Complete transfer → request disappears (marked filled).
 P3c. With a restock request open, do a Manual count at that station (e.g. 16g = 12) → the request now asks for 8.
 P3d. Any transfer with drugs: the button reads **Continue: scan N drug vials** → the scanner opens by itself; scan vial after vial (Simulate tab in the preview) — it shows what's left and closes when all are done. Review stays locked until every vial is scanned. A 2D code fills in lot + expiration; a plain barcode asks you to type the date. The scanned date is saved, so the station's expiration colours use the real vial date.
-P3e. Sign in as **Firefighter / Paramedic** → Daily Checkoffs → Supply requests → M101's request → **Transfer from Station 1** → Review → Complete. Back on Supply requests tap **Mark filled** (Epi was short at Station 1). Medics can't transfer out of Main Inventory or cancel requests, and don't see Station ↔ Main requests or transfers.
+P3e. Sign in as **Firefighter / Paramedic** → Inventory → Supply requests → M101's request → **Transfer from Station 1** → Review → Complete. Back on Inventory → Supply requests tap **Mark filled** (Epi was short at Station 1). Medics can't transfer out of Main Inventory or cancel requests, and don't see Station ↔ Main requests or transfers.
 P4. Untick "One schedule for all station closets" → each station gets its own settings.
 P5. Tick Count reminder starting today → Save → Station 1 shows "Count due" until a Manual count is saved.
 Reset anytime: Administration → Reset fictional test data (Administrator only).
