@@ -563,12 +563,23 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
   const now = new Date().toISOString()
   const repl = inp.replenish.filter((r) => Number.isInteger(r.qty) && r.qty > 0)
   let replenishmentId: ID | null = null
+  // One open request per unit: a newer checkoff (e.g. "Check again") updates the unit's open
+  // request instead of adding a duplicate — its count is the current truth.
+  const existing = s.replenishments.find((r) => r.status === 'open' && r.locationId === loc.id && r.checkoffId !== null)
   if (repl.length) {
     const src = inp.sourceLocationId ? s.locations.find((l) => l.id === inp.sourceLocationId && !l.archived) : undefined
     if (!src) throw new OpError('Choose which supply closet to request from.')
     if (src.id === loc.id) throw new OpError('A unit cannot request supplies from itself.')
-    replenishmentId = newId()
-    s.replenishments.push({ id: replenishmentId, locationId: loc.id, employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, sourceLocationId: src.id, lines: repl, status: 'open', closedAt: null, closedBy: null, note: '' })
+    if (existing) {
+      Object.assign(existing, { employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, sourceLocationId: src.id, lines: repl })
+      replenishmentId = existing.id
+    } else {
+      replenishmentId = newId()
+      s.replenishments.push({ id: replenishmentId, locationId: loc.id, employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, sourceLocationId: src.id, lines: repl, status: 'open', closedAt: null, closedBy: null, note: '' })
+    }
+  } else if (existing) {
+    // the newer checkoff found nothing missing: the old request is no longer needed
+    Object.assign(existing, { status: 'cancelled', closedAt: now, closedBy: inp.employeeId, note: 'Nothing needed at the next checkoff' })
   }
   s.checkoffs.push({ id: inp.id, locationId: loc.id, employeeId: inp.employeeId, startedAt: inp.startedAt, completedAt: now, signature: inp.signature.trim(), lines, equipment: inp.equipment, notes: inp.notes.trim(), replenishmentId })
   const issues = lines.filter((l) => l.status !== 'ok').length + inp.equipment.filter((e) => !e.ok).length

@@ -500,3 +500,18 @@ describe('Station 1 / 2 par (no reorder number)', () => {
     expect(() => updateStock(s, MEDIC, s.stock.find((x) => x.locationId === 'loc-st1')!.id, { min: 5, max: 20 })).toThrow()
   })
 })
+
+describe('no duplicate supply requests', () => {
+  it('checking a unit again updates its open request instead of adding a second one', () => {
+    let s = createTrainingData()
+    const open = () => s.replenishments.filter((r) => r.locationId === 'loc-m101' && r.status === 'open')
+    expect(open().length).toBe(1)
+    const first = open()[0].id
+    const base = { employeeId: MEDIC, locationId: 'loc-m101', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines: buildChecklist(s, 'loc-m101'), equipment: [], notes: '', sourceLocationId: 'loc-st1' }
+    s = completeCheckoff(s, { ...base, id: 'again-1', replenish: [{ productId: 'prod-nc', qty: 4 }] })
+    expect(open().map((r) => [r.id, r.lines])).toEqual([[first, [{ productId: 'prod-nc', qty: 4 }]]])
+    // nothing needed any more: the open request is closed, not left hanging
+    s = completeCheckoff(s, { ...base, id: 'again-2', replenish: [] })
+    expect(open().length).toBe(0)
+  })
+})

@@ -33,6 +33,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   (station → Main every X days, optional count reminder every Y days, one-for-all checkbox) lives in
   `domain/schedule.ts` + `pages/RestockSchedule.tsx` — runs while the app is open in the prototype;
   open station restock requests are kept = par − on hand on every save (`syncOpenRestocks` in commit);
+  ONE open request per MICU: a newer checkoff updates it (or cancels it if nothing is needed) — `completeCheckoff`;
   a supply request can only be marked filled after a linked transfer (`replenishmentId` on transfer); drugs list each expiration date within 3 months + qty
   (red expired or ≤2 days left, yellow ≤1 month, plain 1–3 months; `expiringSoon` in queries.ts, `ui/ExpiringSoon.tsx`); checkoffs request replacement
   1 day before expiration (`needsReplacing`/`REPLACE_DAYS_BEFORE` in checkoff.ts);

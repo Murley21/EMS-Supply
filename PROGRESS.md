@@ -206,6 +206,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - Tabs (Inventory | Supply requests, Units | Supply requests | History) are bigger, active tab solid red; "Transfer supplies" is now a small button.
 - Daily Checkoffs: removed the Supply requests and History tabs and the "Show supply closets too" toggle — just the MICUs. Supply requests are under Inventory → Supply requests; each MICU's latest checkoff opens from its "By … at …" link.
 - Review transfer and Transfer complete are centered on the screen.
+- Fixed duplicate supply requests: "Check again" on a MICU used to add a second request. Now each MICU has one open request, updated by the newest checkoff (closed if nothing is needed).
 - Back button is now a solid red button (bigger, easier to hit) on every screen.
 
 ## Phase 3
