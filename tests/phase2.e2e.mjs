@@ -380,6 +380,7 @@ check('Medic: from Station 1 only MICUs can be picked', (await page.locator('mai
 await page.goto(url + '#checkoffs')
 await page.locator('main .rounded-2xl', { has: page.getByText('M102', { exact: true }) }).first().getByRole('button', { name: 'Start checkoff' }).click()
 await page.getByRole('heading', { name: 'M102 checkoff' }).waitFor()
+check('Checkoff starts with everything All present (Submit ready, nothing Not checked)', (await page.getByText('Not checked').count()) === 0 && (await page.getByRole('button', { name: 'Submit request' }).count()) === 1)
 for (const b of await page.getByRole('button', { name: 'All present' }).all()) await b.click()
 await page.getByLabel('Adult nasal cannula count').fill('3')
 await page.getByLabel(/Epinephrine.* count/).fill('0')

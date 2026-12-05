@@ -235,3 +235,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
   narcotics are left alone.
 - Training data: Main Closet starts with 5 expired Epinephrine (lot EP-DEMO-1093), and M101 carries
   1 expired Zofran (lot ZF-DEMO-0311, expired 4 days ago) to practice pulling drugs off a MICU.
+
+## Checkoffs start as All present (2026-12-06) ✅
+- Every line on a MICU checkoff opens already set to All present (par). The medic only changes
+  what's short or missing, then Submit. Expired vials still count as needing replacement.
+- Back asks "Leave this checkoff?" only after something was changed.

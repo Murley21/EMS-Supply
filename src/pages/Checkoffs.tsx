@@ -185,8 +185,10 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const loc = locationById(db, locationId)
   const [id] = useState(() => api.newRequestId())
   const [startedAt] = useState(() => new Date().toISOString())
-  const [lines, setLines] = useState<CheckoffLine[]>(() => buildChecklist(db, locationId))
-  const [touched, setTouched] = useState<Set<number>>(new Set())
+  // Every line starts as "All present" (owner request 2026-12-06): the medic only changes what's short.
+  const [lines, setLines] = useState<CheckoffLine[]>(() => buildChecklist(db, locationId).map((l) => allPresent(db, locationId, l)))
+  const [touched, setTouched] = useState<Set<number>>(() => new Set(lines.map((_, i) => i)))
+  const [changed, setChanged] = useState(false)
   const [finish, setFinish] = useState(false)
   const [leave, setLeave] = useState(false)
 
@@ -194,6 +196,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const set = (i: number, patch: Partial<CheckoffLine>) => {
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
     setTouched((t) => new Set(t).add(i))
+    setChanged(true)
   }
   const doneCount = touched.size
   const totalCount = lines.length
@@ -204,15 +207,12 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   return (
     <div>
       <PageHeader
-        back={() => (doneCount ? setLeave(true) : goBack('checkoffs'))}
+        back={() => (changed ? setLeave(true) : goBack('checkoffs'))}
         title={`${loc.name} checkoff`}
         subtitle={`${me.name} · started ${fmtDateTime(startedAt)}`}
       />
       <div className="sticky top-[57px] z-20 -mx-4 mb-4 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur lg:-mx-8 lg:px-8 dark:border-slate-800 dark:bg-slate-950/95">
-        <div className="flex items-center gap-3 text-sm font-semibold">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"><div className="h-full bg-emerald-600 transition-all" style={{ width: `${totalCount ? (doneCount / totalCount) * 100 : 100}%` }} /></div>
-          {doneCount}/{totalCount} checked
-        </div>
+        <p className="text-sm font-semibold">Everything starts as <span className="text-emerald-700 dark:text-emerald-400">All present</span>. Change only what's short or missing.</p>
       </div>
 
       {lines.length === 0 && <Card className="mb-4"><Empty title="No supplies on this checklist">Assign supplies to {loc.name} (transfer or Edit layout), or change their check mode in Configure.</Empty></Card>}
@@ -258,6 +258,15 @@ function groupBySection(lines: CheckoffLine[]) {
 function Toggle({ on, tone, onClick, children }: { on: boolean; tone: 'ok' | 'bad'; onClick: () => void; children: React.ReactNode }) {
   const active = tone === 'ok' ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-red-700 text-white ring-red-700'
   return <button onClick={onClick} className={`min-h-11 min-w-24 rounded-xl px-4 font-semibold ring-1 ${on ? active : 'ring-slate-300 dark:ring-slate-600'}`}>{children}</button>
+}
+
+/** A checklist line filled in as "All present" (par, or Present); expired vials still need replacing. */
+function allPresent(db: ReturnType<typeof useDb>, locationId: ID, line: CheckoffLine): CheckoffLine {
+  if (line.mode === 'confirm') return { ...line, found: 1 }
+  const p = productById(db, line.productId)
+  if (p?.tracking !== 'individual') return { ...line, found: line.par }
+  const expired = lotsAt(db, locationId, line.productId).filter((g) => needsReplacing(g.expiration)).flatMap((g) => g.items.map((u) => u.id))
+  return { ...line, found: line.par, scannedItemIds: [], expiredItemIds: expired.slice(0, Math.max(0, line.par)) }
 }
 
 function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locationId: ID; touched: boolean; set: (p: Partial<CheckoffLine>) => void }) {
