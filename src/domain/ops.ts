@@ -8,7 +8,7 @@
 import { can, type Permission } from './permissions'
 import { productsUsingCode } from './scan'
 import { createSeed, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode } from './seed'
-import { lineStatus, minFor } from './checkoff'
+import { lineStatus, minFor, needsReplacing } from './checkoff'
 import type { CheckMode, CheckoffLine, DbState, Employee, ID, Location, Product, Stock, Transaction, TxLine } from './types'
 import { newId, newItemUid } from './util'
 import { availableAt, heldAt, heldItemIds } from './queries'
@@ -285,6 +285,37 @@ export function removeItem(prev: DbState, inp: { requestId: ID; employeeId: ID; 
     id: newId(), requestId: inp.requestId, type: 'adjust', at: new Date().toISOString(), employeeId: inp.employeeId,
     fromLocationId: it.locationId, toLocationId: null, lines: [{ productId: it.productId, qty: 1, itemIds: [it.id] }], reason: inp.reason.trim(),
   })
+  return s
+}
+
+/** Vials to pull at a location: expired or due for replacement (≤ REPLACE_DAYS_BEFORE), not controlled. */
+export function expiredToPull(s: DbState, locationId: ID, today?: string) {
+  const held = heldItemIds(s) // a vial on hold for a MICU stays with its request
+  return s.items.filter((it) => it.locationId === locationId && it.status === 'in_stock' && needsReplacing(it.expiration, today) && !held.has(it.id) && !s.products.find((p) => p.id === it.productId)?.controlled)
+}
+
+/**
+ * "Pull expired" (owner request 2026-12-06): removes every expired / due-for-replacement drug vial
+ * at a location in one step, recorded with who and when. Fire medics may do this (MICUs and closets).
+ */
+export function pullExpired(prev: DbState, inp: { requestId: ID; employeeId: ID; locationId: ID }): DbState {
+  const s = structuredClone(prev)
+  const e = actor(s, inp.employeeId)
+  if (!can(e.role, 'inventory.adjust') && !can(e.role, 'checkoff.perform')) throw new OpError('You do not have permission to do that.')
+  if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('Already saved.')
+  const loc = activeLoc(s, inp.locationId)
+  const pull = expiredToPull(s, loc.id)
+  if (!pull.length) throw new OpError(`No expired drugs at ${loc.name}.`)
+  const byProduct = new Map<ID, ID[]>()
+  for (const it of pull) {
+    it.status = 'disposed'
+    byProduct.set(it.productId, [...(byProduct.get(it.productId) ?? []), it.id])
+  }
+  s.transactions.push({
+    id: newId(), requestId: inp.requestId, type: 'adjust', at: new Date().toISOString(), employeeId: inp.employeeId,
+    fromLocationId: loc.id, toLocationId: null, lines: [...byProduct].map(([productId, itemIds]) => ({ productId, qty: itemIds.length, itemIds })), reason: 'Expired — pulled',
+  })
+  audit(s, inp.employeeId, 'items.pull_expired', `${loc.name}: ${pull.length} vial(s)`)
   return s
 }
 

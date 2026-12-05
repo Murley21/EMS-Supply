@@ -1,3 +1,4 @@
+import { PullExpired } from './PullExpired'
 import { useState } from 'react'
 import { useCan, useDb, useMe } from '../api/store'
 import { canTransferFrom } from '../domain/ops'
@@ -39,6 +40,7 @@ export default function LocationPage({ route }: { route: string }) {
           </>
         }
       />
+      <PullExpired locationId={loc.id} className="mb-3" />
 
       {groups.length === 0 && (
         <Card><Empty title="No supplies here yet">Transfer supplies to {loc.name}, or open Edit layout to add sections and assign products.</Empty></Card>

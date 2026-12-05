@@ -225,3 +225,12 @@ Native iOS/Android (Expo), Face ID, push notifications, offline sync, RFID, mult
 
 ## GitHub status
 Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
+
+## Pull expired drugs step (2026-12-06) ✅
+- Any place with expired drug vials (or vials due for replacement tomorrow) shows a red
+  "N expired drug vials at X — Pull expired" banner: each MICU card on Daily Checkoffs, the
+  closet / MICU supply list, and the shelf layout page.
+- Tap → list of drug, lot, expiration, count → "Pull N vials" removes them from inventory and
+  records who and when ("Expired — pulled" in history). Vials on hold for a MICU request and
+  narcotics are left alone.
+- Training data: Main Closet starts with 5 expired Epinephrine (lot EP-DEMO-1093) to try it.

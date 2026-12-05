@@ -46,6 +46,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   on transfers EVERY drug vial must be scanned before review (`pages/VerifyDrugs.tsx`); the scanned lot/expiration replaces the record (`vialChecks`);
   the vial scanner opens by itself, stays open showing vials left per drug, and closes when all are scanned; Scanner remembers the last tab;
   Transfer complete screen has only Back (no Another / New transfer / View buttons); tapping its check mark closes the summary;
+  "Pull expired" step (`pages/PullExpired.tsx`, `pullExpired`/`expiredToPull` in ops.ts): red banner on MICU checkoff cards, `#inv-` and `#loc-`
+  pages when a location has expired / due-for-replacement drug vials (not held, not narcotics); confirm → vials disposed, one adjust tx 'Expired — pulled';
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Daily Checkoffs = MICU cards only (no tabs,

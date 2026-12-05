@@ -9,6 +9,7 @@ import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, toast, type Tone } from '../ui/kit'
 import { closetLabel, SECTIONS } from './InventoryLocations'
 import { UnitRequest } from './OpenRequests'
+import { PullExpired } from './PullExpired'
 import { prefillFromRequest, setTransferPreset } from './Transfers'
 import { canTransferFrom } from '../domain/ops'
 
@@ -63,6 +64,7 @@ function Overview() {
                 </div>
                 {d && <button className="mt-2 text-left text-sm text-slate-500 underline" onClick={() => setView(d)}>By {d.signature} at {fmtDateTime(d.completedAt)}</button>}
                 <UnitRequest locationId={l.id} />
+                <PullExpired locationId={l.id} className="mt-3" />
                 <div className="mt-3 flex flex-wrap gap-2">
                   {canPerform && <Button variant={d ? 'secondary' : 'primary'} icon="clipboard" onClick={() => go(`checkoff-${l.id}`)}>{d ? 'Check again' : 'Start checkoff'}</Button>}
                   {canConfig && <Button variant="ghost" icon="gear" onClick={() => setConfig(l)}>Configure</Button>}

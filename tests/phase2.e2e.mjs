@@ -403,6 +403,17 @@ await page.waitForTimeout(300)
 s = await db()
 check('Mark filled moves the scanned vials and closes the M102 request', s.replenishments.find((r) => r.id === m102req.id)?.status === 'filled' && m102req.pending.itemIds.every((id) => s.items.find((i) => i.id === id)?.locationId === 'loc-m102'))
 
+// Pull expired drugs step
+await signIn(page, 'Administrator')
+await page.goto(url + '#inv-loc-main')
+await page.getByText(/expired drug vials? at Main Closet/).waitFor()
+await page.getByRole('button', { name: 'Pull expired' }).click()
+await page.getByRole('button', { name: /^Pull \d+ vials?$/ }).click()
+await page.waitForTimeout(300)
+s = await db()
+check('Pull expired removes every expired drug vial from Main Closet', !s.items.some((i) => i.locationId === 'loc-main' && i.status === 'in_stock' && i.lot === 'EP-DEMO-1093') && s.transactions.at(-1)?.reason === 'Expired — pulled')
+check('Pull expired banner goes away', (await page.getByRole('button', { name: 'Pull expired' }).count()) === 0)
+
 // phone view of a checkoff
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const mp = await phone.newPage()

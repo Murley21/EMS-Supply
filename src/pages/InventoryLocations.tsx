@@ -1,3 +1,4 @@
+import { PullExpired } from './PullExpired'
 import { useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { canManualCount, canTransferFrom } from '../domain/ops'
@@ -117,6 +118,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
           {canTransferFrom(db, me.id, loc as Location) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
         </>}
       />
+      <PullExpired locationId={loc.id} className="mb-3" />
       {cDue && (
         <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-violet-50 p-4 text-violet-900 dark:bg-violet-950/50 dark:text-violet-200">
           <span><b>Manual count due</b> (scheduled {fmtDate(cDue)}). Count the closet and save, even if everything matches.</span>
