@@ -176,7 +176,9 @@ export default function TransfersPage() {
     return (
       <div className="mx-auto max-w-xl">
         <PageHeader back={() => goBack('inventory')} title="Transfers" />
-        <Card className="p-6 text-center">
+        {/* centered in the screen (owner request 2026-12-06) */}
+        <div className="flex min-h-[calc(100dvh-17rem)] items-center lg:min-h-[calc(100dvh-12rem)]">
+        <Card className="w-full p-6 text-center">
           <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Icon name="check" className="size-9" /></div>
           <h1 className="text-2xl font-bold">Transfer complete</h1>
           <p className="text-slate-500">{fl.name} → {tl.name}</p>
@@ -189,6 +191,7 @@ export default function TransfersPage() {
             )))}
           </ul>
         </Card>
+        </div>
       </div>
     )
   }
