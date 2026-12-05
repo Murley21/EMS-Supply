@@ -6,7 +6,7 @@ import { resolveScan } from '../domain/scan'
 import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { needsReplacing } from '../domain/checkoff'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
-import { go, goBack } from '../router'
+import { goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
 import { VerifyDrugs, type VialCheck } from './VerifyDrugs'
@@ -188,11 +188,6 @@ export default function TransfersPage() {
               <li key={g.productId + lg.key} className="flex justify-between gap-2"><span>{g.name} <span className="text-sm text-slate-500">Lot {lg.lot} · Exp {fmtDate(lg.expiration)}</span></span><span className="num">{lg.items.length} · now {onHand(db, fl.id, g.productId)} at {fl.name}, {onHand(db, tl.id, g.productId)} at {tl.name}</span></li>
             )))}
           </ul>
-          <div className="mt-6 grid gap-2 sm:grid-cols-2">
-            <Button variant="primary" size="lg" onClick={() => { setStep('scan') }}>Another {fl.name} → {tl.name}</Button>
-            <Button size="lg" onClick={() => { setFrom(null); setTo(null); setStep('pick') }}>New transfer</Button>
-            <Button className="sm:col-span-2" onClick={() => go(`loc-${tl.id}`)}>View {tl.name}</Button>
-          </div>
         </Card>
       </div>
     )

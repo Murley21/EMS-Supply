@@ -87,7 +87,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
     <div className="mb-5">
       {/* Back always sits alone in the top-left corner (owner request 2026-12-05). */}
       {back && (
-        <button onClick={back} aria-label="Back" className="-ml-2 mb-2 flex min-h-11 items-center gap-1 rounded-lg pr-3 pl-1 font-semibold text-red-700 hover:bg-slate-100 dark:text-red-400 dark:hover:bg-slate-800">
+        <button onClick={back} aria-label="Back" className="mb-3 inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-red-700 pr-5 pl-3 text-lg font-bold text-white shadow-sm hover:bg-red-800 active:bg-red-900">
           <Icon name="back" className="size-6" /> Back
         </button>
       )}

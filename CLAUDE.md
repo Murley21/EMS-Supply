@@ -38,6 +38,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   1 day before expiration (`needsReplacing`/`REPLACE_DAYS_BEFORE` in checkoff.ts);
   on transfers EVERY drug vial must be scanned before review (`pages/VerifyDrugs.tsx`); the scanned lot/expiration replaces the record (`vialChecks`);
   the vial scanner opens by itself, stays open showing vials left per drug, and closes when all are scanned; Scanner remembers the last tab;
+  Transfer complete screen has only Back (no Another / New transfer / View buttons);
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests.
@@ -63,7 +64,7 @@ Future mobile: React Native + Expo sharing the same backend.
   moved into Postgres functions (`supabase/migrations/`).
 - `src/pages/` — screens. `src/ui/` — shared components (kit, Scanner, QR).
 - Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#units` Rooms / Units (via Administration), `#catalog` Supply list (Administration only, no Inventory button), `#loc-<id>` shelf layout, `#count-<id>` manual count, `#layout-<id>`) — must stay
-  plain names so they work inside the artifact preview. Back = red "‹ Back" alone at the top-left (PageHeader `back`), using `goBack(fallback)` (returns to
+  plain names so they work inside the artifact preview. Back = solid red "‹ Back" button alone at the top-left (PageHeader `back`), using `goBack(fallback)` (returns to
   the previous screen); use `go(route, true)` to leave a finished form so Back skips it.
 - Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
   Checklists must follow `layoutOf()` order (`domain/checkoff.ts`). Layout changes never touch quantities.

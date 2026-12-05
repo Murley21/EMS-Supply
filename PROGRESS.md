@@ -200,6 +200,10 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - Medics don't see transfers or requests between supply closets (request lists, Recent transfers, Reports, item history) — `ui/visibility.ts`.
 - To do in the Supabase phase: add `inventory.fill_unit` to the database rules (`supabase/migrations`), which are not deployed yet.
 
+## Cleanup (2026-12-06) ✅
+- Transfer complete: removed "Another …", "New transfer" and "View …" buttons — use Back.
+- Back button is now a solid red button (bigger, easier to hit) on every screen.
+
 ## Phase 3
 - [ ] Proposed POs from replenishment requests, approvals, export (Bound Tree integration only with real access)
 - [ ] Narcotics module (demo only), dual authentication
