@@ -148,6 +148,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   screens you visit (`goBack` in router.ts). Transfer complete now has a back arrow and a Back
   button (e.g. back to Supply requests); Transfers, station lists, manual count, Supply list,
   Rooms / Units and checkoffs all use the same back. Finished forms are skipped when going back.
+  The back button is always a red "‹ Back" alone in the top-left corner of the page (owner).
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).

@@ -261,7 +261,7 @@ check('Transfer list is filled in from the request', tl.includes('Adult nasal ca
 await page.getByRole('button', { name: /Review transfer/ }).click()
 await page.getByRole('button', { name: 'Complete transfer' }).click()
 await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
-await page.getByRole('button', { name: 'Back' }).last().click()
+await page.getByRole('button', { name: 'Back' }).first().click()
 await page.getByRole('heading', { name: 'Open supply requests (1)' }).waitFor()
 check('Back from Transfer complete returns to Supply requests', await page.getByRole('tab', { name: /Supply requests/ }).getAttribute('aria-selected') === 'true')
 s = await db()

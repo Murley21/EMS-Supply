@@ -56,7 +56,7 @@ Future mobile: React Native + Expo sharing the same backend.
   moved into Postgres functions (`supabase/migrations/`).
 - `src/pages/` — screens. `src/ui/` — shared components (kit, Scanner, QR).
 - Routing: plain hash names (`#inventory`, `#inv-<id>` location supply list, `#units` Rooms / Units (via Administration), `#catalog` Supply list (Administration only, no Inventory button), `#loc-<id>` shelf layout, `#count-<id>` manual count, `#layout-<id>`) — must stay
-  plain names so they work inside the artifact preview. Back arrows use `goBack(fallback)` (returns to
+  plain names so they work inside the artifact preview. Back = red "‹ Back" alone at the top-left (PageHeader `back`), using `goBack(fallback)` (returns to
   the previous screen); use `go(route, true)` to leave a finished form so Back skips it.
 - Layout = `sections` (one universal storage section type) + `stock.sectionId/sort`.
   Checklists must follow `layoutOf()` order (`domain/checkoff.ts`). Layout changes never touch quantities.

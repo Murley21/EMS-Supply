@@ -187,7 +187,6 @@ export default function TransfersPage() {
             <Button variant="primary" size="lg" onClick={() => { setStep('scan') }}>Another {fl.name} → {tl.name}</Button>
             <Button size="lg" onClick={() => { setFrom(null); setTo(null); setStep('pick') }}>New transfer</Button>
             <Button className="sm:col-span-2" onClick={() => go(`loc-${tl.id}`)}>View {tl.name}</Button>
-            <Button className="sm:col-span-2" variant="ghost" icon="back" onClick={() => goBack('inventory')}>Back</Button>
           </div>
         </Card>
       </div>

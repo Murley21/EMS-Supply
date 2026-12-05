@@ -84,19 +84,20 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: () => void }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-2">
-        {back && (
-          <button onClick={back} className="-ml-2 rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Back">
-            <Icon name="back" className="size-6" />
-          </button>
-        )}
+    <div className="mb-5">
+      {/* Back always sits alone in the top-left corner (owner request 2026-12-05). */}
+      {back && (
+        <button onClick={back} aria-label="Back" className="-ml-2 mb-2 flex min-h-11 items-center gap-1 rounded-lg pr-3 pl-1 font-semibold text-red-700 hover:bg-slate-100 dark:text-red-400 dark:hover:bg-slate-800">
+          <Icon name="back" className="size-6" /> Back
+        </button>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
           {subtitle && <div className="mt-0.5 text-slate-500 dark:text-slate-400">{subtitle}</div>}
         </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   )
 }
