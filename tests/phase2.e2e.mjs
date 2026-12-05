@@ -435,9 +435,13 @@ check('No pull button on the Daily Checkoffs cards', (await page.getByRole('butt
 await page.locator('main .rounded-2xl', { has: page.getByText('M101', { exact: true }) }).first().getByRole('button', { name: /Start checkoff|Check again/ }).click()
 await page.getByRole('heading', { name: 'M101 checkoff' }).waitFor()
 check('Checkoff shows Expiring Drugs next to Set all', (await page.getByRole('button', { name: 'Expiring Drugs (1)' }).count()) === 1)
+await page.getByRole('button', { name: 'Set all to All present' }).click()
+const zfCount = page.getByLabel(/Zofran.* count/)
+const zfBefore = Number(await zfCount.inputValue())
 await page.getByRole('button', { name: /^Remove expiring Zofran/ }).click()
 await modal().getByRole('button', { name: 'Remove expiring drugs (1)' }).click()
 await page.waitForTimeout(300)
+check('Removing a vial lowers the checkoff count by 1', Number(await zfCount.inputValue()) === zfBefore - 1, `${zfBefore} → ${await zfCount.inputValue()}`)
 s = await db()
 check('Pull on the Zofran line removes the expired Zofran from M101', !s.items.some((i) => i.locationId === 'loc-m101' && i.status === 'in_stock' && i.lot === 'ZF-DEMO-0311') && (await page.getByRole('button', { name: /Expiring Drugs/ }).count()) === 0)
 

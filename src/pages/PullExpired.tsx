@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
 import { expiredToPull } from '../domain/ops'
 import { locationById, productById } from '../domain/queries'
-import type { ID } from '../domain/types'
+import type { ID, Item } from '../domain/types'
 import { fmtDate, todayLocal } from '../domain/util'
 import { Button, done, Modal } from '../ui/kit'
 
@@ -13,7 +13,7 @@ import { Button, done, Modal } from '../ui/kit'
  *  - kind 'line':   small "Remove" button on one drug's checkoff line (only that drug)
  *  - kind 'banner': red banner on a closet / MICU supply list
  */
-export function PullExpired({ locationId, productId, kind = 'banner', className = '' }: { locationId: ID; productId?: ID; kind?: 'header' | 'line' | 'banner'; className?: string }) {
+export function PullExpired({ locationId, productId, kind = 'banner', className = '', onRemoved }: { locationId: ID; productId?: ID; kind?: 'header' | 'line' | 'banner'; className?: string; onRemoved?: (vials: Item[]) => void }) {
   const db = useDb()
   const allowed = [useCan('inventory.adjust'), useCan('checkoff.perform')].some(Boolean)
   const [open, setOpen] = useState(false)
@@ -29,7 +29,10 @@ export function PullExpired({ locationId, productId, kind = 'banner', className 
   const allOn = chosen.length === vials.length
   const toggle = (id: ID) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const pull = () => {
-    if (done(api.pullExpired(locationId, chosen.map((v) => v.id)), `Removed ${chosen.length} expiring vial${chosen.length > 1 ? 's' : ''} from ${name}`)) setOpen(false)
+    if (done(api.pullExpired(locationId, chosen.map((v) => v.id)), `Removed ${chosen.length} expiring vial${chosen.length > 1 ? 's' : ''} from ${name}`)) {
+      setOpen(false)
+      onRemoved?.(chosen)
+    }
   }
   const box = 'size-6 shrink-0 accent-red-700'
   return (

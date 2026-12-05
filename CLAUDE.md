@@ -49,7 +49,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   "Expiring Drugs" (`pages/PullExpired.tsx`, `pullExpired(itemIds?)`/`expiredToPull` in ops.ts) (owner: always say "Remove", never "Pull", in the UI) for expired / due-for-replacement drug vials
   (not held, not narcotics): NOT on the Daily Checkoffs cards; on the checkoff screen it's a button right of "Set all to All present" plus a
   small "Remove" beside each drug's EXPIRED tag; also a banner on `#inv-`/`#loc-` pages. Modal lists vials line by line with Select all →
-  "Remove expiring drugs (N)" → vials disposed, one adjust tx 'Expired — removed'. `Modal` renders in a portal (sticky blur header traps fixed overlays);
+  "Remove expiring drugs (N)" → vials disposed (and on a checkoff the entered count drops by the number removed, `onRemoved`), one adjust tx 'Expired — removed'. `Modal` renders in a portal (sticky blur header traps fixed overlays);
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Daily Checkoffs = MICU cards only (no tabs,

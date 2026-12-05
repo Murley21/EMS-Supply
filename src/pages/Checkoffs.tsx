@@ -200,6 +200,11 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   // Vials pulled during this checkoff ("Expiring Drugs" / "Remove") are gone: drop them from the
   // line's expired list. The count stays as entered, so a short drug is still requested.
   const live = lines.map((l) => (l.expiredItemIds.length ? { ...l, expiredItemIds: l.expiredItemIds.filter((id) => db.items.some((it) => it.id === id && it.status === 'in_stock' && it.locationId === locationId)) } : l))
+  // Removing a vial takes it off the truck, so a count already entered drops by the same number (owner 2026-12-06).
+  const onRemoved = (vials: { productId: ID }[]) => setLines((ls) => ls.map((l, i) => {
+    const n = vials.filter((v) => v.productId === l.productId).length
+    return n && touched.has(i) && l.mode !== 'confirm' && l.found > 0 ? { ...l, found: Math.max(0, l.found - n) } : l
+  }))
   const doneCount = touched.size
   const totalCount = lines.length
   const groups = groupBySection(lines)
@@ -226,7 +231,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
               setChanged(true)
             }}>Set all to All present</Button>
           )}
-          <PullExpired locationId={locationId} kind="header" />
+          <PullExpired locationId={locationId} kind="header" onRemoved={onRemoved} />
         </div>
       </div>
 
@@ -237,7 +242,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
           <Card key={g.name} className="overflow-hidden">
             <h2 className="bg-slate-800 px-4 py-2.5 font-bold text-white">{g.name}</h2>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {g.idx.map((i) => <LineRow key={lines[i].productId} line={live[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} />)}
+              {g.idx.map((i) => <LineRow key={lines[i].productId} line={live[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} onRemoved={onRemoved} />)}
             </ul>
           </Card>
         ))}
@@ -284,7 +289,7 @@ function allPresent(db: ReturnType<typeof useDb>, locationId: ID, line: Checkoff
   return { ...line, found: line.par, scannedItemIds: [], expiredItemIds: expired.slice(0, Math.max(0, line.par)) }
 }
 
-function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locationId: ID; touched: boolean; set: (p: Partial<CheckoffLine>) => void }) {
+function LineRow({ line, locationId, touched, set, onRemoved }: { line: CheckoffLine; locationId: ID; touched: boolean; set: (p: Partial<CheckoffLine>) => void; onRemoved: (vials: { productId: ID }[]) => void }) {
   const db = useDb()
   const p = productById(db, line.productId)!
   const min = minFor(db, locationId, p.id)
@@ -319,7 +324,7 @@ function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locat
         </div>
       )}
 
-      {lots.length > 0 && <div className="mt-2 flex items-start gap-2"><div className="min-w-0"><ExpiringSoon locationId={locationId} productId={p.id} /></div><PullExpired locationId={locationId} productId={p.id} kind="line" className="shrink-0" /></div>}
+      {lots.length > 0 && <div className="mt-2 flex items-start gap-2"><div className="min-w-0"><ExpiringSoon locationId={locationId} productId={p.id} /></div><PullExpired locationId={locationId} productId={p.id} kind="line" className="shrink-0" onRemoved={onRemoved} /></div>}
 
       {line.mode === 'confirm' && (
         <div className="mt-2 flex gap-2">
