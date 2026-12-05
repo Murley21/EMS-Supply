@@ -185,9 +185,9 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const loc = locationById(db, locationId)
   const [id] = useState(() => api.newRequestId())
   const [startedAt] = useState(() => new Date().toISOString())
-  // Every line starts as "All present" (owner request 2026-12-06): the medic only changes what's short.
-  const [lines, setLines] = useState<CheckoffLine[]>(() => buildChecklist(db, locationId).map((l) => allPresent(db, locationId, l)))
-  const [touched, setTouched] = useState<Set<number>>(() => new Set(lines.map((_, i) => i)))
+  // Lines start unchecked; "Set all to All present" fills every line in one tap (owner 2026-12-06).
+  const [lines, setLines] = useState<CheckoffLine[]>(() => buildChecklist(db, locationId))
+  const [touched, setTouched] = useState<Set<number>>(new Set())
   const [changed, setChanged] = useState(false)
   const [finish, setFinish] = useState(false)
   const [leave, setLeave] = useState(false)
@@ -212,7 +212,17 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
         subtitle={`${me.name} · started ${fmtDateTime(startedAt)}`}
       />
       <div className="sticky top-[57px] z-20 -mx-4 mb-4 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur lg:-mx-8 lg:px-8 dark:border-slate-800 dark:bg-slate-950/95">
-        <p className="text-sm font-semibold">Everything starts as <span className="text-emerald-700 dark:text-emerald-400">All present</span>. Change only what's short or missing.</p>
+        <div className="flex items-center gap-3 text-sm font-semibold">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"><div className="h-full bg-emerald-600 transition-all" style={{ width: `${totalCount ? (doneCount / totalCount) * 100 : 100}%` }} /></div>
+          {doneCount}/{totalCount} checked
+        </div>
+        {lines.length > 0 && (
+          <Button size="sm" variant="secondary" icon="check" className="mt-2" onClick={() => {
+            setLines((ls) => ls.map((l) => allPresent(db, locationId, l)))
+            setTouched(new Set(lines.map((_, i) => i)))
+            setChanged(true)
+          }}>Set all to All present</Button>
+        )}
       </div>
 
       {lines.length === 0 && <Card className="mb-4"><Empty title="No supplies on this checklist">Assign supplies to {loc.name} (transfer or Edit layout), or change their check mode in Configure.</Empty></Card>}
