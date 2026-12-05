@@ -251,3 +251,6 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
   (same list, just that drug).
 - A vial pulled mid-checkoff stops counting as on the truck, so the request comes out right.
 - Fix: pop-ups now open above everything (they were trapped inside the sticky checkoff header).
+
+## Wording: "Remove" instead of "Pull" (2026-12-06) ✅
+- Every on-screen use of "Pull" for expiring drugs now says "Remove" (buttons, pop-up, history reason "Expired — removed").

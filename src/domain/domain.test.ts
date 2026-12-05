@@ -587,7 +587,7 @@ describe('Pull expired drugs', () => {
     expect(expiredToPull(s, 'loc-main').length).toBe(0)
     expect(itemsAt(s, 'loc-main', 'prod-epi').length).toBe(epiBefore - 5)
     const tx = s.transactions.at(-1)!
-    expect(tx.reason).toBe('Expired — pulled')
+    expect(tx.reason).toBe('Expired — removed')
     expect(tx.employeeId).toBe(MEDIC)
     expect(() => pullExpired(s, { requestId: 'pull-2', employeeId: MEDIC, locationId: 'loc-main' })).toThrow(/No expired drugs/)
     expect(() => pullExpired(s, { requestId: 'pull-1', employeeId: MEDIC, locationId: 'loc-main' })).toThrow(/Already saved/) // same tap twice = no double record

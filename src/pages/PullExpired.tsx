@@ -8,9 +8,9 @@ import { Button, done, Modal } from '../ui/kit'
 
 /**
  * "Expiring Drugs" (owner request 2026-12-06): lists every expired / due-for-replacement drug vial
- * at a location line by line, with Select all, and pulls the picked ones (recorded with who and when).
+ * at a location line by line, with Select all, and removes the picked ones (recorded with who and when).
  *  - kind 'header': button on the checkoff screen, next to "Set all to All present"
- *  - kind 'line':   small "Pull" button on one drug's checkoff line (only that drug)
+ *  - kind 'line':   small "Remove" button on one drug's checkoff line (only that drug)
  *  - kind 'banner': red banner on a closet / MICU supply list
  */
 export function PullExpired({ locationId, productId, kind = 'banner', className = '' }: { locationId: ID; productId?: ID; kind?: 'header' | 'line' | 'banner'; className?: string }) {
@@ -29,7 +29,7 @@ export function PullExpired({ locationId, productId, kind = 'banner', className 
   const allOn = chosen.length === vials.length
   const toggle = (id: ID) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const pull = () => {
-    if (done(api.pullExpired(locationId, chosen.map((v) => v.id)), `Pulled ${chosen.length} expiring vial${chosen.length > 1 ? 's' : ''} from ${name}`)) setOpen(false)
+    if (done(api.pullExpired(locationId, chosen.map((v) => v.id)), `Removed ${chosen.length} expiring vial${chosen.length > 1 ? 's' : ''} from ${name}`)) setOpen(false)
   }
   const box = 'size-6 shrink-0 accent-red-700'
   return (
@@ -41,11 +41,11 @@ export function PullExpired({ locationId, productId, kind = 'banner', className 
         </div>
       )}
       {kind === 'header' && <Button size="sm" variant="danger" className={`whitespace-nowrap ${className}`} onClick={show} aria-label={`Expiring Drugs (${vials.length})`}>Expiring Drugs <span className="ml-1 rounded-full bg-red-700 px-1.5 text-xs text-white">{vials.length}</span></Button>}
-      {kind === 'line' && <Button size="sm" variant="danger" className={className} onClick={show} aria-label={`Pull expiring ${productById(db, productId!)?.name}`}>Pull</Button>}
+      {kind === 'line' && <Button size="sm" variant="danger" className={className} onClick={show} aria-label={`Remove expiring ${productById(db, productId!)?.name}`}>Remove</Button>}
 
       <Modal center open={open} onClose={() => setOpen(false)} title={`Expiring Drugs: ${name}`}
-        footer={<><Button onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" disabled={!chosen.length} onClick={pull}>Pull expiring drugs ({chosen.length})</Button></>}>
-        <p className="mb-3 text-sm text-slate-500">Check the vials you are taking off {name}. Pulled vials are removed from inventory and recorded with your name and the time.</p>
+        footer={<><Button onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" disabled={!chosen.length} onClick={pull}>Remove expiring drugs ({chosen.length})</Button></>}>
+        <p className="mb-3 text-sm text-slate-500">Check the vials you are taking off {name}. Removed vials come out of inventory and recorded with your name and the time.</p>
         <label className="mb-2 flex items-center gap-3 rounded-xl px-3 py-2 font-semibold ring-1 ring-slate-200 dark:ring-slate-700">
           <input type="checkbox" className={box} checked={allOn} onChange={() => setPicked(allOn ? new Set() : new Set(vials.map((v) => v.id)))} />
           Select all ({vials.length})

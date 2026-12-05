@@ -308,7 +308,7 @@ export function pullExpired(prev: DbState, inp: { requestId: ID; employeeId: ID;
   const all = expiredToPull(s, loc.id)
   if (inp.itemIds && inp.itemIds.some((id) => !all.some((it) => it.id === id))) throw new OpError(`A picked vial is no longer an expiring drug at ${loc.name}. Close and try again.`)
   const pull = inp.itemIds ? all.filter((it) => inp.itemIds!.includes(it.id)) : all
-  if (!pull.length) throw new OpError(inp.itemIds ? 'Pick at least one vial to pull.' : `No expired drugs at ${loc.name}.`)
+  if (!pull.length) throw new OpError(inp.itemIds ? 'Pick at least one vial to remove.' : `No expired drugs at ${loc.name}.`)
   const byProduct = new Map<ID, ID[]>()
   for (const it of pull) {
     it.status = 'disposed'
@@ -316,7 +316,7 @@ export function pullExpired(prev: DbState, inp: { requestId: ID; employeeId: ID;
   }
   s.transactions.push({
     id: newId(), requestId: inp.requestId, type: 'adjust', at: new Date().toISOString(), employeeId: inp.employeeId,
-    fromLocationId: loc.id, toLocationId: null, lines: [...byProduct].map(([productId, itemIds]) => ({ productId, qty: itemIds.length, itemIds })), reason: 'Expired — pulled',
+    fromLocationId: loc.id, toLocationId: null, lines: [...byProduct].map(([productId, itemIds]) => ({ productId, qty: itemIds.length, itemIds })), reason: 'Expired — removed',
   })
   audit(s, inp.employeeId, 'items.pull_expired', `${loc.name}: ${pull.length} vial(s)`)
   return s

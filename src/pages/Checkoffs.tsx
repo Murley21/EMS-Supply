@@ -197,7 +197,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
     setTouched((t) => new Set(t).add(i))
     setChanged(true)
   }
-  // Vials pulled during this checkoff ("Expiring Drugs" / "Pull") are gone: drop them from the
+  // Vials pulled during this checkoff ("Expiring Drugs" / "Remove") are gone: drop them from the
   // line's expired list. The count stays as entered, so a short drug is still requested.
   const live = lines.map((l) => (l.expiredItemIds.length ? { ...l, expiredItemIds: l.expiredItemIds.filter((id) => db.items.some((it) => it.id === id && it.status === 'in_stock' && it.locationId === locationId)) } : l))
   const doneCount = touched.size
