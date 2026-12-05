@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Badge, Button, Icon, Modal, inputCls } from './kit'
 
 export type ScanSource = 'camera' | 'photo' | 'keyboard' | 'simulated'
@@ -26,6 +26,8 @@ async function loadReader() {
 }
 
 type Mode = 'camera' | 'photo' | 'type' | 'sim'
+// Remember the last way of scanning (camera / photo / …) so reopening doesn't reset it.
+let lastMode: Mode = 'type'
 
 /**
  * One scanner for the whole app. Live camera where the browser allows it,
@@ -41,6 +43,7 @@ export function Scanner({
   samples = [],
   allowGenerate,
   keepOpen,
+  status,
 }: {
   open: boolean
   onClose: () => void
@@ -49,9 +52,11 @@ export function Scanner({
   samples?: SimSample[]
   allowGenerate?: boolean // assign mode: offer "generate a test barcode"
   keepOpen?: boolean // stay open for repeated scans (transfers)
+  status?: ReactNode // live progress shown inside the scanner (e.g. vials left)
 }) {
   const camOk = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
-  const [mode, setMode] = useState<Mode>('type')
+  const [mode, setModeState] = useState<Mode>(lastMode)
+  const setMode = (m: Mode) => { lastMode = m; setModeState(m) }
   const [typed, setTyped] = useState('')
   const [camErr, setCamErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -79,7 +84,7 @@ export function Scanner({
       setTyped('')
       setLast('')
       setCamErr('')
-      setMode('type')
+      setModeState(lastMode)
     }
   }, [open])
 
@@ -139,6 +144,7 @@ export function Scanner({
 
   return (
     <Modal open={open} onClose={onClose} title={title}>
+      {status && <div className="mb-3">{status}</div>}
       <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
         {tabs.map(([m, icon, label]) => (
           <button

@@ -22,7 +22,7 @@ async function signIn(pg, label) {
 // Step 4 of a transfer: scan every drug vial (simulated 2D codes from the record).
 async function scanAllVials(pg) {
   await pg.getByRole('button', { name: /Continue: scan/ }).click()
-  await pg.getByRole('button', { name: 'Scan vial' }).click()
+  // the scanner opens by itself
   await pg.getByRole('button', { name: 'Simulate' }).click()
   const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
   const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
@@ -36,7 +36,8 @@ async function scanAllVials(pg) {
     if (m === n) i++
     n = m
   }
-  await pg.getByRole('button', { name: 'Done scanning' }).click()
+  // ...and closes by itself once every vial is scanned
+  await pg.getByRole('button', { name: 'Done scanning' }).waitFor({ state: 'detached' })
 }
 
 const results = []
@@ -281,11 +282,12 @@ await page.getByText("Filled in from Station 2's supply request").waitFor()
 const tl = await page.locator('main').textContent()
 check('Transfer list is filled in from the request', tl.includes('Adult nasal cannula') && tl.includes('Epinephrine') && tl.includes('By lot'))
 await page.getByRole('button', { name: /Continue: scan 12 drug vials/ }).click()
+check('Scanner opens by itself, showing vials left', (await page.getByRole('dialog').getByText('12 of 12 vials left').count()) === 1)
 check('Review is locked until every vial is scanned', await page.locator('button', { hasText: 'Scan 12 more vials' }).isDisabled())
 // one Zofran vial turns out to be a different lot/date than the record: the scan wins
-await page.getByRole('button', { name: 'Scan vial' }).click()
 await page.getByRole('button', { name: 'Simulate' }).click()
 await page.getByRole('dialog').getByRole('button', { name: /Vial 2D code: Zofran.*lot NEW-/ }).click()
+check('Scanner stays open for the next vial', (await page.getByRole('dialog').getByText('11 of 12 vials left').count()) === 1)
 await page.getByRole('button', { name: 'Done scanning' }).click()
 await page.getByRole('button', { name: 'Back' }).first().click()
 check('Back from the scan step returns to the transfer list', (await page.getByText('Transfer list').count()) === 1)

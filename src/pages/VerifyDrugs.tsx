@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDb } from '../api/store'
 import { needsReplacing } from '../domain/checkoff'
 import { locationById, productById } from '../domain/queries'
@@ -21,19 +21,28 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
   from: ID; to: ID; itemIds: ID[]; checks: Record<ID, VialCheck>; setChecks: (f: (c: Record<ID, VialCheck>) => Record<ID, VialCheck>) => void; onBack: () => void; onReview: () => void
 }) {
   const db = useDb()
-  const [scanOpen, setScanOpen] = useState(false)
+  // The scanner opens by itself and stays open until every vial is scanned (owner request 2026-12-06).
+  const [scanOpen, setScanOpen] = useState(true)
   const [manual, setManual] = useState<{ itemId: ID; lot: string; expiration: string } | null>(null)
   const items = itemIds.map((id) => db.items.find((x) => x.id === id)!).filter(Boolean)
   const products = [...new Set(items.map((i) => i.productId))]
   const left = items.filter((i) => !checks[i.id]).length
+  useEffect(() => {
+    if (left === 0 && scanOpen) {
+      setScanOpen(false)
+      toast('All drug vials scanned — ready to review.')
+    }
+  }, [left, scanOpen])
 
   const record = (itemId: ID, c: VialCheck, tag: string) => {
     setChecks((x) => ({ ...x, [itemId]: c }))
     const p = productById(db, items.find((i) => i.id === itemId)!.productId)
     const msg = `${p?.name}${tag} · Lot ${c.lot} · Exp ${fmtDate(c.expiration)}`
-    if (needsReplacing(c.expiration)) toast(`${msg} — EXPIRED / EXPIRING. Don't send it unless you mean to.`, 'err')
-    else if (expTone(c.expiration) !== 'plain') toast(`${msg} — expires soon`, 'warn')
-    else toast(msg)
+    const after = left - (checks[itemId] ? 0 : 1)
+    const next = after > 0 ? ` — ${after} to go` : ''
+    if (needsReplacing(c.expiration)) toast(`${msg} — EXPIRED / EXPIRING. Don't send it unless you mean to.${next}`, 'err')
+    else if (expTone(c.expiration) !== 'plain') toast(`${msg} — expires soon${next}`, 'warn')
+    else toast(`${msg}${next}`)
   }
 
   const onScan = (code: string, source: Parameters<typeof sourceLabel>[0]) => {
@@ -67,10 +76,23 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
     return out
   })
 
+  const status = (
+    <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+      <div className="mb-1 font-bold">{left > 0 ? `${left} of ${items.length} vials left — scan the next one` : 'All vials scanned'}</div>
+      <ul className="space-y-0.5 text-sm">
+        {products.map((pid) => {
+          const mine = items.filter((i) => i.productId === pid)
+          const n = mine.filter((i) => checks[i.id]).length
+          return <li key={pid} className="flex justify-between gap-2"><span className="truncate">{productById(db, pid)?.name}</span><Badge tone={n === mine.length ? 'green' : 'amber'}>{n} of {mine.length}</Badge></li>
+        })}
+      </ul>
+    </div>
+  )
+
   return (
     <div>
       <PageHeader back={onBack} title={<span>{locationById(db, from)?.name} → {locationById(db, to)?.name}</span>} subtitle="4. Scan every drug vial. The scan reads its expiration date; that is what gets saved." />
-      <Button variant="primary" size="lg" icon="scan" className="mb-4 min-h-20 w-full text-xl" onClick={() => setScanOpen(true)}>Scan vial</Button>
+      <Button variant="primary" size="lg" icon="scan" className="mb-4 min-h-20 w-full text-xl" disabled={left === 0} onClick={() => setScanOpen(true)}>{left === 0 ? 'All vials scanned' : 'Scan vial'}</Button>
       <div className="space-y-3">
         {products.map((pid) => {
           const mine = items.filter((i) => i.productId === pid)
@@ -104,9 +126,9 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
         <Button variant="success" size="lg" className="w-full shadow-lg" disabled={left > 0} onClick={onReview}>{left > 0 ? `Scan ${left} more vial${left > 1 ? 's' : ''}` : 'Review transfer'}</Button>
       </div>
 
-      <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title="Scan each drug vial" samples={samples} onScan={onScan} />
+      <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title="Scan each drug vial" status={status} samples={samples} onScan={onScan} />
 
-      <Modal center open={!!manual} onClose={() => setManual(null)} title="Read the date on the vial" footer={<><Button onClick={() => setManual(null)}>Cancel</Button><Button variant="primary" disabled={!manual?.expiration} onClick={() => { record(manual!.itemId, { lot: manual!.lot.trim(), expiration: manual!.expiration }, ''); setManual(null) }}>Save vial</Button></>}>
+      <Modal center open={!!manual} onClose={() => setManual(null)} title="Read the date on the vial" footer={<><Button onClick={() => setManual(null)}>Cancel</Button><Button variant="primary" disabled={!manual?.expiration} onClick={() => { record(manual!.itemId, { lot: manual!.lot.trim(), expiration: manual!.expiration }, ''); setManual(null); if (left > 1) setScanOpen(true) }}>Save vial</Button></>}>
         {manual && (
           <div className="space-y-3">
             <p className="text-sm text-slate-500">This barcode is the same on every vial and has no date. Enter what's printed on this vial.</p>

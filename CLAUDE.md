@@ -37,6 +37,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   (red expired or ≤2 days left, yellow ≤1 month, plain 1–3 months; `expiringSoon` in queries.ts, `ui/ExpiringSoon.tsx`); checkoffs request replacement
   1 day before expiration (`needsReplacing`/`REPLACE_DAYS_BEFORE` in checkoff.ts);
   on transfers EVERY drug vial must be scanned before review (`pages/VerifyDrugs.tsx`); the scanned lot/expiration replaces the record (`vialChecks`);
+  the vial scanner opens by itself, stays open showing vials left per drug, and closes when all are scanned; Scanner remembers the last tab;
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests.

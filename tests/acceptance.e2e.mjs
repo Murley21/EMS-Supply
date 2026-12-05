@@ -23,7 +23,7 @@ async function signIn(pg, label) {
 // Step 4 of a transfer: scan every drug vial (simulated 2D codes from the record).
 async function scanAllVials(pg) {
   await pg.getByRole('button', { name: /Continue: scan/ }).click()
-  await pg.getByRole('button', { name: 'Scan vial' }).click()
+  // the scanner opens by itself
   await pg.getByRole('button', { name: 'Simulate' }).click()
   const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
   const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
@@ -37,7 +37,8 @@ async function scanAllVials(pg) {
     if (m === n) i++
     n = m
   }
-  await pg.getByRole('button', { name: 'Done scanning' }).click()
+  // ...and closes by itself once every vial is scanned
+  await pg.getByRole('button', { name: 'Done scanning' }).waitFor({ state: 'detached' })
 }
 
 const results = []
@@ -198,6 +199,7 @@ check('14-16. One Zofran vial moved with its lot and expiration', moved.length =
 // 17b. same vial cannot be transferred again from Main Closet
 await page.getByRole('button', { name: /Another Main Closet/ }).click()
 await page.getByRole('button', { name: 'Scan drugs' }).click()
+await page.getByRole('button', { name: 'Type / scanner' }).click()
 await page.getByPlaceholder('Scan or type a barcode…').fill(zofranUid)
 await page.keyboard.press('Enter')
 await page.getByText(`${zofranUid} is at M101`).waitFor()

@@ -191,6 +191,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - Transfers with drugs: **Continue: scan N drug vials** → step 4 scans every vial (`pages/VerifyDrugs.tsx`).
 - 2D (GS1) code → lot + expiration read from the vial; plain barcode → user types the date.
 - Review is locked until every vial is scanned. The scanned lot/expiration is saved on the vial (`vialChecks` in `ops.transfer`, audit `item.verified`), so the 3-month list and red/yellow rules use the real date.
+- Scanner opens by itself and stays open for the next vial, showing what's left per drug; closes when every vial is done. After typing a date for a plain barcode it reopens. The scanner remembers Camera / Photo between uses.
 - Unfinished: real camera reads depend on the vial's printed code; tested here with simulated scans.
 
 ## Medics fill MICU requests (2026-12-06) ✅
