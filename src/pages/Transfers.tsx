@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api, currentDb, useCan, useDb, useMe } from '../api/store'
-import { canTransferFrom } from '../domain/ops'
+import { canCloseRequest, canTransferFrom } from '../domain/ops'
 import { activeLocations, itemsAt, locationById, lotsAt, matchLot, onHand, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { DbState, ID, Location, Replenishment } from '../domain/types'
@@ -54,7 +54,7 @@ type Step = 'pick' | 'scan' | 'done'
 
 export default function TransfersPage() {
   const db = useDb()
-  const allowed = useCan('inventory.transfer')
+  const allowed = [useCan('inventory.transfer'), useCan('inventory.fill_unit')].some(Boolean)
   const me = useMe()
   const mayPull = (l: Location) => canTransferFrom(db, me.id, l)
   const [from, setFrom] = useState<ID | null>(() => {
@@ -77,7 +77,6 @@ export default function TransfersPage() {
   const [step, setStep] = useState<Step>(fromRequest ? 'scan' : 'pick')
   const [bulk, setBulk] = useState<Record<ID, number>>(fromRequest?.bulk ?? {})
   const [itemIds, setItemIds] = useState<ID[]>(fromRequest?.itemIds ?? [])
-  const canCloseRequest = useCan('replenishment.manage')
   const [scanOpen, setScanOpen] = useState(false)
   const [sheet, setSheet] = useState<{ productId: ID; qty: number; editing: boolean } | null>(null)
   const [pickOpen, setPickOpen] = useState(false)
@@ -146,7 +145,7 @@ export default function TransfersPage() {
     setSubmitting(false)
     if (done(err, `Transfer complete: ${count} units to ${toLoc?.name}`)) {
       const latest = fromRequest && currentDb().replenishments.find((x) => x.id === fromRequest.r.id)
-      if (fromRequest && latest?.status === 'open' && canCloseRequest) {
+      if (fromRequest && latest?.status === 'open' && canCloseRequest(currentDb(), me.id, latest, 'filled')) {
         // Close the request when everything it asked for was sent.
         const sent = (pid: ID) => (bulk[pid] ?? 0) + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === pid).length
         const all = fromRequest.r.lines.every((l) => sent(l.productId) >= l.qty)
@@ -164,7 +163,7 @@ export default function TransfersPage() {
     return (
       <div>
         <PageHeader back={() => goBack('inventory')} title="Transfers" />
-        <Card><Empty icon="lock" title="Firefighter / Paramedics don't transfer supplies">Request supplies through Daily Checkoffs instead.</Empty></Card>
+        <Card><Empty icon="lock" title="You can't transfer supplies">Your role can't move supplies.</Empty></Card>
         <History />
       </div>
     )
@@ -206,7 +205,7 @@ export default function TransfersPage() {
         <Card className="p-4 sm:p-6">
           <LocPicker label="1. From" locs={locs} value={from} locked={(l) => !mayPull(l)} onChange={(id) => { setFrom(id); if (id === to) setTo(null) }} />
           <div className="my-5" />
-          <LocPicker label="2. To" locs={locs} value={to} disabled={from} onChange={setTo} />
+          <LocPicker label="2. To" locs={locs} value={to} disabled={from} locked={(l) => !!fromLoc && !canTransferFrom(db, me.id, fromLoc, l)} onChange={setTo} />
           <Button variant="primary" size="lg" className="mt-6 w-full" disabled={!from || !to} onClick={() => { reset(); setStep('scan') }}>
             Continue <Icon name="chevron" />
           </Button>
@@ -443,14 +442,14 @@ function LocPicker({ label, locs, value, onChange, disabled, locked }: { label: 
           <button
             key={l.id}
             disabled={l.id === disabled || !!locked?.(l)}
-            title={locked?.(l) ? 'Only supply managers and administrators can transfer out of this location' : undefined}
+            title={locked?.(l) ? 'Your role cannot transfer here' : undefined}
             onClick={() => onChange(l.id)}
             className={`flex min-h-14 items-center gap-2 rounded-xl px-3 text-left font-semibold ring-1 transition disabled:opacity-30 ${value === l.id ? 'bg-red-700 text-white ring-red-700' : 'bg-white ring-slate-300 hover:ring-red-400 dark:bg-slate-800 dark:ring-slate-600'}`}
           >
             <Icon name={l.kind === 'ambulance' ? 'ambulance' : 'closet'} className="size-6 shrink-0" />
             <span className="min-w-0">
               <span className="block truncate">{l.name}</span>
-              {locked?.(l) && <span className="block text-xs font-normal">Supply managers only</span>}
+              {locked?.(l) && <span className="block text-xs font-normal">{l.restricted ? 'Supply managers only' : 'Not for your role'}</span>}
             </span>
             {locked?.(l) && <Icon name="lock" className="ml-auto size-4 shrink-0" />}
           </button>

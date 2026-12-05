@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseGs1, gs1Date, sameBarcode } from './gs1'
 import { adjustQuantity, OpError, saveLayout, saveProduct, transfer, updateStock, setLocationArchived } from './ops'
+import { createTrainingData } from './training'
 import { itemsAt, layoutOf, lotsAt, lowStock, matchLot, onHand } from './queries'
 import { resolveScan } from './scan'
 import { createSeed } from './seed'
@@ -91,11 +92,27 @@ describe('acceptance: bulk transfer by bin barcode', () => {
     expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-zofran', qty: 5 }], itemIds: [] })).toThrow(/individually/)
   })
 
-  it('fire medics cannot transfer at all (they request through daily checkoffs)', () => {
-    const s = createSeed()
-    for (const who of [MEDIC, 'emp-emt'])
-      for (const from of ['loc-main', 'loc-st1', 'loc-m101'])
-        expect(() => transfer(s, { requestId: rid(), employeeId: who, fromLocationId: from, toLocationId: from === 'loc-m102' ? 'loc-m101' : 'loc-m102', bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/permission/)
+  it('fire medics may only transfer from a station closet to a MICU (to fill MICU requests)', () => {
+    let s = transfer(createSeed(), { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-st1', bulk: [{ productId: 'prod-iv16', qty: 10 }], itemIds: [] })
+    s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-iv16', qty: 3 }], itemIds: [] })
+    for (const who of [MEDIC, 'emp-emt']) {
+      for (const [from, to] of [['loc-main', 'loc-m101'], ['loc-st1', 'loc-st2'], ['loc-st1', 'loc-main'], ['loc-m102', 'loc-m101'], ['loc-m102', 'loc-st1']])
+        expect(() => transfer(s, { requestId: rid(), employeeId: who, fromLocationId: from, toLocationId: to, bulk: [{ productId: 'prod-iv16', qty: 1 }], itemIds: [] })).toThrow(/station closet to a MICU/)
+      s = transfer(s, { requestId: rid(), employeeId: who, fromLocationId: 'loc-st1', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-iv16', qty: 2 }], itemIds: [] })
+    }
+    expect([onHand(s, 'loc-st1', 'prod-iv16'), onHand(s, 'loc-m101', 'prod-iv16')]).toEqual([6, 4])
+  })
+
+  it('fire medics can complete a MICU request after transferring, but not cancel it or fill station restocks', () => {
+    let s = createTrainingData()
+    const unitReq = s.replenishments.find((r) => r.status === 'open' && r.locationId === 'loc-m101')!
+    const stationReq = s.replenishments.find((r) => r.status === 'open' && r.locationId === 'loc-st1')!
+    expect(() => setReplenishmentStatus(s, MEDIC, unitReq.id, 'filled')).toThrow(/Transfer the supplies first/)
+    expect(() => setReplenishmentStatus(s, MEDIC, unitReq.id, 'cancelled')).toThrow(/permission/)
+    expect(() => setReplenishmentStatus(s, MEDIC, stationReq.id, 'filled')).toThrow(/permission/)
+    s = transfer(s, { requestId: rid(), employeeId: MEDIC, fromLocationId: 'loc-st1', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-nc', qty: 3 }], itemIds: [], replenishmentId: unitReq.id })
+    s = setReplenishmentStatus(s, MEDIC, unitReq.id, 'filled')
+    expect(s.replenishments.find((r) => r.id === unitReq.id)!.status).toBe('filled')
   })
 
   it('only supply managers/admins can transfer out of the Main Closet', () => {
@@ -322,7 +339,8 @@ describe('daily checkoffs', () => {
     expect(r).toMatchObject({ locationId: 'loc-m101', sourceLocationId: 'loc-st1', status: 'open', lines: [{ productId: 'prod-nc', qty: 3 }] })
     expect(s.replenishments.filter((x) => x.checkoffId === 'c1')).toHaveLength(1) // one request per checkoff
     expect(onHand(s, 'loc-m101', 'prod-nc')).toBe(2) // a checkoff never silently changes inventory
-    expect(() => setReplenishmentStatus(s, MEDIC, r.id, 'filled')).toThrow(/permission/)
+    expect(() => setReplenishmentStatus(s, MEDIC, r.id, 'filled')).toThrow(/Transfer the supplies first/) // medics may fill MICU requests, but only after the transfer
+    expect(() => setReplenishmentStatus(s, MEDIC, r.id, 'cancelled')).toThrow(/permission/)
     expect(() => setReplenishmentStatus(s, SUPPLY, r.id, 'filled')).toThrow(/Transfer the supplies first/)
     expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-nc', qty: 3 }], itemIds: [], replenishmentId: r.id })).toThrow(/for M101/)
     s = transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-nc', qty: 3 }], itemIds: [], replenishmentId: r.id })

@@ -3,6 +3,7 @@ import type { Role } from './types'
 export type Permission =
   | 'inventory.transfer'
   | 'inventory.transfer_restricted' // transfer out of restricted stockrooms (Main Closet)
+  | 'inventory.fill_unit' // transfer station closet → MICU and complete that unit's supply request (owner decision 2026-12-06)
   | 'inventory.adjust'
   | 'inventory.count' // manual count of any supply closet (Main Inventory, Station 1, Station 2)
   | 'inventory.receive'
@@ -21,10 +22,11 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   admin: ['inventory.transfer', 'inventory.transfer_restricted', 'inventory.receive', 'checkoff.perform', 'replenishment.manage', 'inventory.adjust', 'inventory.count', 'layout.edit', 'catalog.edit', 'locations.manage', 'employees.manage', 'data.reset'],
   supply_manager: ['inventory.transfer', 'inventory.transfer_restricted', 'inventory.receive', 'checkoff.perform', 'replenishment.manage', 'inventory.adjust', 'inventory.count', 'layout.edit', 'catalog.edit'],
   supervisor: ['inventory.transfer', 'checkoff.perform', 'inventory.adjust', 'inventory.count', 'layout.edit'],
-  // Fire medics don't transfer; they request supplies through the daily checkoff (owner decision 2026-12-05).
+  // Fire medics request supplies through the daily checkoff (owner decision 2026-12-05).
   // They may correct supply closet counts (all closets incl. Main Inventory) with a manual count (owner decision 2026-12-05).
-  paramedic: ['checkoff.perform', 'inventory.count'],
-  emt: ['checkoff.perform', 'inventory.count'],
+  // They may fill MICU supply requests: transfer from a station closet to a MICU (owner decision 2026-12-06).
+  paramedic: ['checkoff.perform', 'inventory.count', 'inventory.fill_unit'],
+  emt: ['checkoff.perform', 'inventory.count', 'inventory.fill_unit'],
   auditor: [],
 }
 

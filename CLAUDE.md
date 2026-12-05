@@ -19,7 +19,9 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
   restricted stockroom (only supply managers/admins transfer out); login = role drop-down
   (Administrator / FTO / Firefighter-Paramedic, `pages/Login.tsx`), real accounts later;
-  Firefighter / Paramedics cannot transfer — they only request through daily checkoffs, but
+  Firefighter / Paramedics request through daily checkoffs and may transfer ONLY station closet → MICU
+  to fill those requests (`inventory.fill_unit`, `canTransferFrom(s, emp, from, to)`; they can Mark filled a MICU
+  request after its transfer, never Cancel, never touch station→Main restocks), and
   they may do a Manual count of ANY supply closet incl. Main Inventory (`manualCount`, `pages/ManualCount.tsx`; meds only go down);
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a

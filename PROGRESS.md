@@ -193,6 +193,11 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - Review is locked until every vial is scanned. The scanned lot/expiration is saved on the vial (`vialChecks` in `ops.transfer`, audit `item.verified`), so the 3-month list and red/yellow rules use the real date.
 - Unfinished: real camera reads depend on the vial's printed code; tested here with simulated scans.
 
+## Medics fill MICU requests (2026-12-06) ✅
+- Firefighter / Paramedics can transfer from Station 1 / Station 2 to a MICU (not from Main Inventory, not between closets or units).
+- On Checkoffs → Supply requests they see **Transfer from Station N** on MICU requests and **Mark filled** after the transfer; Cancel stays with supply managers / admins.
+- To do in the Supabase phase: add `inventory.fill_unit` to the database rules (`supabase/migrations`), which are not deployed yet.
+
 ## Phase 3
 - [ ] Proposed POs from replenishment requests, approvals, export (Bound Tree integration only with real access)
 - [ ] Narcotics module (demo only), dual authentication

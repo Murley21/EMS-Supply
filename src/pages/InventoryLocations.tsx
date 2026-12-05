@@ -43,7 +43,7 @@ function rows(db: DbState, locationId: ID) {
 
 export default function InventoryHome() {
   const db = useDb()
-  const canTransfer = useCan('inventory.transfer')
+  const canTransfer = [useCan('inventory.transfer'), useCan('inventory.fill_unit')].some(Boolean)
   const [tab, setTab] = useTab<'inventory' | 'requests'>('inventory', 'inventory')
   const openCount = db.replenishments.filter((r) => r.status === 'open').length
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)

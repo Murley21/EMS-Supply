@@ -14,10 +14,23 @@ import { newId, newItemUid } from './util'
 
 export class OpError extends Error {}
 
-/** Can this employee transfer out of this location? */
-export function canTransferFrom(s: DbState, employeeId: ID, loc: Location): boolean {
+/**
+ * Can this employee transfer out of this location (optionally: to this destination)?
+ * Firefighter / Paramedics may only move supplies from a station closet to a MICU.
+ */
+export function canTransferFrom(s: DbState, employeeId: ID, loc: Location, to?: Location): boolean {
   const e = s.employees.find((x) => x.id === employeeId)
-  return !!e && can(e.role, 'inventory.transfer') && (!loc.restricted || can(e.role, 'inventory.transfer_restricted'))
+  if (!e) return false
+  if (can(e.role, 'inventory.transfer')) return !loc.restricted || can(e.role, 'inventory.transfer_restricted')
+  return can(e.role, 'inventory.fill_unit') && loc.kind === 'closet' && !loc.restricted && (!to || to.kind === 'ambulance')
+}
+
+/** Can this employee mark this request filled / cancel it? */
+export function canCloseRequest(s: DbState, employeeId: ID, r: { locationId: ID }, status: 'filled' | 'cancelled'): boolean {
+  const e = s.employees.find((x) => x.id === employeeId)
+  if (!e) return false
+  if (can(e.role, 'replenishment.manage')) return true
+  return status === 'filled' && can(e.role, 'inventory.fill_unit') && s.locations.find((l) => l.id === r.locationId)?.kind === 'ambulance'
 }
 
 function actor(s: DbState, employeeId: ID, perm?: Permission): Employee {
@@ -75,11 +88,15 @@ export interface TransferInput {
 
 export function transfer(prev: DbState, inp: TransferInput): DbState {
   const s = structuredClone(prev)
-  actor(s, inp.employeeId, 'inventory.transfer')
+  actor(s, inp.employeeId)
   if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('This transfer was already completed.')
   const from = activeLoc(s, inp.fromLocationId)
   const to = activeLoc(s, inp.toLocationId)
-  if (!canTransferFrom(s, inp.employeeId, from)) throw new OpError(`Only supply managers and administrators can transfer out of ${from.name}.`)
+  if (!canTransferFrom(s, inp.employeeId, from, to)) {
+    const e = s.employees.find((x) => x.id === inp.employeeId)!
+    if (!can(e.role, 'inventory.transfer') && !can(e.role, 'inventory.fill_unit')) throw new OpError('You do not have permission to do that.')
+    throw new OpError(can(e.role, 'inventory.transfer') ? `Only supply managers and administrators can transfer out of ${from.name}.` : 'Firefighter / Paramedics can only transfer from a station closet to a MICU.')
+  }
   if (from.id === to.id) throw new OpError('Origin and destination must be different.')
 
   // Merge duplicate bulk lines for the same product
@@ -561,9 +578,10 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
 
 export function setReplenishmentStatus(prev: DbState, employeeId: ID, id: ID, status: 'filled' | 'cancelled', note = ''): DbState {
   const s = structuredClone(prev)
-  actor(s, employeeId, 'replenishment.manage')
+  actor(s, employeeId)
   const r = s.replenishments.find((x) => x.id === id)
   if (!r) throw new OpError('Request not found.')
+  if (!canCloseRequest(s, employeeId, r, status)) throw new OpError('You do not have permission to do that.')
   if (r.status !== 'open') throw new OpError('This request is already closed.')
   if (status === 'filled' && !r.transferIds?.length) throw new OpError('Transfer the supplies first — a request can only be marked filled after its transfer is recorded.')
   Object.assign(r, { status, closedAt: new Date().toISOString(), closedBy: employeeId, note: note.trim() })
