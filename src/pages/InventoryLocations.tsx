@@ -7,7 +7,7 @@ import { daysUntil } from '../domain/util'
 import { go } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, inputCls, PageHeader } from '../ui/kit'
 import { StockDetail } from './StockDetail'
-import { SoonestExp } from '../ui/SoonestExp'
+import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { setTransferPreset } from './Transfers'
 
 /** The three supply-room sections shown on the Inventory page (owner decision 2026-12-04). */
@@ -110,7 +110,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                       Min {r.st.min} · Max {r.st.max}
                       {r.low && <Badge tone="amber">Low</Badge>}
                       {r.st.max > 0 && r.qty > r.st.max && <Badge tone="blue">Over par +{r.qty - r.st.max}</Badge>}
-                      {r.p.tracking === 'individual' && <SoonestExp locationId={locationId} productId={r.p.id} />}
+                      {r.p.tracking === 'individual' && <ExpiringSoon locationId={locationId} productId={r.p.id} />}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">

@@ -435,15 +435,20 @@ describe('manual count (fire medics fix Station closet discrepancies)', () => {
   })
 })
 
-import { soonestExpiration } from './queries'
+import { expiringSoon } from './queries'
+import { addDays, addMonths } from './util'
 
-describe('soonest medication expiration', () => {
-  it('shows only the soonest date and how many vials expire that day', () => {
-    const s = createSeed()
-    const e = soonestExpiration(s, 'loc-main', 'prod-zofran')!
-    const units = itemsAt(s, 'loc-main', 'prod-zofran')
-    expect(e.date).toBe(units[0].expiration)
-    expect(e.qty).toBe(15) // the 25-day lot, not the 300-day lot
-    expect(soonestExpiration(s, 'loc-m101', 'prod-zofran')).toBeNull()
+describe('medication expirations within 3 months', () => {
+  it('lists each date within 3 months with its vial count, soonest first', () => {
+    const today = '2026-10-01'
+    let s = createSeed(today)
+    const mk = (exp: string) => ({ ...s.items[0], id: `t-${Math.random()}`, uid: `T${Math.random()}`, locationId: 'loc-st1', productId: 'prod-zofran', status: 'in_stock' as const, expiration: exp })
+    s = { ...s, items: [...s.items, mk('2026-10-27'), mk('2026-11-27'), mk('2026-12-27'), mk('2026-12-27'), mk('2027-02-01')] }
+    expect(expiringSoon(s, 'loc-st1', 'prod-zofran', today)).toEqual([
+      { date: '2026-10-27', qty: 1 }, { date: '2026-11-27', qty: 1 }, { date: '2026-12-27', qty: 2 },
+    ])
+    expect(expiringSoon(s, 'loc-m101', 'prod-zofran', today)).toEqual([])
+    expect(addMonths('2026-11-30', 3)).toBe('2027-02-28')
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   })
 })

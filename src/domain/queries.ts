@@ -1,5 +1,5 @@
 import type { DbState, ID, Item, Location, Product, Section, Stock } from './types'
-import { daysUntil } from './util'
+import { addMonths, daysUntil, todayLocal } from './util'
 
 export const activeLocations = (s: DbState): Location[] =>
   s.locations.filter((l) => !l.archived).sort((a, b) => a.sort - b.sort)
@@ -14,14 +14,20 @@ export function itemsAt(s: DbState, locationId: ID, productId?: ID): Item[] {
 }
 
 /**
- * Soonest expiration of a medication at a location, and how many vials expire on that date
- * (owner decision 2026-12-05: only the soonest date matters, e.g. 2 × 10/27, not the 4 × 10/28).
+ * Medication expiration dates at a location that fall within the next 3 months (or already
+ * passed), soonest first, with how many vials expire on each date. Later dates are not listed
+ * (owner decision 2026-12-05).
  */
-export function soonestExpiration(s: DbState, locationId: ID, productId: ID): { date: string; qty: number } | null {
-  const units = itemsAt(s, locationId, productId)
-  if (!units.length) return null
-  const date = units[0].expiration
-  return { date, qty: units.filter((u) => u.expiration === date).length }
+export function expiringSoon(s: DbState, locationId: ID, productId: ID, today = todayLocal()): { date: string; qty: number }[] {
+  const cutoff = addMonths(today, 3)
+  const out: { date: string; qty: number }[] = []
+  for (const u of itemsAt(s, locationId, productId)) {
+    if (u.expiration > cutoff) break
+    const last = out.at(-1)
+    if (last?.date === u.expiration) last.qty++
+    else out.push({ date: u.expiration, qty: 1 })
+  }
+  return out
 }
 
 /** Quantity on hand for one product at one location. */

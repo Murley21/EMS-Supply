@@ -31,6 +31,14 @@ export function addDays(iso: string, n: number): string {
   return dt.toISOString().slice(0, 10)
 }
 
+/** Same day n calendar months later (clamped to month end), YYYY-MM-DD. */
+export function addMonths(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate()
+  const t = new Date(Date.UTC(y, m - 1 + n, Math.min(d, last)))
+  return t.toISOString().slice(0, 10)
+}
+
 export function fmtDate(iso: string): string {
   if (!iso) return '—'
   const [y, m, d] = iso.split('-').map(Number)

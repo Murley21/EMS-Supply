@@ -5,7 +5,7 @@ import { canTransferFrom } from '../domain/ops'
 import { activeLocations, locationById, lotsAt, onHand, productById } from '../domain/queries'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
 import { daysUntil, fmtDateTime } from '../domain/util'
-import { SoonestExp } from '../ui/SoonestExp'
+import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { go } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
 import { setTransferPreset } from './Transfers'
@@ -306,7 +306,7 @@ function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locat
         </div>
       )}
 
-      {lots.length > 0 && <div className="mt-2"><SoonestExp locationId={locationId} productId={p.id} /></div>}
+      {lots.length > 0 && <div className="mt-2"><ExpiringSoon locationId={locationId} productId={p.id} /></div>}
 
       {line.mode === 'confirm' && (
         <div className="mt-2 flex gap-2">
