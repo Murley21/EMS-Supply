@@ -30,6 +30,7 @@ function Overview() {
   const canPerform = useCan('checkoff.perform')
   const [config, setConfig] = useState<Location | null>(null)
   const [view, setView] = useState<Checkoff | null>(null)
+  const [issuesOf, setIssuesOf] = useState<Checkoff | null>(null)
   // Units only — no tabs, no supply-closet toggle, no history list (owner request 2026-12-06).
   // Supply requests live under Inventory → Supply requests.
   const locs = activeLocations(db).filter((l) => l.kind === 'ambulance')
@@ -52,7 +53,9 @@ function Overview() {
                     <div className="text-xl font-bold">{l.name}</div>
                     <div className="text-sm text-slate-500">{items} supplies</div>
                   </div>
-                  {d ? <Badge tone={issues ? 'amber' : 'green'}>{issues ? `Done · ${issues} issue${issues > 1 ? 's' : ''}` : 'Done'}</Badge> : <Badge tone="red">Not done today</Badge>}
+                  {d ? (issues
+                    ? <button onClick={() => setIssuesOf(d)} aria-label={`Show ${issues} issue${issues > 1 ? 's' : ''}`} className="rounded-full focus-visible:outline-2 focus-visible:outline-red-600"><Badge tone="amber" className="cursor-pointer underline decoration-dotted underline-offset-2">Done · {issues} issue{issues > 1 ? 's' : ''} ⓘ</Badge></button>
+                    : <Badge tone="green">Done</Badge>) : <Badge tone="red">Not done today</Badge>}
                 </div>
                 {d && <button className="mt-2 text-left text-sm text-slate-500 underline" onClick={() => setView(d)}>By {d.signature} at {fmtDateTime(d.completedAt)}</button>}
                 <UnitRequest locationId={l.id} />
@@ -68,7 +71,40 @@ function Overview() {
 
       {config && <ConfigModal location={config} onClose={() => setConfig(null)} />}
       {view && <CheckoffDetail c={view} onClose={() => setView(null)} />}
+      {issuesOf && <IssuesBubble c={issuesOf} onClose={() => setIssuesOf(null)} />}
     </div>
+  )
+}
+
+/** Tapping "Done · N issues" pops up what the issues were (owner request 2026-12-06). */
+function IssuesBubble({ c, onClose }: { c: Checkoff; onClose: () => void }) {
+  const db = useDb()
+  const lines = c.lines.filter((l) => l.status !== 'ok')
+  const equip = c.equipment.filter((e) => !e.ok)
+  const n = lines.length + equip.length
+  const detail = (l: CheckoffLine) => {
+    if (l.mode === 'confirm') return l.found ? 'Present' : 'Not present'
+    if (l.found < 0) return `0 found, ${-l.found} extra requested`
+    return `${l.found} found${l.expected ? ` (par ${l.expected})` : ''}`
+  }
+  return (
+    <Modal center open onClose={onClose} title={`${locationById(db, c.locationId)?.name}: ${n} issue${n > 1 ? 's' : ''}`} footer={<Button onClick={onClose}>Close</Button>}>
+      <ul className="space-y-2">
+        {lines.map((l) => (
+          <li key={l.productId} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <div className="flex items-start justify-between gap-2"><b>{productById(db, l.productId)?.name}</b><Badge tone={STATUS[l.status].tone}>{STATUS[l.status].label}</Badge></div>
+            <div className="text-sm text-slate-500">{detail(l)}{l.note && ` · ${l.note}`}</div>
+          </li>
+        ))}
+        {equip.map((e) => (
+          <li key={e.name} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <div className="flex items-start justify-between gap-2"><b>{e.name}</b><Badge tone="red">Problem</Badge></div>
+            {e.note && <div className="text-sm text-slate-500">{e.note}</div>}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-slate-500">Checked by {c.signature} · {fmtDateTime(c.completedAt)}</p>
+    </Modal>
   )
 }
 

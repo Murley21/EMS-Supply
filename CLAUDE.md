@@ -43,7 +43,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Daily Checkoffs = MICU cards only (no tabs,
-  no supply-closet toggle, no history list); each MICU's open request shows ON ITS CARD (`UnitRequest`).
+  no supply-closet toggle, no history list); each MICU's open request shows ON ITS CARD (`UnitRequest`);
+  tapping "Done · N issues" pops up the issues (`IssuesBubble`).
   Inventory → Supply requests lists ONLY closet requests (station ↔ Main); medics get no tabs there. Never list a request in both places. Tabs are the prominent control (big, active = solid red);
   secondary actions like "Transfer supplies" are small ghost buttons under them.
 - TRAINING MODE (temporary): `api.signInAs` replaces all data with `createTrainingData()` on every

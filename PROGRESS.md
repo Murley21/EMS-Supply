@@ -208,6 +208,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - Review transfer and Transfer complete are centered on the screen.
 - Fixed duplicate supply requests: "Check again" on a MICU used to add a second request. Now each MICU has one open request, updated by the newest checkoff (closed if nothing is needed).
 - MICU supply requests now show only on that unit's Daily Checkoffs card (Transfer from Station / Mark filled there). Inventory → Supply requests shows only station ↔ Main Inventory restocks — no more duplicate. Medics don't get the tabs on Inventory.
+- Daily Checkoffs: tap "Done · N issues" to see a pop-up listing each issue (item, what was wrong, count vs par, notes, equipment problems).
 - Back button is now a solid red button (bigger, easier to hit) on every screen.
 
 ## Phase 3

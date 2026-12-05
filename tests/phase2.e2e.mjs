@@ -176,6 +176,11 @@ check('Checklist followed layout and scored lines', c.lines.length === 5 && c.eq
 const rq = s.replenishments[0]
 check('One supply request from Station 1: supplies to par 5, drugs to par 2, nasal cannula 7 (count −2)', s.replenishments.length === 1 && rq.sourceLocationId === 'loc-st1' && rq.lines.find((l) => l.productId === 'prod-epi')?.qty === 2 && rq.lines.find((l) => l.productId === 'prod-zofran')?.qty === 2 && rq.lines.find((l) => l.productId === 'prod-iv18')?.qty === 5 && rq.lines.find((l) => l.productId === 'prod-nc')?.qty === 7 && !rq.lines.some((l) => l.productId === 'prod-iv16'), JSON.stringify(rq?.lines))
 check('M101 shows done today', (await m101.getByText(/^Done/).count()) === 1)
+await m101.getByRole('button', { name: /Show \d+ issues?/ }).click()
+const bubble = await page.getByRole('dialog').innerText()
+check('Tapping the issues badge pops up what the issues were', bubble.includes('Epinephrine') && bubble.includes('Expired / expiring'))
+await page.screenshot({ path: `${shots}/15b-issues-bubble.png` })
+await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click()
 
 // supply manager fills the request
 await asUser('emp-supply')
