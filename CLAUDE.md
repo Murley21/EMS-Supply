@@ -24,7 +24,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count);
-  NO scanning on checkoffs (scan only for transfers/receiving); demo MICU par: supplies 5, drugs 2; drugs list each expiration date within 3 months + qty
+  NO scanning on checkoffs; on transfers most supplies are picked from a list
+  ("Add supplies"), only drugs are scanned ("Scan drugs"); demo MICU par: supplies 5, drugs 2; drugs list each expiration date within 3 months + qty
   (red expired or ≤2 days left, yellow ≤1 month, plain 1–3 months; `expiringSoon` in queries.ts, `ui/ExpiringSoon.tsx`); checkoffs request replacement
   1 day before expiration (`needsReplacing`/`REPLACE_DAYS_BEFORE` in checkoff.ts);
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.

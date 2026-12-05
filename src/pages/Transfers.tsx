@@ -156,7 +156,7 @@ export default function TransfersPage() {
           <div className="my-5" />
           <LocPicker label="2. To" locs={locs} value={to} disabled={from} onChange={setTo} />
           <Button variant="primary" size="lg" className="mt-6 w-full" disabled={!from || !to} onClick={() => { reset(); setStep('scan') }}>
-            Start scanning <Icon name="chevron" />
+            Continue <Icon name="chevron" />
           </Button>
         </Card>
         <History />
@@ -172,13 +172,13 @@ export default function TransfersPage() {
     <div>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-2">{fromLoc?.name} <Icon name="chevron" className="size-6 text-slate-400" /> {toLoc?.name}</span>}
-        subtitle="3. Scan supplies: scan the bin or the manufacturer barcode, then choose a quantity. Medications: confirm the lot."
+        subtitle="3. Add supplies from the list and choose how many. Drugs: scan the vial barcode and confirm the lot."
         back={() => (count ? setDiscard(true) : setStep('pick'))}
       />
 
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-        <Button variant="primary" size="lg" icon="scan" className="min-h-20 text-xl" onClick={() => setScanOpen(true)}>Scan item</Button>
-        <Button size="lg" icon="box" onClick={() => setPickOpen(true)}>Add without scanning</Button>
+        <Button variant="primary" size="lg" icon="box" className="min-h-20 text-xl" onClick={() => setPickOpen(true)}>Add supplies</Button>
+        <Button size="lg" icon="scan" onClick={() => setScanOpen(true)}>Scan drugs</Button>
       </div>
 
       <Card className="mt-4">
@@ -186,7 +186,7 @@ export default function TransfersPage() {
           <h2 className="font-bold">Transfer list</h2>
           <span className="text-sm text-slate-500">{count} units · {lines} products</span>
         </div>
-        {count === 0 ? <Empty icon="scan" title="Nothing scanned yet">Press Scan item and scan a bin barcode or the barcode on a vial.</Empty> : (
+        {count === 0 ? <Empty icon="box" title="Nothing added yet">Press Add supplies to pick from the list. For drugs, press Scan drugs and scan the vial.</Empty> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {Object.entries(bulk).map(([pid, q]) => (
               <li key={pid} className="flex items-center gap-3 px-4 py-3">

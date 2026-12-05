@@ -132,8 +132,8 @@ await page.getByRole('button', { name: 'Close' }).click()
 // 10-15. transfer 5 catheters + one Zofran vial to M101
 await page.getByRole('button', { name: 'Transfer from here' }).click()
 await page.locator('main button', { hasText: 'M101' }).nth(1).click()
-await page.getByRole('button', { name: /Start scanning/ }).click()
-await page.getByRole('button', { name: 'Scan item' }).click()
+await page.getByRole('button', { name: /Continue/ }).click()
+await page.getByRole('button', { name: 'Scan drugs' }).click()
 await page.getByRole('button', { name: 'Simulate' }).click()
 await page.getByRole('button', { name: /Bin: 16g IV catheter/ }).click()
 await page.getByText('Quantity to transfer').waitFor()
@@ -175,7 +175,7 @@ check('14-16. One Zofran vial moved with its lot and expiration', moved.length =
 
 // 17b. same vial cannot be transferred again from Main Closet
 await page.getByRole('button', { name: /Another Main Closet/ }).click()
-await page.getByRole('button', { name: 'Scan item' }).click()
+await page.getByRole('button', { name: 'Scan drugs' }).click()
 await page.getByPlaceholder('Scan or type a barcode…').fill(zofranUid)
 await page.keyboard.press('Enter')
 await page.getByText(`${zofranUid} is at M101`).waitFor()

@@ -110,6 +110,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   Exp Dec 27 × 2". Red = expired or 2 days or less left (e.g. a 02/28/2028 date turns red 02/26/2028), yellow = within 1 month, no colour = 1–3 months.
   Dates further out are not listed. On a daily checkoff, a vial is asked to be replaced 1 day
   before its expiration date (expires tomorrow, today, or already expired; `REPLACE_DAYS_BEFORE`). Each vial's lot/expiration is still stored behind the scenes.
+- [x] **Transfers built around picking, not scanning** (owner, 2026-12-05): "Start scanning" is now
+  **Continue**; on the next screen the big button is **Add supplies** (pick from list + quantity),
+  with **Scan drugs** beside it — only drugs normally get scanned.
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).
