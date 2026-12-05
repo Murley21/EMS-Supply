@@ -5,6 +5,7 @@ import type { Item, Stock } from '../domain/types'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
 import { Badge, Button, done, Field, inputCls, Modal, toast } from '../ui/kit'
 import { QrCode } from '../ui/QrCode'
+import { isStationCloset } from '../domain/schedule'
 import { Scanner, sourceLabel } from '../ui/Scanner'
 
 export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: () => void }) {
@@ -47,10 +48,10 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Reorder at" hint="Shows Low below this"><input inputMode="numeric" className={inputCls} value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>
+          {!isStationCloset(loc) && <Field label="Reorder at" hint="Shows Low below this"><input inputMode="numeric" className={inputCls} value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>}
           <Field label="Par" hint="Fill back up to this"><input inputMode="numeric" className={inputCls} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>
           <div className="flex items-end">
-            <Button className="w-full" disabled={!canCatalog || (String(st.min) === min && String(st.max) === max)} onClick={() => done(api.updateStock(st.id, { min: Number(min), max: Number(max) }), 'Reorder / par saved')}>Save reorder / par</Button>
+            <Button className="w-full" disabled={!canCatalog || (String(st.min) === min && String(st.max) === max)} onClick={() => done(api.updateStock(st.id, { min: Number(min), max: Number(max) }), 'Saved')}>{isStationCloset(loc) ? 'Save par' : 'Save reorder / par'}</Button>
           </div>
         </div>
 

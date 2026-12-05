@@ -217,7 +217,10 @@ export function manualCount(prev: DbState, inp: ManualCountInput): DbState {
     tx(diff, gone.map((it) => it.id))
     changed++
   }
-  if (changed === 0) throw new OpError('No counts changed.')
+  if (changed === 0) {
+    // Everything matched: record that the count was done (clears a scheduled "count due").
+    s.transactions.push({ id: newId(), requestId: inp.requestId, type: 'adjust', at, employeeId: inp.employeeId, fromLocationId: loc.id, toLocationId: null, lines: [], reason: 'Manual count' })
+  }
   return s
 }
 

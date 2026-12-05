@@ -1,0 +1,52 @@
+import { api, useCan, useDb, useMe } from '../api/store'
+import { canTransferFrom } from '../domain/ops'
+import { locationById, productById } from '../domain/queries'
+import { SYSTEM_ID } from '../domain/schedule'
+import type { ID, Replenishment } from '../domain/types'
+import { fmtDateTime } from '../domain/util'
+import { go } from '../router'
+import { Badge, Button, Card, done } from '../ui/kit'
+import { closetLabel } from './InventoryLocations'
+import { setTransferPreset } from './Transfers'
+
+/**
+ * Open supply requests: from finished checkoffs (unit → closet) and from scheduled
+ * restocks (station closet → Main Inventory). `filter` narrows the list.
+ */
+export function OpenRequests({ filter, title = 'Open supply requests', empty }: { filter?: (r: Replenishment) => boolean; title?: string; empty: string }) {
+  const db = useDb()
+  const me = useMe()
+  const canManage = useCan('replenishment.manage')
+  const open = db.replenishments.filter((r) => r.status === 'open' && (!filter || filter(r)))
+  const who = (id: ID) => (id === SYSTEM_ID ? 'Automatic schedule' : db.employees.find((e) => e.id === id)?.name ?? '?')
+  return (
+    <Card>
+      <h2 className="border-b border-slate-200 px-4 py-3 text-lg font-bold dark:border-slate-800">{title} ({open.length})</h2>
+      {open.length === 0 ? <p className="px-4 py-4 text-slate-500">{empty}</p> : (
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {open.map((r) => {
+            const l = locationById(db, r.locationId)
+            const src = locationById(db, r.sourceLocationId ?? 'loc-main')
+            return (
+              <li key={r.id} className="px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold">{closetLabel(db, r.locationId)} <span className="font-normal text-slate-500">requests from</span> {closetLabel(db, r.sourceLocationId)} {r.checkoffId === null && <Badge tone="blue">{r.note || 'Restock'}</Badge>}</div>
+                  <div className="text-sm text-slate-500">{who(r.employeeId)} · {fmtDateTime(r.createdAt)}</div>
+                </div>
+                {r.lines.length === 0 ? <p className="mt-1 text-sm text-slate-500">Already back at par — nothing needed now.</p>
+                  : <ul className="mt-1 text-sm">{r.lines.map((x) => <li key={x.productId}><b className="num">{x.qty}</b> × {productById(db, x.productId)?.name}</li>)}</ul>}
+                {canManage && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {src && l && canTransferFrom(db, me.id, src) && <Button size="sm" variant="primary" icon="swap" onClick={() => { setTransferPreset(src.id, l.id); go('transfers') }}>Transfer from {closetLabel(db, src.id)}</Button>}
+                    <Button size="sm" variant="success" icon="check" onClick={() => done(api.setReplenishmentStatus(r.id, 'filled'), 'Marked as filled')}>Mark filled</Button>
+                    <Button size="sm" variant="ghost" onClick={() => done(api.setReplenishmentStatus(r.id, 'cancelled'), 'Request cancelled')}>Cancel request</Button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Card>
+  )
+}

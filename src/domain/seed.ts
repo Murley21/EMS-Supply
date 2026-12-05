@@ -59,7 +59,8 @@ export function applyDemoPar(s: DbState): DbState {
 }
 
 /** Demo reorder point / par for the Station 1 and Station 2 supply closets (owner request 2026-12-05). */
-export const DEMO_STATION = { supply: { reorder: 10, par: 20 }, drug: { reorder: 3, par: 6 } }
+// Station closets have NO reorder number: every scheduled restock brings them back up to par (owner 2026-12-05).
+export const DEMO_STATION = { supply: { reorder: 0, par: 20 }, drug: { reorder: 0, par: 6 } }
 
 /**
  * Stocks every product at Station 1 / Station 2 and gives it a demo reorder point and par.
@@ -74,7 +75,7 @@ export function applyDemoStationPar(s: DbState): DbState {
         st = { id: `st-${loc.id}-${p.id}`, locationId: loc.id, productId: p.id, sectionId: null, sort: sorts.length ? Math.max(...sorts) + 1 : 0, qty: 0, min: 0, max: 0, binBarcode: '', checkMode: defaultCheckMode(p) }
         s.stock.push(st)
       }
-      if (st.min === 0 && st.max === 0) {
+      if (st.max === 0) {
         const d = p.tracking === 'individual' ? DEMO_STATION.drug : DEMO_STATION.supply
         st.min = d.reorder
         st.max = d.par
@@ -167,7 +168,7 @@ export function createSeed(today = todayLocal()): DbState {
     transactions: [],
     checkoffs: [],
     replenishments: [],
-    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive', 'demo-station-par'],
+    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive', 'demo-station-par', 'station-no-reorder'],
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
   }))
 }

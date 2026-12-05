@@ -3,10 +3,12 @@ import { api, useCan, useDb, useMe } from '../api/store'
 import { canManualCount, canTransferFrom } from '../domain/ops'
 import { itemsAt, locationById, onHand, productById } from '../domain/queries'
 import type { DbState, ID, Location, Stock } from '../domain/types'
-import { daysUntil } from '../domain/util'
+import { daysUntil, fmtDate } from '../domain/util'
+import { countDue, isStationCloset, MAIN_ID } from '../domain/schedule'
 import { go } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, inputCls, PageHeader } from '../ui/kit'
 import { StockDetail } from './StockDetail'
+import { OpenRequests } from './OpenRequests'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { setTransferPreset } from './Transfers'
 
@@ -21,6 +23,7 @@ export const SECTIONS: { id: ID; label: string }[] = [
 export const closetLabel = (db: DbState, id: ID | null) => SECTIONS.find((x) => x.id === id)?.label ?? (id ? locationById(db, id)?.name : undefined) ?? '—'
 
 function rows(db: DbState, locationId: ID) {
+  const station = isStationCloset(locationById(db, locationId)) // stations: par only, no reorder number
   return db.stock
     .filter((st) => st.locationId === locationId)
     .map((st) => {
@@ -29,7 +32,7 @@ function rows(db: DbState, locationId: ID) {
       const qty = onHand(db, locationId, p.id)
       const units = p.tracking === 'individual' ? itemsAt(db, locationId, p.id) : []
       const expired = units.filter((u) => daysUntil(u.expiration) < 0).length
-      const low = st.min > 0 && qty < st.min
+      const low = station ? st.max > 0 && qty < st.max : st.min > 0 && qty < st.min
       const need = st.max > qty ? st.max - qty : 0
       return { st, p, qty, expired, low, need }
     })
@@ -40,6 +43,8 @@ function rows(db: DbState, locationId: ID) {
 export default function InventoryHome() {
   const db = useDb()
   const canTransfer = useCan('inventory.transfer')
+  const canManage = useCan('replenishment.manage')
+  const hasRestock = db.replenishments.some((r) => r.status === 'open' && r.sourceLocationId === MAIN_ID && r.checkoffId === null)
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
   return (
     <div>
@@ -50,6 +55,9 @@ export default function InventoryHome() {
           const r = rows(db, s.id)
           const low = r.filter((x) => x.low).length
           const exp = r.reduce((a, x) => a + x.expired, 0)
+          const station = isStationCloset(s.loc)
+          const cDue = station ? countDue(db, s.id) : null
+          const restockOpen = db.replenishments.some((x) => x.status === 'open' && x.locationId === s.id && x.sourceLocationId === MAIN_ID && x.checkoffId === null)
           return (
             <button key={s.id} onClick={() => go(`inv-${s.id}`)} className="group rounded-2xl bg-white p-5 text-left ring-1 ring-slate-200 transition hover:shadow-md hover:ring-red-300 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-red-800">
               <div className="flex items-center gap-3">
@@ -59,13 +67,20 @@ export default function InventoryHome() {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
                 {r.length} supplies
-                {low > 0 && <Badge tone="amber">{low} low</Badge>}
+                {low > 0 && <Badge tone="amber">{low} {station ? 'below par' : 'low'}</Badge>}
                 {exp > 0 && <Badge tone="red">{exp} expired</Badge>}
+                {cDue && <Badge tone="violet">Count due</Badge>}
+                {restockOpen && <Badge tone="blue">Restock requested</Badge>}
               </div>
             </button>
           )
         })}
       </div>
+      {(canManage || hasRestock) && (
+        <div className="mt-6">
+          <OpenRequests title="Station restock requests" filter={(r) => r.sourceLocationId === MAIN_ID && r.checkoffId === null} empty="None open. Scheduled restocks are set in Administration → Scheduled restock." />
+        </div>
+      )}
     </div>
   )
 }
@@ -81,6 +96,8 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
   if (!loc) return <Empty title="Location not found" />
   const label = SECTIONS.find((s) => s.id === locationId)?.label ?? loc.name
   const all = rows(db, locationId)
+  const station = isStationCloset(loc as Location)
+  const cDue = station ? countDue(db, loc.id) : null
   const list = all.filter((r) => (!onlyLow || r.low || r.expired) && r.p.name.toLowerCase().includes(q.toLowerCase()))
   const notHere = onlyLow ? [] : db.products.filter((p) => !p.archived && !all.some((r) => r.p.id === p.id) && p.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
   return (
@@ -94,9 +111,15 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
           {canTransferFrom(db, me.id, loc as Location) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
         </>}
       />
+      {cDue && (
+        <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-violet-50 p-4 text-violet-900 dark:bg-violet-950/50 dark:text-violet-200">
+          <span><b>Manual count due</b> (scheduled {fmtDate(cDue)}). Count the closet and save, even if everything matches.</span>
+          {canManualCount(db, me.id, loc as Location) && <Button icon="check" onClick={() => go(`count-${loc.id}`)}>Count now</Button>}
+        </Card>
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className={`${inputCls} min-w-0 flex-1`} placeholder="Search supplies…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only low / expired</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> {station ? 'Only below par / expired' : 'Only low / expired'}</label>
       </div>
       <Card className="overflow-hidden">
         {list.length + notHere.length === 0 ? <Empty icon="box" title="Nothing matches">Clear the search or filter.</Empty> : (
@@ -107,8 +130,8 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{r.p.name}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
-                      Reorder {r.st.min} · Par {r.st.max}
-                      {r.low && <Badge tone="amber">Low</Badge>}
+                      {station ? `Par ${r.st.max}` : `Reorder ${r.st.min} · Par ${r.st.max}`}
+                      {r.low && <Badge tone="amber">{station ? 'Below par' : 'Low'}</Badge>}
                       {r.st.max > 0 && r.qty > r.st.max && <Badge tone="blue">Over par +{r.qty - r.st.max}</Badge>}
                       {r.p.tracking === 'individual' && <ExpiringSoon locationId={locationId} productId={r.p.id} />}
                     </span>

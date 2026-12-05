@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
+import * as schedule from '../domain/schedule'
+import { todayLocal } from '../domain/util'
 import { can, type Permission } from '../domain/permissions'
 import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
@@ -38,6 +40,8 @@ export async function initStore(b?: Backend) {
     state = upgrade(remote)
     emit()
   })
+  runDueSchedules()
+  setInterval(runDueSchedules, 60_000) // prototype: schedules run while the app is open (server job later)
   try {
     const u = localStorage.getItem(USER_KEY)
     if (u && state.employees.some((e) => e.id === u)) {
@@ -48,6 +52,13 @@ export async function initStore(b?: Backend) {
     /* ignore */
   }
   emit()
+}
+
+/** Turns due restock schedules into requests (no save when nothing is due). */
+function runDueSchedules() {
+  if (!state) return
+  const next = schedule.runSchedules(state, todayLocal())
+  if (next !== state) commit(next)
 }
 
 function commit(next: DbState) {
@@ -91,8 +102,12 @@ function upgrade(s: DbState): DbState {
     s.migrations.push('no-archive')
   }
   if (!s.migrations.includes('demo-station-par')) {
-    applyDemoStationPar(s) // Station 1 / 2 reorder + par (demo numbers)
+    applyDemoStationPar(s) // Station 1 / 2 par (demo numbers)
     s.migrations.push('demo-station-par')
+  }
+  if (!s.migrations.includes('station-no-reorder')) {
+    for (const st of s.stock) if (st.locationId === 'loc-st1' || st.locationId === 'loc-st2') st.min = 0 // stations: par only
+    s.migrations.push('station-no-reorder')
   }
   for (const r of s.replenishments ?? []) if (r.sourceLocationId === undefined) r.sourceLocationId = 'loc-main'
   s.checkoffs ??= []
@@ -171,5 +186,11 @@ export const api = {
   completeCheckoff: (inp: Omit<ops.CheckoffInput, 'employeeId'>) => run((s) => ops.completeCheckoff(s, { ...inp, employeeId: userId })),
   setReplenishmentStatus: (id: ID, status: 'filled' | 'cancelled', note?: string) => run((s) => ops.setReplenishmentStatus(s, userId, id, status, note)),
   setCheckMode: (stockId: ID, mode: CheckMode) => run((s) => ops.setCheckMode(s, userId, stockId, mode)),
+  saveRestockSettings: (next: Omit<schedule.RestockSettings, 'lastRestock'>) => {
+    const err = run((s) => schedule.saveRestockSettings(s, userId, next))
+    if (!err) runDueSchedules()
+    return err
+  },
+  requestRestockNow: (locationId: ID) => run((s) => schedule.requestRestockNow(s, userId, locationId)),
   saveEquipmentChecks: (locationId: ID, names: string[]) => run((s) => ops.saveEquipmentChecks(s, userId, locationId, names)),
 }

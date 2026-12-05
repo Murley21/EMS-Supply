@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, needsReplacing, suggestedQty, usable } from '../domain/checkoff'
-import { canTransferFrom } from '../domain/ops'
 import { activeLocations, locationById, lotsAt, onHand, productById } from '../domain/queries'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
 import { fmtDateTime } from '../domain/util'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { go } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
-import { setTransferPreset } from './Transfers'
 import { closetLabel, SECTIONS } from './InventoryLocations'
+import { OpenRequests } from './OpenRequests'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -27,17 +26,13 @@ export default function CheckoffsPage({ route }: { route: string }) {
 // ======================================================================= overview
 function Overview() {
   const db = useDb()
-  const me = useMe()
-  const canManage = useCan('replenishment.manage')
   const canConfig = useCan('layout.edit')
   const canPerform = useCan('checkoff.perform')
   const [showAll, setShowAll] = useState(false)
   const [config, setConfig] = useState<Location | null>(null)
   const [view, setView] = useState<Checkoff | null>(null)
   const locs = activeLocations(db).filter((l) => showAll || l.kind === 'ambulance')
-  const open = db.replenishments.filter((r) => r.status === 'open')
   const history = [...db.checkoffs].reverse().slice(0, 20)
-  const who = (id: ID) => db.employees.find((e) => e.id === id)?.name ?? '?'
 
   return (
     <div className="space-y-6">
@@ -74,33 +69,7 @@ function Overview() {
         </div>
       </section>
 
-      <Card>
-        <h2 className="border-b border-slate-200 px-4 py-3 text-lg font-bold dark:border-slate-800">Open supply requests ({open.length})</h2>
-        {open.length === 0 ? <p className="px-4 py-4 text-slate-500">None. A request is made when a finished checkoff finds supplies below par or expired.</p> : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {open.map((r) => {
-              const l = locationById(db, r.locationId)
-              const src = locationById(db, r.sourceLocationId ?? 'loc-main')
-              return (
-                <li key={r.id} className="px-4 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-semibold">{l?.name} <span className="font-normal text-slate-500">requests from</span> {closetLabel(db, r.sourceLocationId)}</div>
-                    <div className="text-sm text-slate-500">{who(r.employeeId)} · {fmtDateTime(r.createdAt)}</div>
-                  </div>
-                  <ul className="mt-1 text-sm">{r.lines.map((x) => <li key={x.productId}><b className="num">{x.qty}</b> × {productById(db, x.productId)?.name}</li>)}</ul>
-                  {canManage && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {src && l && canTransferFrom(db, me.id, src) && <Button size="sm" variant="primary" icon="swap" onClick={() => { setTransferPreset(src.id, l.id); go('transfers') }}>Transfer from {closetLabel(db, src.id)}</Button>}
-                      <Button size="sm" variant="success" icon="check" onClick={() => done(api.setReplenishmentStatus(r.id, 'filled'), 'Marked as filled')}>Mark filled</Button>
-                      <Button size="sm" variant="ghost" onClick={() => done(api.setReplenishmentStatus(r.id, 'cancelled'), 'Request cancelled')}>Cancel request</Button>
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Card>
+      <OpenRequests empty="None. A request is made when a finished checkoff finds supplies below par or expired, or when a station's scheduled restock is due." />
 
       <Card>
         <h2 className="border-b border-slate-200 px-4 py-3 text-lg font-bold dark:border-slate-800">Completed checkoffs</h2>

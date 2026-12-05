@@ -113,11 +113,21 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] **Transfers built around picking, not scanning** (owner, 2026-12-05): "Start scanning" is now
   **Continue**; on the next screen the big button is **Add supplies** (pick from list + quantity),
   with **Scan drugs** beside it — only drugs normally get scanned.
-- [x] **Reorder and par for Station 1 / Station 2** (owner, 2026-12-05): every supply is now
-  stocked at both station closets with demo numbers — supplies reorder 10 / par 20, drugs
-  reorder 3 / par 6 (quantities start at 0; fill them with a transfer). "Min / Max" is now called
-  **Reorder / Par** everywhere: below Reorder shows "Low", "need N" fills back up to Par. Change
-  them by tapping a supply → Reorder at / Par → Save (Administrator / supply manager).
+- [x] **Par for Station 1 / Station 2** (owner, 2026-12-05): every supply is stocked at both
+  station closets with demo pars — supplies 20, drugs 6 (quantities start at 0). Station closets
+  have **no reorder number** (owner): every restock brings them back up to par; the list shows
+  "Par N", "Below par" and "need N". Main Inventory keeps Reorder / Par (needed for purchasing).
+- [x] **Scheduled restock** (owner idea, 2026-12-05) — Administration → Scheduled restock:
+  - Restock request every X days from a start date: the station asks Main Inventory for everything
+    needed to get back to par. Shows up under Inventory → Station restock requests (and on
+    Daily Checkoffs → Open supply requests) with Transfer from Main Inventory / Mark filled.
+  - Optional count reminder every Y days with its own start date (e.g. refill every 14 days,
+    count every 14 days starting a week later; weekly; or off). When due, the station shows
+    "Count due" until a manual count is saved (saving with everything matching counts too).
+  - Checkbox "One schedule for all station closets"; unchecked = separate schedule per station.
+  - "Request now" button per station. Only Administrators change schedules.
+  - **Prototype limitation:** due requests are made when the app is open (checked every minute).
+    Real on-time scheduling needs the Supabase server (not built yet; schema not updated for it).
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).

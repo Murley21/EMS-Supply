@@ -190,6 +190,8 @@ export interface DbState {
   audit: AuditEntry[]
   checkoffs: Checkoff[]
   replenishments: Replenishment[]
+  /** Scheduled restock of station closets from Main Inventory (see domain/schedule.ts). */
+  restock?: import('./schedule').RestockSettings
   /** One-time data updates already applied to this saved data (see store.ts upgrade()). */
   migrations?: string[]
 }

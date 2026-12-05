@@ -4,6 +4,7 @@ import { ROLE_PERMISSIONS } from '../domain/permissions'
 import { ROLE_LABELS, type Role } from '../domain/types'
 import { fmtDateTime } from '../domain/util'
 import { go } from '../router'
+import { RestockScheduleCard } from './RestockSchedule'
 import { Button, Card, ConfirmDialog, done, inputCls, PageHeader } from '../ui/kit'
 
 export default function AdminPage() {
@@ -26,6 +27,8 @@ export default function AdminPage() {
         <span><b>Rooms / Units</b><span className="block text-sm text-slate-500">Add or rename supply rooms and MICUs, open a MICU's shelf layout.</span></span>
         <Button icon="closet" onClick={() => go('units')}>Open Rooms / Units</Button>
       </Card>
+
+      <RestockScheduleCard />
 
       <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
         <span><b>Supply list</b><span className="block text-sm text-slate-500">Add a new supply or fix its name or barcode.</span></span>

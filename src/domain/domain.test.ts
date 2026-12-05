@@ -428,9 +428,10 @@ describe('manual count (fire medics fix Station closet discrepancies)', () => {
     expect(left.every((i) => i.lot === 'EP-DEMO-2210')).toBe(true)
   })
 
-  it('refuses an unchanged count and negative numbers', () => {
+  it('records an all-matching count and refuses negative numbers', () => {
     const s = stocked()
-    expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: 10 }] })).toThrow(/No counts changed/)
+    const v = manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: 10 }] })
+    expect(v.transactions.at(-1)!.lines).toEqual([]) // count recorded as done, nothing changed
     expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: -1 }] })).toThrow(/whole numbers/)
   })
 })
@@ -464,14 +465,14 @@ describe('checkoff replaces vials 1 day before expiration', () => {
   })
 })
 
-describe('Station 1 / 2 reorder and par', () => {
-  it('every product is stocked at the stations with demo reorder / par, quantities untouched', () => {
+describe('Station 1 / 2 par (no reorder number)', () => {
+  it('every product is stocked at the stations with a demo par, quantities untouched', () => {
     const s = createSeed()
     for (const loc of ['loc-st1', 'loc-st2']) {
       const nc = s.stock.find((x) => x.locationId === loc && x.productId === 'prod-nc')!
       const epi = s.stock.find((x) => x.locationId === loc && x.productId === 'prod-epi')!
-      expect([nc.min, nc.max, nc.qty]).toEqual([10, 20, 0])
-      expect([epi.min, epi.max]).toEqual([3, 6])
+      expect([nc.min, nc.max, nc.qty]).toEqual([0, 20, 0])
+      expect([epi.min, epi.max]).toEqual([0, 6])
     }
     expect(() => updateStock(s, ADMIN, s.stock.find((x) => x.locationId === 'loc-st1')!.id, { min: 30, max: 20 })).toThrow(/higher than par/)
     expect(() => updateStock(s, MEDIC, s.stock.find((x) => x.locationId === 'loc-st1')!.id, { min: 5, max: 20 })).toThrow()

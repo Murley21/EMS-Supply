@@ -45,7 +45,7 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
   }
   return (
     <div>
-      <PageHeader back={back} title={`Manual count: ${label}`} subtitle="Enter what is really on the shelf. Only changed items are saved." />
+      <PageHeader back={back} title={`Manual count: ${label}`} subtitle="Enter what is really on the shelf, then Save count (also when everything matches)." />
       <Card className="overflow-hidden">
         {lines.length === 0 ? <Empty icon="box" title="Nothing stocked here yet" /> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -76,13 +76,13 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
       </Card>
       <div className="sticky bottom-20 z-20 mt-4 lg:bottom-4">
         <Card className="flex items-center gap-3 p-3 shadow-lg">
-          <span className="flex-1 text-sm font-semibold">{changed.length === 0 ? 'No changes yet' : `${changed.length} ${changed.length === 1 ? 'supply' : 'supplies'} changed`}</span>
+          <span className="flex-1 text-sm font-semibold">{changed.length === 0 ? 'Everything matches so far' : `${changed.length} ${changed.length === 1 ? 'supply' : 'supplies'} changed`}</span>
           <Button onClick={back}>Cancel</Button>
-          <Button variant="primary" icon="check" disabled={changed.length === 0} onClick={() => setConfirm(true)}>Save count</Button>
+          <Button variant="primary" icon="check" disabled={lines.length === 0} onClick={() => setConfirm(true)}>Save count</Button>
         </Card>
       </div>
       <Modal center open={confirm} onClose={() => setConfirm(false)} title="Save manual count?" footer={<><Button onClick={() => setConfirm(false)}>Go back</Button><Button variant="primary" onClick={save}>Yes, save</Button></>}>
-        <p className="text-lg"><b>{label}</b>: {changed.length} {changed.length === 1 ? 'supply' : 'supplies'} will be updated to your count.</p>
+        <p className="text-lg"><b>{label}</b>: {changed.length === 0 ? 'everything matches. The count is recorded as done.' : `${changed.length} ${changed.length === 1 ? 'supply' : 'supplies'} will be updated to your count.`}</p>
         <p className="mt-2 text-sm text-slate-500">The change is recorded under your name in the transaction history.</p>
       </Modal>
     </div>
