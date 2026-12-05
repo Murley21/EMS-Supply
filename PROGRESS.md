@@ -72,6 +72,12 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] "Review & sign" is now **Submit request**: no notes, no typed signature (the checkoff is saved
   under the demo user's name and time). Tapping Submit opens a popup confirming
   **FROM <closet> → TO <MICU>** with the item list → "Yes, submit" or "Go back".
+- [x] Confirmation popup shows only FROM → TO and the number of items (no item list — real MICU
+  checkoffs are too long).
+- [x] Demo par for medications (Zofran, Epi) on MICUs = **2**; other supplies stay 5.
+- [x] **No scanning on checkoffs** — scanning is only for transfers (and receiving). Medications are
+  counted like everything else (All present = par, negatives request extra); the lots on the
+  truck are shown and expired ones are flagged "EXPIRED, replace" and included in the request.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode
@@ -82,7 +88,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - Each unit is still stored with lot + expiration behind the scenes (needed for narcotics later).
 - **Narcotics will need individual vial tracking — discuss with the owner before building.**
 - Our own QR labels remain optional (Receiving → "Optional: our own QR labels"; Stock → Label).
-- Daily checkoff for medications = "Count by lot" (scan vials or tap +/− per lot).
+- Daily checkoff for medications = simple count (no scanning on checkoffs, owner decision 2026-12-05).
 
 ## Phase 2 — Receiving & Daily Checkoffs (login deferred)
 - [x] Receiving: pick location + packing-slip reference; scan or add without scanning; bulk

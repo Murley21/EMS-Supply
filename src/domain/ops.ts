@@ -442,7 +442,7 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
   for (const l of inp.lines) {
     if (!s.products.some((p) => p.id === l.productId)) throw new OpError('Unknown product on checklist.')
     // A negative count is allowed on counted supplies: it means "request that many extra above par".
-    if (!Number.isInteger(l.found) || (l.found < 0 && l.mode !== 'count')) throw new OpError('Counts must be whole numbers.')
+    if (!Number.isInteger(l.found) || (l.found < 0 && l.mode === 'confirm')) throw new OpError('Counts must be whole numbers.')
     for (const id of l.scannedItemIds) {
       const it = s.items.find((i) => i.id === id)
       if (!it || it.locationId !== loc.id || it.status !== 'in_stock') throw new OpError('A scanned unit is not at this location.')

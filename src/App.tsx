@@ -127,9 +127,12 @@ export default function App() {
         <button className="rounded-lg p-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><Icon name="menu" className="size-6" /></button>
         <div className="lg:hidden"><Brand dept={db.department.name} compact /></div>
         <div className="flex-1" />
-        <button onClick={() => setLookup(true)} className="flex min-h-11 items-center gap-2 rounded-xl bg-red-700 px-4 font-semibold text-white shadow-sm active:bg-red-900">
-          <Icon name="scan" /> <span className="hidden sm:inline">Scan</span>
-        </button>
+        {/* No scanning during a checkoff (owner decision): scanning is for transfers/receiving. */}
+        {!route.startsWith('checkoff-') && (
+          <button onClick={() => setLookup(true)} aria-label="Scan to look up" className="flex min-h-11 items-center gap-2 rounded-xl bg-red-700 px-4 font-semibold text-white shadow-sm active:bg-red-900">
+            <Icon name="scan" /> <span className="hidden sm:inline">Scan</span>
+          </button>
+        )}
         <button onClick={() => setDark(!dark)} className="rounded-xl p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Toggle dark mode">
           <Icon name={dark ? 'sun' : 'moon'} />
         </button>

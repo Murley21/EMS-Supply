@@ -72,7 +72,7 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
         <Field label="Daily checkoff" hint="How this item is verified on the daily checklist for this location.">
           <select className={`${inputCls} sm:max-w-xs`} value={st.checkMode} disabled={!canLayout} onChange={(e) => done(api.setCheckMode(st.id, e.target.value as Stock['checkMode']), 'Checkoff setting saved')}>
             {p.tracking === 'bulk' && <option value="count">Count quantity</option>}
-            {p.tracking === 'individual' && <option value="scan">Count by lot (scan or tap)</option>}
+            {p.tracking === 'individual' && <option value="scan">Count</option>}
             <option value="confirm">Confirm present</option>
             <option value="skip">Not on checklist</option>
           </select>

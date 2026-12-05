@@ -78,6 +78,10 @@ function upgrade(s: DbState): DbState {
     applyDemoPar(s)
     s.migrations.push('demo-micu-par-5')
   }
+  if (!s.migrations.includes('demo-micu-drug-par-2')) {
+    applyDemoPar(s) // re-applies demo pars: supplies 5, medications 2
+    s.migrations.push('demo-micu-drug-par-2')
+  }
   for (const r of s.replenishments ?? []) if (r.sourceLocationId === undefined) r.sourceLocationId = 'loc-main'
   s.checkoffs ??= []
   s.replenishments ??= []

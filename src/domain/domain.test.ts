@@ -323,10 +323,10 @@ describe('daily checkoffs', () => {
     expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [], equipment: [], notes: '', replenish: [] })).toThrow(/already submitted/)
   })
 
-  it('demo data: every MICU has par 5 for all five supplies; below par is short and restocks to 5', () => {
+  it('demo data: MICU par 5 for supplies and 2 for medications; below par is short and restocks to 5', () => {
     const s = createSeed()
     for (const loc of ['loc-m101', 'loc-m102', 'loc-m103'])
-      expect(s.stock.filter((x) => x.locationId === loc).map((x) => [x.productId, x.max]).sort()).toEqual([['prod-epi', 5], ['prod-iv16', 5], ['prod-iv18', 5], ['prod-nc', 5], ['prod-zofran', 5]])
+      expect(s.stock.filter((x) => x.locationId === loc).map((x) => [x.productId, x.max]).sort()).toEqual([['prod-epi', 2], ['prod-iv16', 5], ['prod-iv18', 5], ['prod-nc', 5], ['prod-zofran', 2]])
     const line = { ...buildChecklist(s, 'loc-m101').find((l) => l.productId === 'prod-iv16')!, found: 3 }
     expect(line.par).toBe(5)
     expect(lineStatus(line, 5)).toBe('short')
@@ -342,8 +342,12 @@ describe('daily checkoffs', () => {
     const lines = buildChecklist(s, 'loc-m101').map((l) => (l.productId === 'prod-nc' ? line : { ...l, found: l.mode === 'scan' ? 0 : 5 }))
     const done = completeCheckoff(s, { id: 'neg', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'Riley Medic', lines, equipment: [], notes: '', sourceLocationId: 'loc-main', replenish: [{ productId: 'prod-nc', qty: 7 }] })
     expect(done.replenishments[0].lines).toEqual([{ productId: 'prod-nc', qty: 7 }])
-    const med = buildChecklist(s, 'loc-m101').find((l) => l.mode === 'scan')!
-    expect(() => completeCheckoff(s, { id: 'neg2', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [{ ...med, found: -1 }], equipment: [], notes: '', replenish: [] })).toThrow(/whole numbers/)
+    // medications use the same simple count now (no scanning on checkoffs): par 2, count -1 → request 3
+    const med = buildChecklist(s, 'loc-m101').find((l) => l.productId === 'prod-zofran')!
+    expect(med.par).toBe(2)
+    expect(suggestedQty({ ...med, found: -1 }, 2)).toBe(3)
+    const conf = { ...med, mode: 'confirm' as const, found: -1 }
+    expect(() => completeCheckoff(s, { id: 'neg2', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [conf], equipment: [], notes: '', replenish: [] })).toThrow(/whole numbers/)
   })
 
   it('overstocking a medic unit above par is allowed and is not flagged or restocked', () => {

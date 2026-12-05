@@ -39,6 +39,8 @@ function product(p: Partial<Product> & Pick<Product, 'id' | 'name' | 'category' 
  * Below par counts as short on a checkoff and is suggested for restock; above par is fine.
  */
 export const DEMO_MICU_PAR = 5
+/** Medications (Zofran, Epi) carry par 2 on the MICUs (owner request 2026-12-05). */
+export const DEMO_MICU_DRUG_PAR = 2
 export function applyDemoPar(s: DbState): DbState {
   for (const loc of s.locations.filter((l) => l.kind === 'ambulance' && !l.archived)) {
     for (const p of s.products.filter((x) => !x.archived)) {
@@ -48,8 +50,9 @@ export function applyDemoPar(s: DbState): DbState {
         st = { id: `st-${loc.id}-${p.id}`, locationId: loc.id, productId: p.id, sectionId: null, sort: sorts.length ? Math.max(...sorts) + 1 : 0, qty: 0, min: 0, max: 0, binBarcode: '', checkMode: defaultCheckMode(p) }
         s.stock.push(st)
       }
-      st.min = DEMO_MICU_PAR
-      st.max = DEMO_MICU_PAR
+      const par = p.tracking === 'individual' ? DEMO_MICU_DRUG_PAR : DEMO_MICU_PAR
+      st.min = par
+      st.max = par
     }
   }
   return s
@@ -138,7 +141,7 @@ export function createSeed(today = todayLocal()): DbState {
     transactions: [],
     checkoffs: [],
     replenishments: [],
-    migrations: ['demo-micu-par-5'],
+    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2'],
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
   })
 }

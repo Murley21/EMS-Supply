@@ -2,14 +2,11 @@ import { useMemo, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, suggestedQty, usable } from '../domain/checkoff'
 import { canTransferFrom } from '../domain/ops'
-import { activeLocations, locationById, lotsAt, onHand, matchLot, productById, type LotGroup } from '../domain/queries'
-import { resolveScan } from '../domain/scan'
-import type { Checkoff, CheckoffLine, CheckStatus, ID, Item, Location } from '../domain/types'
+import { activeLocations, locationById, lotsAt, onHand, productById } from '../domain/queries'
+import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
 import { go } from '../router'
-import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, toast, type Tone } from '../ui/kit'
-import { Scanner } from '../ui/Scanner'
-import { simSamples } from '../ui/samples'
+import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
 import { setTransferPreset } from './Transfers'
 import { closetLabel, SECTIONS } from './InventoryLocations'
 
@@ -172,7 +169,7 @@ function ConfigModal({ location, onClose }: { location: Location; onClose: () =>
               <span><span className="font-semibold">{p.name}</span><span className="block text-xs text-slate-500">{section}</span></span>
               <select className={`${inputCls} w-auto`} value={st.checkMode} onChange={(e) => done(api.setCheckMode(st.id, e.target.value as typeof st.checkMode))}>
                 {p.tracking === 'bulk' && <option value="count">Count quantity</option>}
-                {p.tracking === 'individual' && <option value="scan">Count by lot (scan or tap)</option>}
+                {p.tracking === 'individual' && <option value="scan">Count</option>}
                 <option value="confirm">Confirm present</option>
                 <option value="skip">Not on checklist</option>
               </select>
@@ -200,7 +197,6 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const [startedAt] = useState(() => new Date().toISOString())
   const [lines, setLines] = useState<CheckoffLine[]>(() => buildChecklist(db, locationId))
   const [touched, setTouched] = useState<Set<number>>(new Set())
-  const [scanFor, setScanFor] = useState<number | 'any' | null>(null)
   const [finish, setFinish] = useState(false)
   const [leave, setLeave] = useState(false)
 
@@ -213,35 +209,6 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const totalCount = lines.length
   const groups = groupBySection(lines)
 
-  const onScan = (code: string) => {
-    const r = resolveScan(db, code, locationId)
-    if (r.kind === 'unknown') return toast(`Barcode ${code} is not assigned to any product.`, 'err')
-    if (r.kind === 'bulk') return toast(`${r.product.name} is counted, not scanned — enter the count on its line.`, 'warn')
-    const pid = r.product.id
-    const i = lines.findIndex((l) => l.productId === pid && l.mode === 'scan')
-    if (i < 0) return toast(`${r.product.name} is not on this checklist as a lot count.`, 'warn')
-    const l = lines[i]
-    const lots = lotsAt(db, locationId, pid)
-    let pick: Item | undefined
-    if (r.kind === 'item') {
-      const it = r.item
-      if (it.status !== 'in_stock') return toast(`That unit is no longer in stock (${it.status}).`, 'err')
-      if (it.locationId !== locationId) return toast(`That unit belongs to ${locationById(db, it.locationId)?.name}, not ${loc.name}. Transfer it to record the move.`, 'warn')
-      if (l.scannedItemIds.includes(it.id)) return toast('That unit was already counted.', 'warn')
-      pick = it
-    } else {
-      const remaining = lots.map((g) => ({ ...g, items: g.items.filter((u) => !l.scannedItemIds.includes(u.id)) })).filter((g) => g.items.length)
-      const m = matchLot(remaining, r.gs1)
-      if (m.notFound) return toast(r.gs1?.lot ? `Lot ${r.gs1.lot}: no more of this lot is expected on ${loc.name}.` : `All ${l.expected} ${r.product.name} are already counted.`, 'warn')
-      pick = m.group!.items[0]
-      if (m.ambiguous) toast(`Counted under lot ${pick.lot} (earliest expiration). If the vial shows another lot, fix it with − / + on that lot.`, 'warn')
-    }
-    const scanned = [...l.scannedItemIds, pick.id]
-    const expiredIds = scanned.filter((id) => { const u = db.items.find((x) => x.id === id); return !!u && daysUntil(u.expiration) < 0 })
-    set(i, { scannedItemIds: scanned, found: scanned.length, expiredItemIds: expiredIds })
-    const expired = daysUntil(pick.expiration) < 0
-    toast(`${r.product.name} lot ${pick.lot} ✓ (${scanned.length}/${l.expected})${expired ? ' — EXPIRED' : ''}`, expired ? 'err' : 'ok')
-  }
 
 
   return (
@@ -250,7 +217,6 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
         back={() => (doneCount ? setLeave(true) : go('checkoffs'))}
         title={`${loc.name} checkoff`}
         subtitle={`${me.name} · started ${fmtDateTime(startedAt)}`}
-        actions={<Button variant="primary" icon="scan" onClick={() => setScanFor('any')}>Scan</Button>}
       />
       <div className="sticky top-[57px] z-20 -mx-4 mb-4 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur lg:-mx-8 lg:px-8 dark:border-slate-800 dark:bg-slate-950/95">
         <div className="flex items-center gap-3 text-sm font-semibold">
@@ -266,7 +232,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
           <Card key={g.name} className="overflow-hidden">
             <h2 className="bg-slate-800 px-4 py-2.5 font-bold text-white">{g.name}</h2>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {g.idx.map((i) => <LineRow key={lines[i].productId} line={lines[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} onScan={() => setScanFor(i)} />)}
+              {g.idx.map((i) => <LineRow key={lines[i].productId} line={lines[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} />)}
             </ul>
           </Card>
         ))}
@@ -283,7 +249,6 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
         )}
       </div>
 
-      <Scanner open={scanFor !== null} keepOpen onClose={() => setScanFor(null)} title={typeof scanFor === 'number' ? `Scan ${productById(db, lines[scanFor].productId)?.name} vials` : `Scan vials on ${loc.name}`} samples={simSamples(db, locationId).filter((x) => x.label.startsWith('Vial'))} onScan={onScan} />
       {finish && <FinishModal loc={loc} id={id} startedAt={startedAt} lines={lines} onClose={() => setFinish(false)} />}
       <ConfirmDialog open={leave} onClose={() => setLeave(false)} title="Leave this checkoff?" body="Your progress on this checkoff will be lost." confirmLabel="Leave" danger onConfirm={() => go('checkoffs')} />
     </div>
@@ -305,13 +270,16 @@ function Toggle({ on, tone, onClick, children }: { on: boolean; tone: 'ok' | 'ba
   return <button onClick={onClick} className={`min-h-11 min-w-24 rounded-xl px-4 font-semibold ring-1 ${on ? active : 'ring-slate-300 dark:ring-slate-600'}`}>{children}</button>
 }
 
-function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLine; locationId: ID; touched: boolean; set: (p: Partial<CheckoffLine>) => void; onScan: () => void }) {
+function LineRow({ line, locationId, touched, set }: { line: CheckoffLine; locationId: ID; touched: boolean; set: (p: Partial<CheckoffLine>) => void }) {
   const db = useDb()
   const p = productById(db, line.productId)!
   const min = minFor(db, locationId, p.id)
   const status = lineStatus(line, min)
-  const lots = line.mode === 'scan' ? lotsAt(db, locationId, p.id) : []
-  const counts = lots.map((g) => g.items.filter((u) => line.scannedItemIds.includes(u.id)).length)
+  // Medications: one simple count like everything else. Expired units on the truck are flagged
+  // (counted first), so an expired vial still needs replacing even when the count is at par.
+  const lots = p.tracking === 'individual' ? lotsAt(db, locationId, p.id) : []
+  const expiredHere = lots.filter((g) => daysUntil(g.expiration) < 0).flatMap((g) => g.items.map((u) => u.id))
+  const setFound = (found: number) => set(p.tracking === 'individual' ? { found, scannedItemIds: [], expiredItemIds: expiredHere.slice(0, Math.max(0, found)) } : { found })
   return (
     <li data-unchecked={touched ? undefined : ''} className={`px-4 py-3 ${touched ? '' : 'bg-amber-50/50 dark:bg-amber-950/10'}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -325,42 +293,24 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
         </span>
       </div>
 
-      {line.mode === 'count' && (
+      {(line.mode === 'count' || line.mode === 'scan') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={touched && line.found === line.par ? 'success' : 'secondary'} icon="check" onClick={() => set({ found: line.par })}>All present</Button>
+          <Button size="sm" variant={touched && line.found === line.par ? 'success' : 'secondary'} icon="check" onClick={() => setFound(line.par)}>All present</Button>
           <div className="flex items-center gap-1">
-            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="Fewer" onClick={() => set({ found: (touched ? line.found : line.par) - 1 })}><Icon name="minus" /></button>
-            <input inputMode="numeric" aria-label={`${p.name} count`} className={`num h-11 w-20 rounded-xl text-center text-lg font-bold ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600 ${line.found < 0 ? 'text-sky-700 dark:text-sky-300' : ''}`} value={touched ? String(line.found) : ''} placeholder="count" onChange={(e) => set({ found: parseCount(e.target.value) })} />
-            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="More" onClick={() => set({ found: (touched ? line.found : line.par) + 1 })}><Icon name="plus" /></button>
+            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="Fewer" onClick={() => setFound((touched ? line.found : line.par) - 1)}><Icon name="minus" /></button>
+            <input inputMode="numeric" aria-label={`${p.name} count`} className={`num h-11 w-20 rounded-xl text-center text-lg font-bold ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600 ${line.found < 0 ? 'text-sky-700 dark:text-sky-300' : ''}`} value={touched ? String(line.found) : ''} placeholder="count" onChange={(e) => setFound(parseCount(e.target.value))} />
+            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="More" onClick={() => setFound((touched ? line.found : line.par) + 1)}><Icon name="plus" /></button>
           </div>
           {touched && line.found < 0 && <span className="text-sm font-semibold text-sky-700 dark:text-sky-300">Requests {Math.max(line.par, min) - line.found} ({-line.found} extra above par)</span>}
         </div>
       )}
 
-      {line.mode === 'scan' && (
-        <div className="mt-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant={touched && line.found === line.expected ? 'success' : 'secondary'} icon="check" onClick={() => set(withLots(db, line, lots, lots.map((g) => g.items.length)))}>{line.expected ? 'All present' : 'None here — confirm'}</Button>
-            <Button size="sm" icon="scan" onClick={onScan}>Scan vials</Button>
-            {touched && line.found < line.expected && <span className="text-sm font-semibold text-amber-600">{line.expected - line.found} not found</span>}
-          </div>
-          <ul className="mt-2 space-y-1.5">
-            {lots.map((g, gi) => {
-              const n = counts[gi]
-              const exp = daysUntil(g.expiration) < 0
-              const setN = (k: number) => set(withLots(db, line, lots, counts.map((c, j) => (j === gi ? Math.max(0, Math.min(g.items.length, k)) : c))))
-              return (
-                <li key={g.key} className={`flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 ring-1 ${exp ? 'bg-red-50 ring-red-200 dark:bg-red-950/30 dark:ring-red-900' : 'ring-slate-200 dark:ring-slate-700'}`}>
-                  <span className="min-w-0 flex-1 text-sm"><b>Lot {g.lot}</b> · Exp {fmtDate(g.expiration)} {exp && <Badge tone="red">Expired</Badge>}</span>
-                  <span className="flex items-center gap-1">
-                    <button className="grid size-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label={`Fewer lot ${g.lot}`} onClick={() => setN(n - 1)}><Icon name="minus" /></button>
-                    <span className="num w-10 text-center text-lg font-bold" aria-label={`Lot ${g.lot} count`}>{touched ? n : '–'}</span>
-                    <button className="grid size-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label={`More lot ${g.lot}`} onClick={() => setN((touched ? n : 0) + 1)}><Icon name="plus" /></button>
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+      {lots.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+          {lots.map((g) => {
+            const exp = daysUntil(g.expiration) < 0
+            return <span key={g.key} className={`rounded-lg px-2 py-1 ring-1 ${exp ? 'bg-red-50 font-semibold text-red-800 ring-red-200 dark:bg-red-950/30 dark:text-red-300 dark:ring-red-900' : 'text-slate-500 ring-slate-200 dark:ring-slate-700'}`}>Lot {g.lot} · Exp {fmtDate(g.expiration)} × {g.items.length}{exp ? ' — EXPIRED, replace' : ''}</span>
+          })}
         </div>
       )}
 
@@ -375,13 +325,6 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
   )
 }
 
-/** Count per lot → the matching units (first N of each lot) so expired units are flagged. */
-function withLots(db: ReturnType<typeof useDb>, line: CheckoffLine, lots: LotGroup[], counts: number[]): Partial<CheckoffLine> {
-  const lotIds = new Set(lots.flatMap((g) => g.items.map((u) => u.id)))
-  const ids = [...line.scannedItemIds.filter((id) => !lotIds.has(id)), ...lots.flatMap((g, i) => g.items.slice(0, counts[i]).map((u) => u.id))]
-  const expired = ids.filter((id) => { const u = db.items.find((x) => x.id === id); return !!u && daysUntil(u.expiration) < 0 })
-  return { scannedItemIds: ids, found: ids.length, expiredItemIds: expired }
-}
 
 /** Count typed by the user; a leading minus is allowed (negative = request extra above par). */
 function parseCount(v: string) {
@@ -469,7 +412,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
               <Icon name="chevron" className="size-7 text-slate-400" />
               <span><span className="block text-xs text-slate-500">TO</span><span className="text-xl font-bold">{loc.name}</span></span>
             </div>
-            <ul className="space-y-1">{Object.entries(repl).filter(([, q]) => q > 0).map(([pid, q]) => <li key={pid} className="flex justify-between gap-2"><span>{productById(db, pid)?.name}</span><b className="num">{q}</b></li>)}</ul>
+            <p className="text-center text-sm text-slate-500">{Object.values(repl).filter((q) => q > 0).length} items</p>
           </div>
         ) : <p className="text-lg">Nothing to request. Submit the {loc.name} checkoff?</p>}
       </Modal>
