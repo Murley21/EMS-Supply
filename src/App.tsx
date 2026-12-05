@@ -17,7 +17,7 @@ import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
 import UnitsPage from './pages/Units'
 
-export const NAV: { route: string; label: string; icon: string; soon?: boolean }[] = [
+export const NAV: { route: string; label: string; icon: string; soon?: boolean; sub?: boolean }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: 'home' },
   { route: 'inventory', label: 'Inventory', icon: 'box' },
   { route: 'receiving', label: 'Receiving', icon: 'truck' },
@@ -26,8 +26,8 @@ export const NAV: { route: string; label: string; icon: string; soon?: boolean }
   { route: 'purchasing', label: 'Purchasing', icon: 'cart', soon: true },
   { route: 'narcotics', label: 'Narcotics', icon: 'lock', soon: true },
   { route: 'reports', label: 'Reports', icon: 'chart' },
-  { route: 'units', label: 'Rooms / Units', icon: 'closet' },
   { route: 'admin', label: 'Administration', icon: 'gear' },
+  { route: 'units', label: 'Rooms / Units', icon: 'closet', sub: true }, // shown nested under Administration
 ]
 const MOBILE_TABS = ['dashboard', 'inventory', 'receiving', 'checkoffs']
 
@@ -95,11 +95,11 @@ export default function App() {
       key={n.route}
       href={`#${n.route}`}
       onClick={onClick}
-      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${
+      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${n.sub ? 'ml-6 text-sm' : ''} ${
         section === n.route ? 'bg-red-700 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
       }`}
     >
-      <Icon name={n.icon} />
+      <Icon name={n.icon} className={n.sub ? 'size-4' : 'size-5'} />
       <span className="flex-1">{n.label}</span>
       {n.soon && <span className={`text-[10px] font-bold uppercase ${section === n.route ? 'text-red-100' : 'text-slate-400'}`}>Soon</span>}
     </a>
