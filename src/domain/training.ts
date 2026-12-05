@@ -24,6 +24,12 @@ export function createTrainingData(today = todayLocal()): DbState {
   move('loc-st2', [['prod-iv16', 18], ['prod-iv18', 20], ['prod-nc', 15]], vials('prod-epi', 3))
   // M101 has a few supplies on board for its checkoff
   move('loc-m101', [['prod-iv16', 5], ['prod-iv18', 5], ['prod-nc', 2]], [...vials('prod-zofran', 2), ...vials('prod-epi', 1)])
+  // ...plus one EXPIRED Zofran on M101, to practice pulling expired drugs off a MICU (owner request 2026-12-06)
+  const oldZofran = vials('prod-zofran', 1)[0]
+  const vial = s.items.find((i) => i.id === oldZofran)!
+  vial.lot = 'ZF-DEMO-0311'
+  vial.expiration = addDays(today, -4)
+  move('loc-m101', [], [oldZofran])
 
   // No checkoffs are done yet: every MICU starts "Not done today" (owner request 2026-12-06).
 

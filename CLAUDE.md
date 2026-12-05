@@ -56,7 +56,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Inventory → Supply requests lists ONLY closet requests (station ↔ Main); medics get no tabs there. Never list a request in both places. Tabs are the prominent control (big, active = solid red);
   secondary actions like "Transfer supplies" are small ghost buttons under them.
 - TRAINING MODE (temporary): `api.signInAs` replaces all data with `createTrainingData()` on every
-  sign-in (no checkoffs done — every MICU "Not done today"; stations partly stocked; station restock requests open) — remove when real logins arrive. E2E tests switch roles via localStorage + reload instead.
+  sign-in (no checkoffs done — every MICU "Not done today"; M101 carries 1 expired Zofran for practice; stations partly stocked; station restock requests open) — remove when real logins arrive. E2E tests switch roles via localStorage + reload instead.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
 

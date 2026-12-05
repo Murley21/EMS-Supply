@@ -21,7 +21,9 @@ async function signIn(pg, label) {
 }
 // Step 4 of a transfer: scan every drug vial (simulated plain vial barcodes; the date is confirmed by hand).
 async function scanAllVials(pg) {
-  await pg.getByRole('button', { name: /Continue: scan/ }).click()
+  // a checkoff request opens the scanner straight away; a normal transfer has a Continue button first
+  await pg.getByRole('button', { name: /^(Continue: scan.*|Done scanning)$/ }).first().waitFor()
+  if (await pg.getByRole('button', { name: /Continue: scan/ }).count()) await pg.getByRole('button', { name: /Continue: scan/ }).click()
   // the scanner opens by itself
   const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
   const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
@@ -349,6 +351,8 @@ await page.getByRole('button', { name: 'Submit request' }).click()
 await modal().getByRole('radio', { name: /Station 1/ }).click()
 await modal().getByRole('button', { name: 'Submit request' }).click()
 await page.getByRole('dialog').filter({ hasText: 'Confirm supply request' }).getByRole('button', { name: 'Yes, submit' }).click()
+// M101 also carries an EXPIRED Zofran in the training data, so the request includes a Zofran → scan it
+await scanAllVials(page)
 await page.getByRole('heading', { name: 'Daily Checkoffs' }).waitFor()
 await page.getByText('Supply request').first().waitFor()
 s = await db()

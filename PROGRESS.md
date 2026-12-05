@@ -233,4 +233,5 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Tap → list of drug, lot, expiration, count → "Pull N vials" removes them from inventory and
   records who and when ("Expired — pulled" in history). Vials on hold for a MICU request and
   narcotics are left alone.
-- Training data: Main Closet starts with 5 expired Epinephrine (lot EP-DEMO-1093) to try it.
+- Training data: Main Closet starts with 5 expired Epinephrine (lot EP-DEMO-1093), and M101 carries
+  1 expired Zofran (lot ZF-DEMO-0311, expired 4 days ago) to practice pulling drugs off a MICU.

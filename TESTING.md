@@ -44,6 +44,7 @@ E1. Inventory → Main Inventory: Zofran shows one yellow date × 15 (its lot 10
 1. Sign in → Inventory → Main Closet. A red banner says "5 expired drug vials at Main Closet".
 2. Tap **Pull expired** → check the list (Epinephrine, lot EP-DEMO-1093) → **Pull 5 vials**.
 3. Banner disappears; the vials are gone from the count and history shows "Expired — pulled" with your name.
+4. Daily Checkoffs → M101 card shows "1 expired drug vial at M101" (Zofran, lot ZF-DEMO-0311). Pull it the same way.
 
 ### Station par & scheduled restock
 P1. Administrator → Inventory → Station 1: each supply shows "Par 20" (drugs 6), no reorder number.
