@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { api, backendInfo, useCan, useDb, useMe } from '../api/store'
 import { ROLE_PERMISSIONS } from '../domain/permissions'
-import { ROLE_LABELS, type Location, type Role } from '../domain/types'
+import { ROLE_LABELS, type Role } from '../domain/types'
 import { fmtDateTime } from '../domain/util'
-import { Badge, Button, Card, ConfirmDialog, done, Field, inputCls, Modal, PageHeader } from '../ui/kit'
+import { go } from '../router'
+import { Button, Card, ConfirmDialog, done, inputCls, PageHeader } from '../ui/kit'
 
 export default function AdminPage() {
   const db = useDb()
@@ -11,7 +12,6 @@ export default function AdminPage() {
   const canLoc = useCan('locations.manage')
   const canEmp = useCan('employees.manage')
   const canReset = useCan('data.reset')
-  const [edit, setEdit] = useState<{ id?: string; name: string; kind: Location['kind']; restricted: boolean } | null>(null)
   const [reset, setReset] = useState(false)
   const info = backendInfo()
   const who = (id: string) => db.employees.find((e) => e.id === id)?.name ?? '?'
@@ -22,22 +22,9 @@ export default function AdminPage() {
 
       {!canLoc && <Card className="bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">Most settings require the Administrator role. Switch demo user in the menu to test.</Card>}
 
-      <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Locations</h2>
-          {canLoc && <Button size="sm" variant="primary" icon="plus" onClick={() => setEdit({ name: '', kind: 'ambulance', restricted: false })}>Add location</Button>}
-        </div>
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-          {[...db.locations].sort((a, b) => a.sort - b.sort).map((l) => (
-            <li key={l.id} className="flex flex-wrap items-center gap-2 py-2.5">
-              <span className="flex-1 font-semibold">{l.name} <span className="font-normal text-slate-500">· {l.kind === 'ambulance' ? 'Ambulance' : 'Supply closet'}</span> {l.restricted && <Badge tone="violet">Supply managers only</Badge>} {l.archived && <Badge>Archived</Badge>}</span>
-              {canLoc && <>
-                <Button size="sm" onClick={() => setEdit({ id: l.id, name: l.name, kind: l.kind, restricted: l.restricted })}>Edit</Button>
-                <Button size="sm" variant={l.archived ? 'secondary' : 'danger'} onClick={() => done(api.setLocationArchived(l.id, !l.archived), l.archived ? 'Location restored' : 'Location archived')}>{l.archived ? 'Restore' : 'Archive'}</Button>
-              </>}
-            </li>
-          ))}
-        </ul>
+      <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+        <span><b>Supply rooms and units</b><span className="block text-sm text-slate-500">Add, rename, restrict or archive locations.</span></span>
+        <Button icon="closet" onClick={() => go('units')}>Open Rooms / Units</Button>
       </Card>
 
       <Card className="p-4">
@@ -84,23 +71,6 @@ export default function AdminPage() {
         {canReset && <Button className="mt-4" variant="danger" icon="undo" onClick={() => setReset(true)}>Reset fictional test data</Button>}
       </Card>
 
-      <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit location' : 'Add location'} footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" onClick={() => edit && done(api.saveLocation(edit), 'Location saved') && setEdit(null)}>Save</Button></>}>
-        {edit && (
-          <div className="space-y-3">
-            <Field label="Name"><input autoFocus className={inputCls} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
-            <Field label="Type">
-              <select className={inputCls} value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as Location['kind'] })}>
-                <option value="closet">Supply closet</option>
-                <option value="ambulance">Ambulance</option>
-              </select>
-            </Field>
-            <label className="flex items-start gap-2">
-              <input type="checkbox" className="mt-1 size-5" checked={edit.restricted} onChange={(e) => setEdit({ ...edit, restricted: e.target.checked })} />
-              <span><b>Restricted stockroom</b><span className="block text-sm text-slate-500">Only supply managers and administrators can transfer supplies out of this location. Anyone may transfer supplies in.</span></span>
-            </label>
-          </div>
-        )}
-      </Modal>
       <ConfirmDialog open={reset} onClose={() => setReset(false)} danger title="Reset all test data?" confirmLabel="Reset data" body="This erases every change (layouts, transfers, barcodes) and restores the original six locations and five fictional products." onConfirm={() => done(api.resetDemoData(), 'Test data reset')} />
     </div>
   )

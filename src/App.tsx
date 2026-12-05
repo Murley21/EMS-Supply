@@ -15,6 +15,7 @@ import ReportsPage from './pages/Reports'
 import { Placeholder } from './pages/Placeholder'
 import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
+import UnitsPage from './pages/Units'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: 'home' },
@@ -25,6 +26,7 @@ export const NAV: { route: string; label: string; icon: string; soon?: boolean }
   { route: 'purchasing', label: 'Purchasing', icon: 'cart', soon: true },
   { route: 'narcotics', label: 'Narcotics', icon: 'lock', soon: true },
   { route: 'reports', label: 'Reports', icon: 'chart' },
+  { route: 'units', label: 'Rooms / Units', icon: 'closet' },
   { route: 'admin', label: 'Administration', icon: 'gear' },
 ]
 const MOBILE_TABS = ['dashboard', 'inventory', 'receiving', 'checkoffs']
@@ -65,6 +67,8 @@ function Page({ route }: { route: string }) {
       return <ExpirationsPage />
     case 'reports':
       return <ReportsPage />
+    case 'units':
+      return <UnitsPage />
     case 'admin':
       return <AdminPage />
     case 'receiving':

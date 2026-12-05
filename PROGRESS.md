@@ -78,6 +78,11 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [x] **No scanning on checkoffs** — scanning is only for transfers (and receiving). Medications are
   counted like everything else (All present = par, negatives request extra); the lots on the
   truck are shown and expired ones are flagged "EXPIRED, replace" and included in the request.
+- [x] Supply-request confirmation popup now appears in the middle of the screen (not a bottom sheet).
+- [x] **Rooms / Units** added to the main menu (step 1 — to be built out step by step with the
+  owner): lists Supply rooms and Units (MICUs); add, rename, change type, mark a room restricted,
+  archive/restore, open a room's supplies or a unit's shelf layout. Moved here from Administration
+  (Administration links to it).
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

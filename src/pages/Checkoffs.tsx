@@ -403,7 +403,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
 
       </div>
     </Modal>
-      <Modal open={confirm} onClose={() => setConfirm(false)} title="Confirm supply request" footer={<><Button onClick={() => setConfirm(false)}>Go back</Button><Button variant="success" size="lg" icon="check" onClick={submit}>Yes, submit</Button></>}>
+      <Modal open={confirm} center onClose={() => setConfirm(false)} title="Confirm supply request" footer={<><Button onClick={() => setConfirm(false)}>Go back</Button><Button variant="success" size="lg" icon="check" onClick={submit}>Yes, submit</Button></>}>
         {requesting ? (
           <div className="space-y-3">
             <p className="text-lg">You are requesting supplies</p>
