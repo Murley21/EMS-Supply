@@ -202,6 +202,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 
 ## Cleanup (2026-12-06) ✅
 - Transfer complete: removed "Another …", "New transfer" and "View …" buttons — use Back.
+- Tabs (Inventory | Supply requests, Units | Supply requests | History) are bigger, active tab solid red; "Transfer supplies" is now a small button.
 - Back button is now a solid red button (bigger, easier to hit) on every screen.
 
 ## Phase 3

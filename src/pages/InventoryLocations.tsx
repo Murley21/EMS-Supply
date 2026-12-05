@@ -56,7 +56,7 @@ export default function InventoryHome() {
       {tab === 'requests' ? (
         <OpenRequests title="Open supply requests" empty="None open. Requests come from finished MICU checkoffs and from scheduled station restocks (Administration → Scheduled restock)." />
       ) : (<>
-      {canTransfer && <Button variant="primary" size="lg" icon="swap" className="mb-4 w-full sm:w-auto" onClick={() => go('transfers')}>Transfer supplies</Button>}
+      {canTransfer && <div className="mb-4 flex justify-end"><Button size="sm" variant="ghost" icon="swap" onClick={() => go('transfers')}>Transfer supplies</Button></div>}
       <div className="grid gap-3 sm:grid-cols-3">
         {sections.map((s) => {
           const r = rows(db, s.id)
