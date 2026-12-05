@@ -139,6 +139,11 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   - "Request now" button per station. Only Administrators change schedules.
   - **Prototype limitation:** due requests are made when the app is open (checked every minute).
     Real on-time scheduling needs the Supabase server (not built yet; schema not updated for it).
+- [x] **Page tabs to cut clutter** (owner, 2026-12-05) — a reusable tab switch (`ui/Tabs.tsx`):
+  Inventory page = **Inventory** | **Supply requests (N)**; Daily Checkoffs = **Units** |
+  **Supply requests (N)** | **History**. Supply requests shows all open requests (checkoffs and
+  scheduled restocks). The chosen tab is remembered while the app is open. Use this pattern for
+  other busy pages.
 - [x] "Product catalog" button removed from Inventory (owner, 2026-12-05). The master list is now
   called **Supply list** and lives in Administration → Open Supply list (needed to add a
   new supply type or fix a barcode).

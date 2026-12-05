@@ -9,6 +9,7 @@ import { go } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, inputCls, PageHeader } from '../ui/kit'
 import { StockDetail } from './StockDetail'
 import { OpenRequests } from './OpenRequests'
+import { Tabs, useTab } from '../ui/Tabs'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
 import { setTransferPreset } from './Transfers'
 
@@ -43,12 +44,16 @@ function rows(db: DbState, locationId: ID) {
 export default function InventoryHome() {
   const db = useDb()
   const canTransfer = useCan('inventory.transfer')
-  const canManage = useCan('replenishment.manage')
-  const hasRestock = db.replenishments.some((r) => r.status === 'open' && r.sourceLocationId === MAIN_ID && r.checkoffId === null)
+  const [tab, setTab] = useTab<'inventory' | 'requests'>('inventory', 'inventory')
+  const openCount = db.replenishments.filter((r) => r.status === 'open').length
   const sections = SECTIONS.map((s) => ({ ...s, loc: locationById(db, s.id) })).filter((s) => s.loc && !s.loc.archived)
   return (
     <div>
       <PageHeader title="Inventory" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'inventory', label: 'Inventory' }, { id: 'requests', label: 'Supply requests', count: openCount }]} />
+      {tab === 'requests' ? (
+        <OpenRequests title="Open supply requests" empty="None open. Requests come from finished MICU checkoffs and from scheduled station restocks (Administration → Scheduled restock)." />
+      ) : (<>
       {canTransfer && <Button variant="primary" size="lg" icon="swap" className="mb-4 w-full sm:w-auto" onClick={() => go('transfers')}>Transfer supplies</Button>}
       <div className="grid gap-3 sm:grid-cols-3">
         {sections.map((s) => {
@@ -76,11 +81,7 @@ export default function InventoryHome() {
           )
         })}
       </div>
-      {(canManage || hasRestock) && (
-        <div className="mt-6">
-          <OpenRequests title="Station restock requests" filter={(r) => r.sourceLocationId === MAIN_ID && r.checkoffId === null} empty="None open. Scheduled restocks are set in Administration → Scheduled restock." />
-        </div>
-      )}
+      </>)}
     </div>
   )
 }
