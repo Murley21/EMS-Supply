@@ -173,6 +173,12 @@ export interface Replenishment {
   lines: { productId: ID; qty: number }[]
   /** Transfers made for this request. "Mark filled" needs at least one (owner decision 2026-12-05). */
   transferIds?: ID[]
+  /**
+   * Checkoff request ON HOLD (owner decision 2026-12-06): what will move from the closet to the
+   * unit, with drug vials already scanned. Nothing moves in inventory until "Mark filled"; if not
+   * marked filled within HOLD_HOURS the hold drops and the request is closed (request again).
+   */
+  pending?: { fromLocationId: ID; bulk: { productId: ID; qty: number }[]; itemIds: ID[]; vialChecks: { itemId: ID; lot: string; expiration: string }[]; at: string }
   status: 'open' | 'filled' | 'cancelled'
   closedAt: string | null
   closedBy: ID | null

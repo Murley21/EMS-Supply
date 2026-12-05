@@ -151,14 +151,16 @@ export default function TransfersPage() {
 
   const complete = () => {
     if (!from || !to || submitting) return
+    if (auto && fromRequest) {
+      // checkoff request: put everything ON HOLD — it moves when someone taps Mark filled
+      const herr = api.holdForPickup({ replenishmentId: fromRequest.r.id, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds, vialChecks: itemIds.filter((id) => checks[id]).map((id) => ({ itemId: id, ...checks[id] })) })
+      if (herr) return void toast(herr, 'err')
+      toast(`Vials scanned — on hold for ${toLoc?.name}. Tap Mark filled once it's on the ambulance (within 2 hours).`)
+      return go('checkoffs', true)
+    }
     setSubmitting(true)
     const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds, replenishmentId: fromRequest && to === fromRequest.r.locationId ? fromRequest.r.id : undefined, vialChecks: itemIds.filter((id) => checks[id]).map((id) => ({ itemId: id, ...checks[id] })) })
     setSubmitting(false)
-    if (auto && !err) {
-      toast(`Moved to ${toLoc?.name}. Tap Mark filled once it's on the ambulance.`)
-      go('checkoffs', true)
-      return
-    }
     if (done(err, `Transfer complete: ${count} units to ${toLoc?.name}`)) {
       const latest = fromRequest && currentDb().replenishments.find((x) => x.id === fromRequest.r.id)
       if (fromRequest && latest?.status === 'open' && canCloseRequest(currentDb(), me.id, latest, 'filled')) {

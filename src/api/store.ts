@@ -58,7 +58,7 @@ export async function initStore(b?: Backend) {
 /** Turns due restock schedules into requests (no save when nothing is due). */
 function runDueSchedules() {
   if (!state) return
-  const next = schedule.runSchedules(state, todayLocal())
+  const next = ops.expireHolds(schedule.runSchedules(state, todayLocal())) // + drop 2-hour holds
   if (next !== state) commit(next)
 }
 
@@ -192,6 +192,7 @@ export const api = {
   resetDemoData: () => run((s) => ops.resetDemoData(s, userId)),
   receive: (inp: Omit<ops.ReceiveInput, 'employeeId'>) => run((s) => ops.receive(s, { ...inp, employeeId: userId })),
   completeCheckoff: (inp: Omit<ops.CheckoffInput, 'employeeId'>) => run((s) => ops.completeCheckoff(s, { ...inp, employeeId: userId })),
+  holdForPickup: (inp: Omit<Parameters<typeof ops.holdForPickup>[1], 'employeeId'>) => run((s) => ops.holdForPickup(s, { ...inp, employeeId: userId })),
   setReplenishmentStatus: (id: ID, status: 'filled' | 'cancelled', note?: string) => run((s) => ops.setReplenishmentStatus(s, userId, id, status, note)),
   setCheckMode: (stockId: ID, mode: CheckMode) => run((s) => ops.setCheckMode(s, userId, stockId, mode)),
   saveRestockSettings: (next: Omit<schedule.RestockSettings, 'lastRestock'>) => {

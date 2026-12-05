@@ -210,7 +210,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - MICU supply requests now show only on that unit's Daily Checkoffs card (Transfer from Station / Mark filled there). Inventory → Supply requests shows only station ↔ Main Inventory restocks — no more duplicate. Medics don't get the tabs on Inventory.
 - Daily Checkoffs: tap "Done · N issues" to see a pop-up listing each issue (item, what was wrong, count vs par, notes, equipment problems).
 - Training data: every sign-in now also clears all checkoffs — every MICU starts "Not done today" (no pre-made M101 request).
-- Checkoff request = transfer: Submit request moves the supplies from the chosen closet right away; if drugs are on it, the vial scanner opens and everything moves after the last vial. Then tap Mark filled on the unit's card once it's on the ambulance. (Medics requesting from Main Inventory: still request-only — a supply manager transfers.)
+- Checkoff request ON HOLD: Submit request holds the supplies at the chosen closet (drug vials scanned first) — nothing moves in inventory. Mark filled moves everything. Not marked filled within 2 hours → back to the closet, request closed, request again. (Prototype: the 2-hour check runs while the app is open.) (Medics requesting from Main Inventory: still request-only — a supply manager transfers.)
 - Back button is now a solid red button (bigger, easier to hit) on every screen.
 
 ## Phase 3

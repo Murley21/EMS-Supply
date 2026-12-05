@@ -571,7 +571,7 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
     if (!src) throw new OpError('Choose which supply closet to request from.')
     if (src.id === loc.id) throw new OpError('A unit cannot request supplies from itself.')
     if (existing) {
-      Object.assign(existing, { employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, sourceLocationId: src.id, lines: repl })
+      Object.assign(existing, { employeeId: inp.employeeId, createdAt: now, checkoffId: inp.id, sourceLocationId: src.id, lines: repl, pending: undefined })
       replenishmentId = existing.id
     } else {
       replenishmentId = newId()
@@ -579,7 +579,7 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
     }
   } else if (existing) {
     // the newer checkoff found nothing missing: the old request is no longer needed
-    Object.assign(existing, { status: 'cancelled', closedAt: now, closedBy: inp.employeeId, note: 'Nothing needed at the next checkoff' })
+    Object.assign(existing, { status: 'cancelled', closedAt: now, closedBy: inp.employeeId, note: 'Nothing needed at the next checkoff', pending: undefined })
   }
   s.checkoffs.push({ id: inp.id, locationId: loc.id, employeeId: inp.employeeId, startedAt: inp.startedAt, completedAt: now, signature: inp.signature.trim(), lines, equipment: inp.equipment, notes: inp.notes.trim(), replenishmentId })
   const issues = lines.filter((l) => l.status !== 'ok').length + inp.equipment.filter((e) => !e.ok).length
@@ -587,7 +587,47 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
   return s
 }
 
+/** How long a checkoff request's supplies stay on hold before going back to the closet. */
+export const HOLD_HOURS = 2
+
+/**
+ * Puts a checkoff request's supplies ON HOLD for pickup (drug vials already scanned). Nothing moves
+ * in inventory; everything is checked now (availability, permissions) and moved at "Mark filled".
+ */
+export function holdForPickup(prev: DbState, inp: { employeeId: ID; replenishmentId: ID; bulk: { productId: ID; qty: number }[]; itemIds: ID[]; vialChecks: { itemId: ID; lot: string; expiration: string }[] }): DbState {
+  const r0 = prev.replenishments.find((x) => x.id === inp.replenishmentId)
+  if (!r0 || r0.status !== 'open') throw new OpError('This request is not open.')
+  if (!r0.sourceLocationId) throw new OpError('This request has no supply closet.')
+  // Dry run: the same checks as a real transfer (throws if anything is wrong)
+  transfer(prev, { requestId: newId(), employeeId: inp.employeeId, fromLocationId: r0.sourceLocationId, toLocationId: r0.locationId, bulk: inp.bulk, itemIds: inp.itemIds, replenishmentId: r0.id, vialChecks: inp.vialChecks })
+  const s = structuredClone(prev)
+  const r = s.replenishments.find((x) => x.id === inp.replenishmentId)!
+  r.pending = { fromLocationId: r0.sourceLocationId, bulk: inp.bulk, itemIds: inp.itemIds, vialChecks: inp.vialChecks, at: new Date().toISOString() }
+  audit(s, inp.employeeId, 'replenishment.hold', `${s.locations.find((l) => l.id === r.locationId)?.name}: on hold for pickup`)
+  return s
+}
+
+/** Drops holds older than HOLD_HOURS: the supplies count as back in the closet and the request closes. */
+export function expireHolds(prev: DbState, now = new Date()): DbState {
+  const due = prev.replenishments.filter((r) => r.status === 'open' && r.pending && now.getTime() - new Date(r.pending.at).getTime() >= HOLD_HOURS * 3600_000)
+  if (!due.length) return prev
+  const s = structuredClone(prev)
+  for (const d of due) {
+    const r = s.replenishments.find((x) => x.id === d.id)!
+    r.pending = undefined
+    Object.assign(r, { status: 'cancelled', closedAt: now.toISOString(), closedBy: 'system', note: `Not marked filled within ${HOLD_HOURS} hours — supplies back in the closet. Request again.` })
+    audit(s, 'system', 'replenishment.hold_expired', s.locations.find((l) => l.id === r.locationId)?.name ?? '')
+  }
+  return s
+}
+
 export function setReplenishmentStatus(prev: DbState, employeeId: ID, id: ID, status: 'filled' | 'cancelled', note = ''): DbState {
+  const held = prev.replenishments.find((x) => x.id === id)
+  if (held?.status === 'open' && held.pending && status === 'filled' && canCloseRequest(prev, employeeId, held, 'filled')) {
+    // Mark filled on a held request: NOW the supplies move (all or nothing)
+    const p = held.pending
+    prev = transfer(prev, { requestId: newId(), employeeId, fromLocationId: p.fromLocationId, toLocationId: held.locationId, bulk: p.bulk, itemIds: p.itemIds, replenishmentId: id, vialChecks: p.vialChecks })
+  }
   const s = structuredClone(prev)
   actor(s, employeeId)
   const r = s.replenishments.find((x) => x.id === id)
@@ -595,6 +635,7 @@ export function setReplenishmentStatus(prev: DbState, employeeId: ID, id: ID, st
   if (!canCloseRequest(s, employeeId, r, status)) throw new OpError('You do not have permission to do that.')
   if (r.status !== 'open') throw new OpError('This request is already closed.')
   if (status === 'filled' && !r.transferIds?.length) throw new OpError('Transfer the supplies first — a request can only be marked filled after its transfer is recorded.')
+  r.pending = undefined
   Object.assign(r, { status, closedAt: new Date().toISOString(), closedBy: employeeId, note: note.trim() })
   audit(s, employeeId, `replenishment.${status}`, s.locations.find((l) => l.id === r.locationId)?.name ?? '')
   return s

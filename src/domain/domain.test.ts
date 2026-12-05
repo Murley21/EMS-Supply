@@ -252,7 +252,7 @@ describe('GS1 parsing', () => {
   })
 })
 
-import { receive, completeCheckoff, setReplenishmentStatus, setCheckMode, saveEquipmentChecks } from './ops'
+import { receive, completeCheckoff, setReplenishmentStatus, setCheckMode, saveEquipmentChecks, holdForPickup, expireHolds } from './ops'
 import { buildChecklist, lineStatus, suggestedQty, checkoffDoneToday } from './checkoff'
 
 describe('receiving', () => {
@@ -518,5 +518,26 @@ describe('no duplicate supply requests', () => {
     // nothing needed any more: the open request is closed, not left hanging
     s = completeCheckoff(s, { ...base, id: 'again-2', replenish: [] })
     expect(open().length).toBe(0)
+  })
+})
+
+describe('checkoff request on hold until Mark filled (2-hour limit)', () => {
+  it('nothing moves on hold; Mark filled moves everything; the hold expires after 2 hours', () => {
+    let s = trainingWithM101Request()
+    const r = s.replenishments.find((x) => x.locationId === 'loc-m101' && x.status === 'open')!
+    const before = [onHand(s, 'loc-st1', 'prod-nc'), onHand(s, 'loc-m101', 'prod-nc')]
+    expect(() => holdForPickup(s, { employeeId: MEDIC, replenishmentId: r.id, bulk: [{ productId: 'prod-nc', qty: 999 }], itemIds: [], vialChecks: [] })).toThrow(/available/)
+    const held = holdForPickup(s, { employeeId: MEDIC, replenishmentId: r.id, bulk: [{ productId: 'prod-nc', qty: 3 }], itemIds: [], vialChecks: [] })
+    expect([onHand(held, 'loc-st1', 'prod-nc'), onHand(held, 'loc-m101', 'prod-nc')]).toEqual(before) // in limbo: nothing moved
+    // under 2 hours: still on hold
+    expect(expireHolds(held, new Date(Date.now() + 119 * 60_000))).toBe(held)
+    // Mark filled: now it moves
+    s = setReplenishmentStatus(held, MEDIC, r.id, 'filled')
+    expect([onHand(s, 'loc-st1', 'prod-nc'), onHand(s, 'loc-m101', 'prod-nc')]).toEqual([before[0] - 3, before[1] + 3])
+    expect(s.replenishments.find((x) => x.id === r.id)!.status).toBe('filled')
+    // not marked within 2 hours: back to the closet, request closed
+    const late = expireHolds(held, new Date(Date.now() + 121 * 60_000))
+    const lr = late.replenishments.find((x) => x.id === r.id)!
+    expect([lr.status, lr.pending, onHand(late, 'loc-st1', 'prod-nc')]).toEqual(['cancelled', undefined, before[0]])
   })
 })

@@ -343,9 +343,9 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
         return go('transfers', true)
       }
       if (Object.keys(bulk).length) {
-        const terr = api.transfer({ requestId: api.newRequestId(), fromLocationId: src.id, toLocationId: loc.id, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds: [], replenishmentId: r.id })
-        if (!terr) toast(`Supplies moved ${closetLabel(s, src.id)} → ${loc.name}. Tap Mark filled once they're on the ambulance.${shortMsg}`, shortMsg ? 'warn' : 'ok')
-        else toast(terr, 'err')
+        const herr = api.holdForPickup({ replenishmentId: r.id, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds: [], vialChecks: [] })
+        if (!herr) toast(`On hold at ${closetLabel(s, src.id)} for ${loc.name}. Tap Mark filled once it's on the ambulance (within 2 hours).${shortMsg}`, shortMsg ? 'warn' : 'ok')
+        else toast(herr, 'err')
       } else if (shortMsg) toast(shortMsg.trim(), 'warn')
     }
     go('checkoffs')
@@ -395,7 +395,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
               </div>
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500">One request for this whole checkoff. Suggested amounts restock to par. Submitting moves the supplies from the closet you pick (drug vials are scanned first). Tap Mark filled on the unit's card once they're on the ambulance.</p>
+          <p className="mt-2 text-xs text-slate-500">One request for this whole checkoff. Suggested amounts restock to par. Submitting puts the supplies on hold at the closet you pick (drug vials are scanned first). They move when you tap Mark filled on the unit's card — within 2 hours, or they go back to the closet.</p>
         </div>
 
       </div>

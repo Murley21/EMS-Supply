@@ -33,9 +33,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   (station → Main every X days, optional count reminder every Y days, one-for-all checkbox) lives in
   `domain/schedule.ts` + `pages/RestockSchedule.tsx` — runs while the app is open in the prototype;
   open station restock requests are kept = par − on hand on every save (`syncOpenRestocks` in commit);
-  SUBMITTING a checkoff request MOVES the supplies right away when the user may transfer from that closet
-  (supplies at once; drug vials → scanner opens, everything moves after the last vial — `setTransferPreset(..., auto)`);
-  the request stays open until "Mark filled" (on the ambulance). Requests from Main Inventory by medics stay request-only;
+  SUBMITTING a checkoff request puts the supplies ON HOLD (nothing moves in inventory; drug vials are scanned first —
+  `setTransferPreset(..., auto)` → `holdForPickup`, stored as `replenishment.pending`); "Mark filled" moves everything
+  (`setReplenishmentStatus` runs the transfer); not marked filled within 2 hours (`HOLD_HOURS`) → hold drops, request
+  cancelled, must be requested again (`expireHolds`, run every minute). Requests from Main Inventory by medics stay request-only;
   ONE open request per MICU: a newer checkoff updates it (or cancels it if nothing is needed) — `completeCheckoff`;
   a supply request can only be marked filled after a linked transfer (`replenishmentId` on transfer); drugs list each expiration date within 3 months + qty
   (red expired or ≤2 days left, yellow ≤1 month, plain 1–3 months; `expiringSoon` in queries.ts, `ui/ExpiringSoon.tsx`); checkoffs request replacement
