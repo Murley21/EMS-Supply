@@ -33,6 +33,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   a supply request can only be marked filled after a linked transfer (`replenishmentId` on transfer); drugs list each expiration date within 3 months + qty
   (red expired or ≤2 days left, yellow ≤1 month, plain 1–3 months; `expiringSoon` in queries.ts, `ui/ExpiringSoon.tsx`); checkoffs request replacement
   1 day before expiration (`needsReplacing`/`REPLACE_DAYS_BEFORE` in checkoff.ts);
+  on transfers EVERY drug vial must be scanned before review (`pages/VerifyDrugs.tsx`); the scanned lot/expiration replaces the record (`vialChecks`);
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests.

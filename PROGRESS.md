@@ -187,6 +187,12 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - [ ] Bulk-supply lot/expiration capture
 - [ ] Printable full-page label sheets (current: on-screen QR grid + browser print)
 - [ ] (Deferred by owner) Supabase project + real login
+## Drug vial scan on transfers (2026-12-05) ✅
+- Transfers with drugs: **Continue: scan N drug vials** → step 4 scans every vial (`pages/VerifyDrugs.tsx`).
+- 2D (GS1) code → lot + expiration read from the vial; plain barcode → user types the date.
+- Review is locked until every vial is scanned. The scanned lot/expiration is saved on the vial (`vialChecks` in `ops.transfer`, audit `item.verified`), so the 3-month list and red/yellow rules use the real date.
+- Unfinished: real camera reads depend on the vial's printed code; tested here with simulated scans.
+
 ## Phase 3
 - [ ] Proposed POs from replenishment requests, approvals, export (Bound Tree integration only with real access)
 - [ ] Narcotics module (demo only), dual authentication

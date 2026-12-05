@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { useDb } from '../api/store'
+import { needsReplacing } from '../domain/checkoff'
+import { locationById, productById } from '../domain/queries'
+import { resolveScan } from '../domain/scan'
+import type { ID } from '../domain/types'
+import { addDays, fmtDate } from '../domain/util'
+import { expTone } from '../ui/ExpiringSoon'
+import { Badge, Button, Card, Field, inputCls, Modal, PageHeader, toast } from '../ui/kit'
+import { vialGs1 } from '../ui/samples'
+import { Scanner, sourceLabel, type SimSample } from '../ui/Scanner'
+
+export type VialCheck = { lot: string; expiration: string }
+
+/**
+ * Step 4 of a transfer (owner decision 2026-12-05): every drug vial on the transfer is scanned
+ * before it leaves. The scan gives the vial's real expiration (and lot, from a 2D code); that is
+ * what gets saved, so the expiration rules apply to what was actually sent.
+ */
+export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onReview }: {
+  from: ID; to: ID; itemIds: ID[]; checks: Record<ID, VialCheck>; setChecks: (f: (c: Record<ID, VialCheck>) => Record<ID, VialCheck>) => void; onBack: () => void; onReview: () => void
+}) {
+  const db = useDb()
+  const [scanOpen, setScanOpen] = useState(false)
+  const [manual, setManual] = useState<{ itemId: ID; lot: string; expiration: string } | null>(null)
+  const items = itemIds.map((id) => db.items.find((x) => x.id === id)!).filter(Boolean)
+  const products = [...new Set(items.map((i) => i.productId))]
+  const left = items.filter((i) => !checks[i.id]).length
+
+  const record = (itemId: ID, c: VialCheck, tag: string) => {
+    setChecks((x) => ({ ...x, [itemId]: c }))
+    const p = productById(db, items.find((i) => i.id === itemId)!.productId)
+    const msg = `${p?.name}${tag} · Lot ${c.lot} · Exp ${fmtDate(c.expiration)}`
+    if (needsReplacing(c.expiration)) toast(`${msg} — EXPIRED / EXPIRING. Don't send it unless you mean to.`, 'err')
+    else if (expTone(c.expiration) !== 'plain') toast(`${msg} — expires soon`, 'warn')
+    else toast(msg)
+  }
+
+  const onScan = (code: string, source: Parameters<typeof sourceLabel>[0]) => {
+    const tag = source === 'simulated' ? ' (simulated)' : ''
+    const r = resolveScan(db, code, from)
+    if (r.kind === 'item') {
+      if (!itemIds.includes(r.item.id)) return toast(`${r.product.name} ${r.item.uid} is not on this transfer.`, 'err')
+      if (checks[r.item.id]) return toast(`${r.item.uid} was already scanned.`, 'warn')
+      return record(r.item.id, { lot: r.item.lot, expiration: r.item.expiration }, tag)
+    }
+    if (r.kind !== 'individual-product') return toast(r.kind === 'unknown' ? `Barcode ${code} is not a drug on this transfer.` : `${r.product.name} is not a drug — only drug vials are scanned here.`, 'err')
+    const open = items.filter((i) => i.productId === r.product.id && !checks[i.id])
+    if (!items.some((i) => i.productId === r.product.id)) return toast(`${r.product.name} is not on this transfer.`, 'err')
+    if (!open.length) return toast(`All ${r.product.name} vials are already scanned.`, 'warn')
+    const pick = open.find((i) => r.gs1?.lot && i.lot === r.gs1.lot) ?? open[0]
+    if (r.gs1?.expiration) return record(pick.id, { lot: r.gs1.lot || pick.lot, expiration: r.gs1.expiration }, tag)
+    // Plain barcode: same on every vial and has no date — read it off the vial.
+    setScanOpen(false)
+    setManual({ itemId: pick.id, lot: pick.lot, expiration: pick.expiration })
+  }
+
+  // Simulated scans (camera is blocked in the preview): each drug's 2D codes, its plain barcode,
+  // and one vial whose date differs from the record, to show the scan updating it.
+  const samples: SimSample[] = products.flatMap((pid) => {
+    const p = productById(db, pid)!
+    const lots = [...new Map(items.filter((i) => i.productId === pid).map((i) => [i.lot + i.expiration, i])).values()]
+    const out: SimSample[] = lots.map((i) => ({ label: `Vial 2D code: ${p.name} lot ${i.lot}`, code: vialGs1(p.barcode, i.lot, i.expiration), hint: `Exp ${fmtDate(i.expiration)}` }))
+    const other = addDays(lots[0].expiration, 45)
+    out.push({ label: `Vial 2D code: ${p.name} lot NEW-${p.manufacturerPart}`, code: vialGs1(p.barcode, `NEW-${p.manufacturerPart}`, other), hint: `Different lot · Exp ${fmtDate(other)}` })
+    if (p.barcode) out.push({ label: `Vial barcode (no date): ${p.name}`, code: p.barcode, hint: 'You type the expiration' })
+    return out
+  })
+
+  return (
+    <div>
+      <PageHeader back={onBack} title={<span>{locationById(db, from)?.name} → {locationById(db, to)?.name}</span>} subtitle="4. Scan every drug vial. The scan reads its expiration date; that is what gets saved." />
+      <Button variant="primary" size="lg" icon="scan" className="mb-4 min-h-20 w-full text-xl" onClick={() => setScanOpen(true)}>Scan vial</Button>
+      <div className="space-y-3">
+        {products.map((pid) => {
+          const mine = items.filter((i) => i.productId === pid)
+          const done = mine.filter((i) => checks[i.id])
+          return (
+            <Card key={pid} className="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <b>{productById(db, pid)?.name}</b>
+                <Badge tone={done.length === mine.length ? 'green' : 'amber'}>{done.length} of {mine.length} scanned</Badge>
+              </div>
+              {done.length > 0 && (
+                <ul className="mt-2 space-y-1 text-sm">
+                  {done.map((i) => {
+                    const c = checks[i.id]
+                    const tone = expTone(c.expiration)
+                    const changed = c.expiration !== i.expiration || c.lot !== i.lot
+                    return (
+                      <li key={i.id} className="flex items-center gap-2 rounded-lg bg-slate-50 py-1 pr-1 pl-3 dark:bg-slate-800/60">
+                        <span className="flex-1">Lot <b>{c.lot}</b> · <span className={tone === 'red' ? 'font-bold text-red-700 dark:text-red-400' : tone === 'amber' ? 'font-bold text-amber-700 dark:text-amber-300' : ''}>Exp {fmtDate(c.expiration)}</span>{changed && <span className="text-xs text-slate-500"> (updated from scan)</span>}</span>
+                        <button className="rounded p-1.5 text-xs font-semibold text-slate-500 hover:text-red-600" onClick={() => setChecks((x) => { const n = { ...x }; delete n[i.id]; return n })}>Undo</button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Card>
+          )
+        })}
+      </div>
+      <div className="sticky bottom-20 mt-4 lg:bottom-4">
+        <Button variant="success" size="lg" className="w-full shadow-lg" disabled={left > 0} onClick={onReview}>{left > 0 ? `Scan ${left} more vial${left > 1 ? 's' : ''}` : 'Review transfer'}</Button>
+      </div>
+
+      <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title="Scan each drug vial" samples={samples} onScan={onScan} />
+
+      <Modal center open={!!manual} onClose={() => setManual(null)} title="Read the date on the vial" footer={<><Button onClick={() => setManual(null)}>Cancel</Button><Button variant="primary" disabled={!manual?.expiration} onClick={() => { record(manual!.itemId, { lot: manual!.lot.trim(), expiration: manual!.expiration }, ''); setManual(null) }}>Save vial</Button></>}>
+        {manual && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-500">This barcode is the same on every vial and has no date. Enter what's printed on this vial.</p>
+            <Field label="Expiration date"><input type="date" aria-label="Vial expiration date" className={inputCls} value={manual.expiration} onChange={(e) => setManual({ ...manual, expiration: e.target.value })} /></Field>
+            <Field label="Lot"><input aria-label="Vial lot" className={inputCls} value={manual.lot} onChange={(e) => setManual({ ...manual, lot: e.target.value })} /></Field>
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}

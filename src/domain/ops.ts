@@ -66,6 +66,11 @@ export interface TransferInput {
   note?: string
   /** Supply request this transfer fills (links it so the request can be marked filled). */
   replenishmentId?: ID
+  /**
+   * What was read when each vial was scanned before sending (owner decision 2026-12-05: every
+   * drug vial is scanned). The scanned lot / expiration replace what was on record.
+   */
+  vialChecks?: { itemId: ID; lot: string; expiration: string }[]
 }
 
 export function transfer(prev: DbState, inp: TransferInput): DbState {
@@ -102,6 +107,10 @@ export function transfer(prev: DbState, inp: TransferInput): DbState {
     if (it.locationId !== from.id) throw new OpError(`${it.uid} is not at ${from.name}. It may have already been transferred.`)
     return it
   })
+  for (const c of inp.vialChecks ?? []) {
+    if (!inp.itemIds.includes(c.itemId)) throw new OpError('A scanned vial is not on this transfer.')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.expiration)) throw new OpError('Every scanned vial needs an expiration date.')
+  }
 
   // --- all checks passed: apply
   const lines: TxLine[] = []
@@ -112,6 +121,12 @@ export function transfer(prev: DbState, inp: TransferInput): DbState {
   }
   const byProduct = new Map<ID, ID[]>()
   for (const it of items) {
+    const c = inp.vialChecks?.find((x) => x.itemId === it.id)
+    if (c && (c.expiration !== it.expiration || (c.lot.trim() && c.lot.trim() !== it.lot))) {
+      audit(s, inp.employeeId, 'item.verified', `${it.uid}: scanned lot ${c.lot.trim() || it.lot}, exp ${c.expiration} (record said lot ${it.lot}, exp ${it.expiration})`)
+      it.expiration = c.expiration
+      if (c.lot.trim()) it.lot = c.lot.trim()
+    }
     it.locationId = to.id
     ensureStock(s, to.id, it.productId)
     byProduct.set(it.productId, [...(byProduct.get(it.productId) ?? []), it.id])

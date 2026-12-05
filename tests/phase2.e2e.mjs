@@ -19,6 +19,26 @@ async function signIn(pg, label) {
   await pg.reload()
   await pg.locator('main').waitFor()
 }
+// Step 4 of a transfer: scan every drug vial (simulated 2D codes from the record).
+async function scanAllVials(pg) {
+  await pg.getByRole('button', { name: /Continue: scan/ }).click()
+  await pg.getByRole('button', { name: 'Scan vial' }).click()
+  await pg.getByRole('button', { name: 'Simulate' }).click()
+  const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
+  const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
+  let n = await remaining(), i = 0
+  while (n > 0 && i < 60) {
+    const btns = pg.getByRole('dialog').getByRole('button', { name: /^Vial 2D code: (?!.*lot NEW-)/ })
+    const c = await btns.count()
+    if (!c) break
+    await btns.nth(i % c).click()
+    const m = await remaining()
+    if (m === n) i++
+    n = m
+  }
+  await pg.getByRole('button', { name: 'Done scanning' }).click()
+}
+
 const results = []
 const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }
 
@@ -100,6 +120,7 @@ await page.getByRole('dialog').getByRole('button', { name: /^Lot EP-DEMO-1093/ }
 await page.getByLabel('Quantity').fill('2')
 await page.getByRole('button', { name: 'Add to transfer' }).click()
 await page.getByRole('button', { name: 'Done scanning' }).click()
+await scanAllVials(page)
 await page.getByRole('button', { name: /Review transfer/ }).click()
 await page.getByRole('button', { name: 'Complete transfer' }).click()
 await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
@@ -259,6 +280,16 @@ await page.locator('main li', { hasText: 'Station 2 requests from' }).getByRole(
 await page.getByText("Filled in from Station 2's supply request").waitFor()
 const tl = await page.locator('main').textContent()
 check('Transfer list is filled in from the request', tl.includes('Adult nasal cannula') && tl.includes('Epinephrine') && tl.includes('By lot'))
+await page.getByRole('button', { name: /Continue: scan 12 drug vials/ }).click()
+check('Review is locked until every vial is scanned', await page.locator('button', { hasText: 'Scan 12 more vials' }).isDisabled())
+// one Zofran vial turns out to be a different lot/date than the record: the scan wins
+await page.getByRole('button', { name: 'Scan vial' }).click()
+await page.getByRole('button', { name: 'Simulate' }).click()
+await page.getByRole('dialog').getByRole('button', { name: /Vial 2D code: Zofran.*lot NEW-/ }).click()
+await page.getByRole('button', { name: 'Done scanning' }).click()
+await page.getByRole('button', { name: 'Back' }).first().click()
+check('Back from the scan step returns to the transfer list', (await page.getByText('Transfer list').count()) === 1)
+await scanAllVials(page)
 await page.getByRole('button', { name: /Review transfer/ }).click()
 await page.getByRole('button', { name: 'Complete transfer' }).click()
 await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
@@ -270,6 +301,7 @@ const st2 = (pid) => s.stock.find((x) => x.locationId === 'loc-st2' && x.product
 const st2vials = s.items.filter((i) => i.status === 'in_stock' && i.locationId === 'loc-st2' && i.productId === 'prod-epi')
 check('Requested supplies arrive at Station 2', st2('prod-nc') === 20 && st2vials.length === 6, `nc=${st2('prod-nc')} epi=${st2vials.length}`)
 check('No expired epi sent to the station', st2vials.every((i) => i.lot !== 'EP-DEMO-1093'))
+check('Scanned lot / expiration is saved on the vial', s.items.some((i) => i.locationId === 'loc-st2' && i.productId === 'prod-zofran' && i.lot.startsWith('NEW-')))
 check('Request marked filled after the transfer', s.replenishments.find((r) => r.locationId === 'loc-st2' && r.checkoffId === null)?.status === 'filled' && mainNc - 20 === s.stock.find((x) => x.locationId === 'loc-main' && x.productId === 'prod-nc').qty)
 
 // ---------------------------------------------------------------- training mode: real sign-in resets data

@@ -7,6 +7,13 @@ import { addMonths, daysUntil, fmtDate, todayLocal } from '../domain/util'
  * Medication dates expiring within 3 months, one tag per date with the vial count.
  * Red = expired or 2 days or less left, yellow = within 1 month, no colour = 1–3 months (owner decision 2026-12-05).
  */
+/** Colour for one expiration date, by the owner's rules: red ≤ 2 days (or expired), yellow ≤ 1 month. */
+export function expTone(date: string, today = todayLocal()): 'red' | 'amber' | 'plain' {
+  if (daysUntil(date, today) <= 2) return 'red'
+  if (date <= addMonths(today, 1)) return 'amber'
+  return 'plain'
+}
+
 export function ExpiringSoon({ locationId, productId }: { locationId: ID; productId: ID }) {
   const db = useDb()
   const list = expiringSoon(db, locationId, productId)

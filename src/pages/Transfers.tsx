@@ -9,6 +9,7 @@ import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
+import { VerifyDrugs, type VialCheck } from './VerifyDrugs'
 import { simSamples } from '../ui/samples'
 
 let preset: ID | null = null
@@ -82,6 +83,8 @@ export default function TransfersPage() {
   const [pickOpen, setPickOpen] = useState(false)
   const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean } | null>(null)
   const [review, setReview] = useState(false)
+  const [verifying, setVerifying] = useState(false)
+  const [checks, setChecks] = useState<Record<ID, VialCheck>>({})
   const [discard, setDiscard] = useState(false)
   const [requestId, setRequestId] = useState(() => api.newRequestId())
   const [submitting, setSubmitting] = useState(false)
@@ -96,6 +99,8 @@ export default function TransfersPage() {
   const reset = () => {
     setBulk({})
     setItemIds([])
+    setChecks({})
+    setVerifying(false)
     setRequestId(api.newRequestId())
   }
 
@@ -137,7 +142,7 @@ export default function TransfersPage() {
   const complete = () => {
     if (!from || !to || submitting) return
     setSubmitting(true)
-    const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds, replenishmentId: fromRequest && to === fromRequest.r.locationId ? fromRequest.r.id : undefined })
+    const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds, replenishmentId: fromRequest && to === fromRequest.r.locationId ? fromRequest.r.id : undefined, vialChecks: itemIds.filter((id) => checks[id]).map((id) => ({ itemId: id, ...checks[id] })) })
     setSubmitting(false)
     if (done(err, `Transfer complete: ${count} units to ${toLoc?.name}`)) {
       const latest = fromRequest && currentDb().replenishments.find((x) => x.id === fromRequest.r.id)
@@ -215,6 +220,27 @@ export default function TransfersPage() {
   const itemGroups = groupItems(db, itemIds)
   const productsHere = db.products.filter((p) => !p.archived && onHand(db, from!, p.id) > 0)
 
+  const drugCount = itemIds.length
+  const reviewModal = (
+    <Modal open={review} onClose={() => setReview(false)} title="Review transfer" footer={<><Button onClick={() => setReview(false)}>Back</Button><Button variant="success" size="lg" icon="check" disabled={submitting} onClick={complete}>Complete transfer</Button></>}>
+        <div className="mb-3 rounded-xl bg-slate-100 p-3 text-center text-lg font-bold dark:bg-slate-800">{fromLoc?.name} → {toLoc?.name}</div>
+        <ul className="space-y-1">
+          {Object.entries(bulk).map(([pid, q]) => <li key={pid} className="flex justify-between"><span>{productById(db, pid)?.name}</span><b className="num">{q}</b></li>)}
+          {itemGroups.map((g) => <li key={g.productId} className="flex justify-between"><span>{g.name} <span className="text-sm text-slate-500">({[...new Set(g.items.map((i) => checks[i.id]?.lot ?? i.lot))].map((l) => `lot ${l}`).join(', ')})</span></span><b className="num">{g.items.length}</b></li>)}
+        </ul>
+        {itemGroups.some((g) => g.items.some((i) => daysUntil(checks[i.id]?.expiration ?? i.expiration) < 0)) && <p className="mt-3 rounded-lg bg-red-50 p-2 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">This transfer includes expired medication.</p>}
+        <p className="mt-3 text-sm text-slate-500">Recorded with your name, date and time. Lot numbers and expirations travel with each medication.</p>
+      </Modal>
+  )
+  if (verifying && from && to) {
+    return (
+      <>
+        <VerifyDrugs from={from} to={to} itemIds={itemIds} checks={checks} setChecks={setChecks} onBack={() => setVerifying(false)} onReview={() => setReview(true)} />
+        {reviewModal}
+      </>
+    )
+  }
+
   return (
     <div>
       <PageHeader
@@ -225,7 +251,7 @@ export default function TransfersPage() {
 
       {fromRequest && (
         <Card className="mb-4 bg-sky-50 p-4 text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
-          <b>Filled in from {toLoc?.name}'s supply request.</b> Drugs: the soonest-expiring good vials were picked. Change anything below, then Review transfer.
+          <b>Filled in from {toLoc?.name}'s supply request.</b> Drugs: the soonest-expiring good vials were picked. Change anything below, then Continue to scan the drug vials.
           {fromRequest.short.length > 0 && (
             <ul className="mt-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
               {fromRequest.short.map((x) => <li key={x.productId}>Short: {productById(db, x.productId)?.name} — requested {x.want}, only {x.got} available</li>)}
@@ -279,7 +305,9 @@ export default function TransfersPage() {
       </Card>
 
       <div className="sticky bottom-20 mt-4 lg:bottom-4">
-        <Button variant="success" size="lg" className="w-full shadow-lg" disabled={!count} onClick={() => setReview(true)}>Review transfer ({count})</Button>
+        {drugCount > 0
+          ? <Button variant="success" size="lg" className="w-full shadow-lg" onClick={() => setVerifying(true)}>Continue: scan {drugCount} drug vial{drugCount > 1 ? 's' : ''} <Icon name="chevron" /></Button>
+          : <Button variant="success" size="lg" className="w-full shadow-lg" disabled={!count} onClick={() => setReview(true)}>Review transfer ({count})</Button>}
       </div>
 
       <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title={`Scan at ${fromLoc?.name}`} samples={simSamples(db, from!)} onScan={onScan} />
@@ -362,15 +390,7 @@ export default function TransfersPage() {
         )
       })()}
 
-      <Modal open={review} onClose={() => setReview(false)} title="Review transfer" footer={<><Button onClick={() => setReview(false)}>Back</Button><Button variant="success" size="lg" icon="check" disabled={submitting} onClick={complete}>Complete transfer</Button></>}>
-        <div className="mb-3 rounded-xl bg-slate-100 p-3 text-center text-lg font-bold dark:bg-slate-800">{fromLoc?.name} → {toLoc?.name}</div>
-        <ul className="space-y-1">
-          {Object.entries(bulk).map(([pid, q]) => <li key={pid} className="flex justify-between"><span>{productById(db, pid)?.name}</span><b className="num">{q}</b></li>)}
-          {itemGroups.map((g) => <li key={g.productId} className="flex justify-between"><span>{g.name} <span className="text-sm text-slate-500">({lotGroups(g.items).map((lg) => `lot ${lg.lot}`).join(', ')})</span></span><b className="num">{g.items.length}</b></li>)}
-        </ul>
-        {itemGroups.some((g) => g.items.some((i) => daysUntil(i.expiration) < 0)) && <p className="mt-3 rounded-lg bg-red-50 p-2 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">This transfer includes expired medication.</p>}
-        <p className="mt-3 text-sm text-slate-500">Recorded with your name, date and time. Lot numbers and expirations travel with each medication.</p>
-      </Modal>
+      {reviewModal}
 
       <ConfirmDialog open={discard} onClose={() => setDiscard(false)} title="Discard this transfer?" body="Scanned items will be cleared. Nothing has been moved yet." confirmLabel="Discard" danger onConfirm={() => { reset(); setStep('pick') }} />
     </div>

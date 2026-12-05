@@ -20,6 +20,26 @@ async function signIn(pg, label) {
   await pg.reload()
   await pg.locator('main').waitFor()
 }
+// Step 4 of a transfer: scan every drug vial (simulated 2D codes from the record).
+async function scanAllVials(pg) {
+  await pg.getByRole('button', { name: /Continue: scan/ }).click()
+  await pg.getByRole('button', { name: 'Scan vial' }).click()
+  await pg.getByRole('button', { name: 'Simulate' }).click()
+  const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
+  const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
+  let n = await remaining(), i = 0
+  while (n > 0 && i < 60) {
+    const btns = pg.getByRole('dialog').getByRole('button', { name: /^Vial 2D code: (?!.*lot NEW-)/ })
+    const c = await btns.count()
+    if (!c) break
+    await btns.nth(i % c).click()
+    const m = await remaining()
+    if (m === n) i++
+    n = m
+  }
+  await pg.getByRole('button', { name: 'Done scanning' }).click()
+}
+
 const results = []
 const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }
 
@@ -161,6 +181,8 @@ await page.getByRole('button', { name: 'Add to transfer' }).click()
 await page.getByRole('button', { name: 'Done scanning' }).click()
 await page.screenshot({ path: `${shots}/05-transfer-list.png`, fullPage: true })
 const before = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')).items.filter((i) => i.productId === 'prod-zofran' && i.lot === 'ZF-DEMO-4471' && i.locationId === 'loc-main').sort((a, b) => a.id < b.id ? -1 : 1))
+check('Drugs on a transfer must be scanned before review', (await page.getByRole('button', { name: /Continue: scan 2 drug vials/ }).count()) === 1)
+await scanAllVials(page)
 await page.getByRole('button', { name: /Review transfer/ }).click()
 await page.getByRole('button', { name: 'Complete transfer' }).click()
 await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
