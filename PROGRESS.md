@@ -83,6 +83,8 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   owner): lists Supply rooms and Units (MICUs); add, rename, change type, mark a room restricted,
   archive/restore, open a room's supplies or a unit's shelf layout. Moved here from Administration
   (Administration links to it).
+- [x] "Copy layout from…" removed for supply closets (no two station closets are the same); kept
+  for MICUs, and a MICU can only copy from another MICU.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

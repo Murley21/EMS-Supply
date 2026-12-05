@@ -199,7 +199,8 @@ export default function LayoutEditor({ location }: { location: Location }) {
       <div className="sticky top-[57px] z-20 -mx-4 mb-4 flex flex-wrap gap-2 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur lg:-mx-8 lg:px-8 dark:border-slate-800 dark:bg-slate-950/95">
         <Button variant="primary" icon="plus" onClick={() => setAddOpen(true)}>Add Section</Button>
         <Button icon="undo" onClick={undo} disabled={!history.length}>Undo</Button>
-        <Button icon="copy" onClick={() => setCopyOpen(true)}>Copy layout from…</Button>
+        {/* MICUs only: no two station supply closets are laid out the same (owner decision). */}
+        {location.kind === 'ambulance' && <Button icon="copy" onClick={() => setCopyOpen(true)}>Copy layout from…</Button>}
         <Button icon="box" onClick={() => setProductOpen(true)} disabled={!notHere.length}>Add product</Button>
         <div className="flex-1" />
         <Button onClick={() => (dirty ? setLeave(true) : go(`loc-${location.id}`))}>Cancel</Button>
@@ -233,10 +234,10 @@ export default function LayoutEditor({ location }: { location: Location }) {
 
       <AddSectionModal open={addOpen} onClose={() => setAddOpen(false)} existing={draft.sections.map((s) => s.name)} onAdd={addSection} />
 
-      <Modal open={copyOpen} onClose={() => setCopyOpen(false)} title="Copy layout from another location">
+      <Modal open={copyOpen} onClose={() => setCopyOpen(false)} title="Copy layout from another MICU">
         <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Replaces this draft's sections with a copy of another location's sections and product order. Nothing is saved until you press Save. After saving, the two layouts are independent.</p>
         <div className="space-y-2">
-          {activeLocations(db).filter((l) => l.id !== location.id).map((l) => (
+          {activeLocations(db).filter((l) => l.id !== location.id && l.kind === 'ambulance').map((l) => (
             <Button key={l.id} className="w-full justify-between" onClick={() => { copyFrom(l.id); setCopyOpen(false) }}>
               {l.name} <span className="text-sm font-normal text-slate-500">{db.sections.filter((s) => s.locationId === l.id).length} sections</span>
             </Button>

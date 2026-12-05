@@ -163,6 +163,16 @@ await page.locator('main li', { hasText: 'M104' }).waitFor()
 s = await db()
 check('New MICU can be added', s.locations.some((l) => l.name === 'M104' && l.kind === 'ambulance'))
 
+// ---------------------------------------------------------------- Copy layout: MICUs only
+await page.goto(url + '#layout-loc-main')
+await page.getByRole('button', { name: 'Add Section' }).waitFor()
+check('No "Copy layout from" on a supply closet', (await page.getByRole('button', { name: /Copy layout from/ }).count()) === 0)
+await page.goto(url + '#layout-loc-m102')
+await page.getByRole('button', { name: /Copy layout from/ }).click()
+const opts = await page.getByRole('dialog').getByRole('button').allTextContents()
+check('MICU can copy layout from other MICUs only', opts.some((t) => t.includes('M101')) && !opts.some((t) => t.includes('Main Closet') || t.includes('Station')), opts.join(','))
+await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+
 // phone view of a checkoff
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const mp = await phone.newPage()
