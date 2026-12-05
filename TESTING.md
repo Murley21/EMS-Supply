@@ -4,12 +4,13 @@
 | Command | What it checks | Result |
 |---|---|---|
 | `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing | 30/30 pass |
-| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 24/24 checks pass |
+| `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 25/25 checks pass |
 | `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, 5 supplies listed, no equipment section, signature, replenishment filled, phone width) | 31/31 checks pass |
 | `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history, receiving (bulk + unique unit IDs, permission), checkoff signed only as yourself | 19/19 pass |
 
 ## Manual test script (your acceptance tests)
-1. Open the preview → Dashboard is blank (by design). Inventory → Main Inventory / Station 1 / Station 2.
+0. Open the preview → login screen → choose a role → Sign in (sign out from the menu to switch).
+1. Dashboard is blank (by design). Inventory → Main Inventory / Station 1 / Station 2.
 2. Inventory → Product catalog → five products listed.
 3. Inventory → Main Inventory → **Shelf layout** → **Edit layout**.
 4. **Add Section** → "Cabinet A" → Add. 5. Again → "Drawer B".
@@ -41,8 +42,8 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
   take a picture, and the barcode is read from it. Live camera works when the app runs in
   a normal browser tab (local dev or future Vercel hosting).
 - **Printing labels** may be blocked inside the preview; works in a normal browser tab.
-- **No real login yet** — the "Demo user" picker switches between fictional employees so
-  you can test role permissions. Real authentication is Phase 2 (Supabase Auth).
+- **Login is a prototype** — pick Administrator, FTO or Firefighter / Paramedic; no passwords.
+  Real accounts (Supabase Auth) and administrator-granted privileges come later.
 - Permissions are enforced in the app's operation layer (and in the Postgres functions,
   which are tested but not deployed). In the browser-only prototype a technically
   skilled user could bypass them — real enforcement arrives with the Supabase backend.
@@ -56,4 +57,4 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 - Purchasing and Narcotics show "Not built yet" pages.
 - Transferring an **expired** medication is allowed with a red warning — by design (owner decision).
 - Only Supply managers / Administrators can transfer out of the Main Closet. To test as a
-  paramedic, pick "Riley Medic" in the Demo user menu: Main Closet shows a lock.
+  paramedic, sign out and sign in as Firefighter / Paramedic: Main Closet shows a lock.

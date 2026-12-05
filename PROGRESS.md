@@ -40,7 +40,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
 - **Main Closet is a restricted stockroom:** only Supply managers and Administrators can
   transfer OUT of it. Anyone with transfer permission can transfer INTO it. Admins can mark
   any location restricted (Administration → Locations → Edit). ✅ built + tested.
-- **Login is ON HOLD.** Keep the demo-user picker; build a working prototype first.
+- **Login (2026-12-05):** simple role drop-down login screen; real accounts/privileges later.
   Supabase/auth comes later, only when the owner says so.
 
 ## Owner revisions round 1 (2026-12-04, after first test on iPhone)
@@ -85,6 +85,11 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   (Administration links to it).
 - [x] "Copy layout from…" removed for supply closets (no two station closets are the same); kept
   for MICUs, and a MICU can only copy from another MICU.
+- [x] **Login screen (prototype)**: a drop-down with 3 roles — Administrator, FTO, Firefighter /
+  Paramedic — then Sign in. No passwords yet. Sidebar shows "Signed in as …" with Sign out (the old
+  demo-user picker is gone). Role → permissions for now: Administrator = everything; FTO = the
+  former Supervisor permissions (transfer, checkoff, adjust, edit layout); Firefighter / Paramedic =
+  transfer + checkoff. Later: real accounts, and an administrator grants privileges.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

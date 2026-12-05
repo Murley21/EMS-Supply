@@ -10,6 +10,15 @@ import path from 'node:path'
 const url = process.argv[2] ?? pathToFileURL(path.resolve('dist/index.html')).href
 const shots = path.resolve('tests/screenshots')
 mkdirSync(shots, { recursive: true })
+
+// Sign in through the login screen (signs out first if someone is signed in).
+async function signIn(pg, label) {
+  const out = pg.getByRole('button', { name: 'Sign out' })
+  if (await out.first().isVisible().catch(() => false)) await out.first().click()
+  await pg.getByLabel('Role').selectOption({ label })
+  await pg.getByRole('button', { name: 'Sign in' }).click()
+  await pg.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' })
+}
 const results = []
 const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }
 
@@ -21,6 +30,12 @@ page.on('pageerror', (e) => errors.push(e.message))
 await page.goto(url)
 await page.evaluate(() => localStorage.clear())
 await page.reload()
+// Login screen: drop-down with 3 roles
+await page.getByRole('heading', { name: 'EMS-Supply' }).waitFor()
+const roleOpts = await page.getByLabel('Role').locator('option').allTextContents()
+check('Login screen offers Administrator, FTO, Firefighter / Paramedic', ['Administrator', 'FTO', 'Firefighter / Paramedic'].every((x) => roleOpts.includes(x)) && roleOpts.length === 4, roleOpts.join(','))
+await page.screenshot({ path: `${shots}/00-login.png` })
+await signIn(page, 'Administrator')
 
 // 1. Dashboard is intentionally blank; Inventory shows Main Inventory / Station 1 / Station 2 (+ ambulances)
 await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
@@ -175,7 +190,7 @@ check('18. Data persists after reopening', m101.includes('16g IV catheter') && m
 await p2.screenshot({ path: `${shots}/07-m101.png`, fullPage: true })
 
 // role rule: paramedics cannot pull from the Main Closet (restricted stockroom)
-await p2.locator('aside select').selectOption('emp-medic')
+await signIn(p2, 'Firefighter / Paramedic')
 await p2.goto(url.split('#')[0] + '#transfers')
 const fromMain = p2.locator('main button', { hasText: 'Main Closet' }).first()
 const fromM101 = p2.locator('main button', { hasText: 'M101' }).first()
@@ -183,12 +198,14 @@ check('Paramedic: Main Closet locked as origin, M101 allowed', (await fromMain.i
 await p2.screenshot({ path: `${shots}/10-medic-transfer-locked.png` })
 await p2.goto(url.split('#')[0] + '#loc-loc-main')
 check('Paramedic: no "Transfer from here" on Main Closet', (await p2.getByRole('button', { name: 'Transfer from here' }).count()) === 0)
-await p2.locator('aside select').selectOption('emp-admin')
+await signIn(p2, 'Administrator')
 
 // mobile + dark mode screenshots
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const mp = await phone.newPage()
 await mp.goto(url.split('#')[0] + '#inventory')
+await mp.screenshot({ path: `${shots}/00b-phone-login.png` })
+await signIn(mp, 'Administrator')
 await mp.getByRole('heading', { name: 'Inventory' }).waitFor()
 await mp.screenshot({ path: `${shots}/08-phone-inventory.png` })
 await mp.goto(url.split('#')[0] + '#inv-loc-main')

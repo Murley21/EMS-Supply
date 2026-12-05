@@ -13,6 +13,7 @@ import { LocalStorageBackend, type Backend } from './backend'
 let backend: Backend = new LocalStorageBackend()
 let state: DbState | null = null
 let userId: ID = 'emp-admin'
+let signedIn = false
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
@@ -39,7 +40,10 @@ export async function initStore(b?: Backend) {
   })
   try {
     const u = localStorage.getItem(USER_KEY)
-    if (u && state.employees.some((e) => e.id === u)) userId = u
+    if (u && state.employees.some((e) => e.id === u)) {
+      userId = u
+      signedIn = true
+    }
   } catch {
     /* ignore */
   }
@@ -92,6 +96,11 @@ export function useDb(): DbState {
   return useSyncExternalStore(subscribe, () => state!)
 }
 
+/** True once someone has picked a role on the login screen (prototype: no passwords yet). */
+export function useSignedIn(): boolean {
+  return useSyncExternalStore(subscribe, () => signedIn)
+}
+
 export function useMe(): Employee {
   const s = useDb()
   const uid = useSyncExternalStore(subscribe, () => userId)
@@ -118,8 +127,18 @@ function run(fn: (s: DbState) => DbState): string | null {
 
 export const api = {
   newRequestId: newId,
+  signOut() {
+    signedIn = false
+    try {
+      localStorage.removeItem(USER_KEY)
+    } catch {
+      /* ignore */
+    }
+    emit()
+  },
   signInAs(id: ID) {
     userId = id
+    signedIn = true
     try {
       localStorage.setItem(USER_KEY, id)
     } catch {

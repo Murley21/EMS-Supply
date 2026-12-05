@@ -9,6 +9,15 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const url = (process.argv[2] ?? pathToFileURL(path.resolve('dist/index.html')).href).split('#')[0]
 const shots = path.resolve('tests/screenshots')
 mkdirSync(shots, { recursive: true })
+
+// Sign in through the login screen (signs out first if someone is signed in).
+async function signIn(pg, label) {
+  const out = pg.getByRole('button', { name: 'Sign out' })
+  if (await out.first().isVisible().catch(() => false)) await out.first().click()
+  await pg.getByLabel('Role').selectOption({ label })
+  await pg.getByRole('button', { name: 'Sign in' }).click()
+  await pg.getByRole('button', { name: 'Sign in' }).waitFor({ state: 'detached' })
+}
 const results = []
 const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }
 
@@ -19,12 +28,14 @@ page.on('pageerror', (e) => errors.push(e.message))
 await page.goto(url)
 await page.evaluate(() => localStorage.clear())
 await page.reload()
+await signIn(page, 'Administrator')
 await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')))
 const onHand = (s, loc, pid) => s.products.find((p) => p.id === pid).tracking === 'bulk'
   ? (s.stock.find((x) => x.locationId === loc && x.productId === pid)?.qty ?? 0)
   : s.items.filter((i) => i.locationId === loc && i.productId === pid && i.status === 'in_stock').length
-const asUser = (id) => page.locator('aside select').selectOption(id)
+const LABEL = { 'emp-admin': 'Administrator', 'emp-sup': 'FTO', 'emp-medic': 'Firefighter / Paramedic', 'emp-supply': 'Administrator' }
+const asUser = (id) => signIn(page, LABEL[id])
 const modal = () => page.getByRole('dialog')
 
 // ---------------------------------------------------------------- receiving
@@ -177,6 +188,7 @@ await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const mp = await phone.newPage()
 await mp.goto(url + '#checkoff-loc-m102')
+await signIn(mp, 'Firefighter / Paramedic')
 await mp.getByRole('heading', { name: 'M102 checkoff' }).waitFor()
 await mp.screenshot({ path: `${shots}/16-phone-checkoff.png` })
 check('No page wider than phone screen', (await mp.evaluate(() => document.documentElement.scrollWidth)) <= 390)

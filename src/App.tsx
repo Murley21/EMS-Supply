@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, useDb, useMe } from './api/store'
+import { api, useDb, useMe, useSignedIn } from './api/store'
 import { ROLE_LABELS } from './domain/types'
 import { go, useRoute } from './router'
 import { Icon, Toaster } from './ui/kit'
@@ -16,6 +16,7 @@ import { Placeholder } from './pages/Placeholder'
 import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
 import UnitsPage from './pages/Units'
+import LoginScreen, { LOGIN_OPTIONS } from './pages/Login'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean; sub?: boolean }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: 'home' },
@@ -91,6 +92,7 @@ export default function App() {
   useEffect(() => { if (inAdmin) setAdminOpen(true) }, [inAdmin])
   const [lookup, setLookup] = useState(false)
   const me = useMe()
+  const signedIn = useSignedIn()
   const db = useDb()
   const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route === 'catalog' || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
 
@@ -125,15 +127,16 @@ export default function App() {
   )
 
   const userBox = (
-    <label className="block rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
-      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500"><Icon name="user" className="size-3.5" /> Demo user (no login yet)</span>
-      <select className="mt-1 w-full bg-transparent font-semibold outline-none" value={me.id} onChange={(e) => api.signInAs(e.target.value)}>
-        {db.employees.map((e) => (
-          <option key={e.id} value={e.id}>{e.name} — {ROLE_LABELS[e.role]}</option>
-        ))}
-      </select>
-    </label>
+    <div className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
+      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500"><Icon name="user" className="size-3.5" /> Signed in as</span>
+      <div className="mt-0.5 flex items-center justify-between gap-2">
+        <span className="font-semibold">{LOGIN_OPTIONS.find((o) => o.employeeId === me.id)?.label ?? ROLE_LABELS[me.role]}</span>
+        <button onClick={() => { setMenu(false); api.signOut() }} className="rounded-lg px-2 py-1 text-sm font-semibold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950">Sign out</button>
+      </div>
+    </div>
   )
+
+  if (!signedIn) return <LoginScreen />
 
   return (
     <div className="min-h-dvh lg:pl-64">

@@ -197,8 +197,8 @@ export interface DbState {
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrator',
   supply_manager: 'Supply manager',
-  supervisor: 'Supervisor',
-  paramedic: 'Paramedic',
+  supervisor: 'FTO',
+  paramedic: 'Firefighter / Paramedic',
   emt: 'EMT',
   auditor: 'Read-only auditor',
 }

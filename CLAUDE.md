@@ -17,7 +17,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
 - Owner decisions: medications are scanned with the MANUFACTURER barcode (no internal
   label required; user confirms lot, `lotsAt`/`matchLot` in queries.ts) — narcotics will
   need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
-  restricted stockroom (only supply managers/admins transfer out); login is on hold;
+  restricted stockroom (only supply managers/admins transfer out); login = role drop-down
+  (Administrator / FTO / Firefighter-Paramedic, `pages/Login.tsx`), real accounts later;
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count);
@@ -48,8 +49,8 @@ Future mobile: React Native + Expo sharing the same backend.
 - Two tracking methods: `bulk` (stock.qty) and `individual` (one `Item` per unit
   with uid/lot/expiration/serial/rfidEpc). Bulk entry must never bypass unit scanning.
 
-- `useMe()` must subscribe to the demo user id (not read a module variable) or screens
-  won't re-render when the demo user changes.
+- `useMe()`/`useSignedIn()` must subscribe to the store (not read a module variable) or screens
+  won't re-render when the user signs in/out.
 
 ## Commands
 - `npm run dev` — dev server · `npm test` — unit tests · `npm run test:e2e` — browser
