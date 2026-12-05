@@ -200,6 +200,8 @@ const zofranUid = after?.uid
 check('14-16. One Zofran vial moved with its lot and expiration', moved.length === 1 && before.some((b) => b.id === after.id && b.expiration === after.expiration) && after.lot === 'ZF-DEMO-4471', `lot ${after?.lot} exp ${after?.expiration}`)
 
 // 17b. same vial cannot be transferred again from Main Closet
+await page.getByRole('button', { name: 'Close transfer summary' }).click()
+check('Tapping the check mark closes the summary, leaving Back', (await page.getByRole('heading', { name: 'Transfer complete' }).count()) === 0 && (await page.getByRole('button', { name: 'Back' }).count()) === 1)
 check('Transfer complete: only a Back button (no Another / New / View buttons)', (await page.getByRole('button', { name: /Another |New transfer|View M101/ }).count()) === 0)
 await page.getByRole('button', { name: 'Back' }).click()
 await page.getByRole('button', { name: 'Transfer from here' }).click()

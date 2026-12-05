@@ -99,6 +99,7 @@ export default function TransfersPage() {
   const [discard, setDiscard] = useState(false)
   const [requestId, setRequestId] = useState(() => api.newRequestId())
   const [submitting, setSubmitting] = useState(false)
+  const [closed, setClosed] = useState(false)
   const [last, setLast] = useState<{ fromId: ID; toId: ID; bulk: Record<ID, number>; itemIds: ID[] } | null>(null)
 
   const locs = activeLocations(db)
@@ -173,6 +174,7 @@ export default function TransfersPage() {
         else toast('Not everything requested was sent, so the request stays open.', 'warn')
       }
       setLast({ fromId: from, toId: to, bulk, itemIds })
+      setClosed(false)
       reset()
       setReview(false)
       setStep('done')
@@ -192,13 +194,15 @@ export default function TransfersPage() {
   if (step === 'done' && last) {
     const fl = locationById(db, last.fromId)!
     const tl = locationById(db, last.toId)!
+    // Tapping the check mark closes the summary, leaving an empty screen with just Back (owner request 2026-12-06)
+    if (closed) return <div className="mx-auto max-w-xl"><PageHeader back={() => goBack('inventory')} title="Transfers" /></div>
     return (
       <div className="mx-auto max-w-xl">
         <PageHeader back={() => goBack('inventory')} title="Transfers" />
         {/* centered in the screen (owner request 2026-12-06) */}
         <div className="flex min-h-[calc(100dvh-17rem)] items-center lg:min-h-[calc(100dvh-12rem)]">
         <Card className="w-full p-6 text-center">
-          <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Icon name="check" className="size-9" /></div>
+          <button onClick={() => setClosed(true)} aria-label="Close transfer summary" title="Close" className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-700 ring-emerald-500 transition hover:ring-4 active:scale-95 dark:bg-emerald-950 dark:text-emerald-300"><Icon name="check" className="size-9" /></button>
           <h1 className="text-2xl font-bold">Transfer complete</h1>
           <p className="text-slate-500">{fl.name} → {tl.name}</p>
           <ul className="mt-4 space-y-1 text-left">
