@@ -66,6 +66,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   chooses which closet it goes to: **Main Inventory, Station 1 or Station 2** (each shows "has
   everything" / "short on N"). Supply managers see "M101 requests from Station 1" with a
   "Transfer from Station 1" button, Mark filled, or Cancel.
+- [x] Checkoff "All present" sets the count to **par** (counted supplies). Counts can go **negative**
+  to request extra: par 5, count −2 → request 7 (shown as "Requests 7 (2 extra above par)").
+  Medications (counted by lot) can't go negative — raise the amount in the supply request instead.
 - [x] Master product catalog moved behind the "Product catalog" button on the Inventory page.
 
 ## Owner decision (2026-12-04): medications use the MANUFACTURER barcode

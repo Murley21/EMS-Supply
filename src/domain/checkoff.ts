@@ -51,25 +51,28 @@ export function lineStatus(line: CheckoffLine, min: number): CheckStatus {
   if (line.damaged) return 'damaged'
   if (line.expiredItemIds.length) return 'expired'
   const need = Math.max(min, line.mode === 'confirm' ? 1 : 0)
-  if (line.found === 0 && (need > 0 || line.expected > 0 || line.par > 0)) return 'missing'
+  if (line.found <= 0 && (need > 0 || line.expected > 0 || line.par > 0)) return 'missing'
   if (line.found < min) return 'short'
   return 'ok'
 }
 
-/** Usable units found (expired ones don't count toward par). */
-export const usable = (l: CheckoffLine) => Math.max(0, l.found - l.expiredItemIds.length)
+/**
+ * Usable units found (expired ones don't count toward par). A negative count (owner decision
+ * 2026-12-04) means "I want that many extra": par 5, count −2 → restock 7.
+ */
+export const usable = (l: CheckoffLine) => (l.found < 0 ? l.found : Math.max(0, l.found - l.expiredItemIds.length))
 
 /** Suggested restock quantity: back up to par when below minimum, expired, damaged or missing. */
 export function suggestedQty(line: CheckoffLine, min: number): number {
   const st = lineStatus(line, min)
-  if (st === 'ok') return 0
+  if (st === 'ok' && line.found >= 0) return 0
   if (line.mode === 'confirm') return line.found ? 0 : 1
   const target = Math.max(line.par, min, 1)
   return Math.max(0, target - usable(line))
 }
 
 /** Count discrepancy against what the system expected to be there. */
-export const discrepancy = (l: CheckoffLine) => (l.mode === 'confirm' ? 0 : l.found - l.expected)
+export const discrepancy = (l: CheckoffLine) => (l.mode === 'confirm' ? 0 : Math.max(0, l.found) - l.expected)
 
 export function checkoffDoneToday(s: DbState, locationId: ID, today = todayLocal()) {
   return s.checkoffs.filter((c) => c.locationId === locationId && todayLocal(new Date(c.completedAt)) === today).at(-1)

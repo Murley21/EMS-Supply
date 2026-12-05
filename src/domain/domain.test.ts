@@ -333,6 +333,19 @@ describe('daily checkoffs', () => {
     expect(suggestedQty(line, 5)).toBe(2)
   })
 
+  it('a negative count requests extra above par (par 5, count -2 → request 7)', () => {
+    const s = createSeed()
+    const line = { ...buildChecklist(s, 'loc-m101').find((l) => l.productId === 'prod-nc')!, found: -2 }
+    expect(line.mode).toBe('count')
+    expect(suggestedQty(line, 5)).toBe(7)
+    expect(suggestedQty({ ...line, found: 5 }, 5)).toBe(0) // "All present" = par → nothing to request
+    const lines = buildChecklist(s, 'loc-m101').map((l) => (l.productId === 'prod-nc' ? line : { ...l, found: l.mode === 'scan' ? 0 : 5 }))
+    const done = completeCheckoff(s, { id: 'neg', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'Riley Medic', lines, equipment: [], notes: '', sourceLocationId: 'loc-main', replenish: [{ productId: 'prod-nc', qty: 7 }] })
+    expect(done.replenishments[0].lines).toEqual([{ productId: 'prod-nc', qty: 7 }])
+    const med = buildChecklist(s, 'loc-m101').find((l) => l.mode === 'scan')!
+    expect(() => completeCheckoff(s, { id: 'neg2', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [{ ...med, found: -1 }], equipment: [], notes: '', replenish: [] })).toThrow(/whole numbers/)
+  })
+
   it('overstocking a medic unit above par is allowed and is not flagged or restocked', () => {
     let s = stocked()
     const st = s.stock.find((x) => x.locationId === 'loc-m101' && x.productId === 'prod-iv16')!

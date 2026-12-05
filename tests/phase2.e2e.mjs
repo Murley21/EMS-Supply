@@ -98,7 +98,8 @@ await page.goto(url + '#checkoffs')
 const m101 = page.locator('main .rounded-2xl', { has: page.getByText('M101', { exact: true }) }).first()
 await m101.getByRole('button', { name: 'Start checkoff' }).click()
 await page.getByRole('heading', { name: 'M101 checkoff' }).waitFor()
-await page.getByRole('button', { name: 'All 5 present' }).click()
+await page.locator('main li', { hasText: '16g IV catheter' }).getByRole('button', { name: 'All present' }).click()
+check('All present sets the count to par', (await page.getByLabel('16g IV catheter count').inputValue()) === '5')
 await page.locator('main li', { hasText: 'Epinephrine' }).getByRole('button', { name: 'Scan vials' }).click()
 await page.getByRole('button', { name: 'Simulate' }).click()
 const vial = page.getByRole('dialog').getByRole('button', { name: /Vial barcode: Epinephrine/ })
@@ -112,7 +113,11 @@ check('No equipment readiness section', (await page.getByText('Equipment readine
 const supplies = ['16g IV catheter', '18g IV catheter', 'Adult nasal cannula', 'Zofran', 'Epinephrine']
 const txt = await page.locator('main').textContent()
 check('Checkoff lists exactly the 5 supplies', supplies.every((x) => txt.includes(x)) && (await page.locator('main li[data-unchecked], main li').filter({ has: page.locator('.font-semibold') }).count()) >= 5)
-for (const b of ['All 0 present', 'None here — confirm']) { const x = page.getByRole('button', { name: b }); const k = await x.count(); for (let i = 0; i < k; i++) await x.nth(i).click() }
+await page.getByLabel('18g IV catheter count').fill('0')
+await page.getByLabel('Adult nasal cannula count').fill('0')
+for (let i = 0; i < 2; i++) await page.locator('main li', { hasText: 'Adult nasal cannula' }).getByRole('button', { name: 'Fewer' }).click()
+check('Count can go negative to request extra', (await page.getByLabel('Adult nasal cannula count').inputValue()) === '-2' && (await page.getByText('Requests 7 (2 extra above par)').count()) === 1)
+await page.getByRole('button', { name: 'None here — confirm' }).click()
 await page.screenshot({ path: `${shots}/13-checkoff.png`, fullPage: true })
 await page.getByRole('button', { name: 'Review & sign' }).click()
 await page.screenshot({ path: `${shots}/14-checkoff-sign.png` })
@@ -128,7 +133,7 @@ const c = s.checkoffs[0]
 check('Checkoff saved with signature, employee and time', c?.signature === 'Riley Medic' && c.employeeId === 'emp-medic' && !!c.completedAt)
 check('Checklist followed layout and scored lines', c.lines.length === 5 && c.equipment.length === 0 && c.lines.find((l) => l.productId === 'prod-iv16').status === 'ok' && c.lines.find((l) => l.productId === 'prod-epi').status === 'expired', JSON.stringify(c.lines.map((l) => [l.productId, l.status, l.found])))
 const rq = s.replenishments[0]
-check('One supply request from Station 1 restocks to par 5', s.replenishments.length === 1 && rq.sourceLocationId === 'loc-st1' && rq.lines.find((l) => l.productId === 'prod-epi')?.qty === 5 && rq.lines.find((l) => l.productId === 'prod-nc')?.qty === 5 && !rq.lines.some((l) => l.productId === 'prod-iv16'), JSON.stringify(rq?.lines))
+check('One supply request from Station 1: par 5 each, nasal cannula 7 (count −2)', s.replenishments.length === 1 && rq.sourceLocationId === 'loc-st1' && rq.lines.find((l) => l.productId === 'prod-epi')?.qty === 5 && rq.lines.find((l) => l.productId === 'prod-nc')?.qty === 7 && !rq.lines.some((l) => l.productId === 'prod-iv16'), JSON.stringify(rq?.lines))
 check('M101 shows done today', (await m101.getByText(/^Done/).count()) === 1)
 
 // supply manager fills the request

@@ -141,7 +141,7 @@ function CheckoffDetail({ c, onClose }: { c: Checkoff; onClose: () => void }) {
             <tr key={l.productId}>
               <td className="py-1.5"><span className="font-semibold">{productById(db, l.productId)?.name}</span><span className="block text-xs text-slate-500">{l.sectionName}{l.note && ` · ${l.note}`}</span></td>
               <td className="num py-1.5 text-right">{l.mode === 'confirm' ? '—' : l.expected}</td>
-              <td className="num py-1.5 text-right">{l.mode === 'confirm' ? (l.found ? 'Present' : 'Absent') : l.found}{discrepancy(l) !== 0 && <span className="block text-xs text-amber-600">{discrepancy(l) > 0 ? '+' : ''}{discrepancy(l)} vs system</span>}</td>
+              <td className="num py-1.5 text-right">{l.mode === 'confirm' ? (l.found ? 'Present' : 'Absent') : l.found < 0 ? `0 (+${-l.found} extra)` : l.found}{discrepancy(l) !== 0 && <span className="block text-xs text-amber-600">{discrepancy(l) > 0 ? '+' : ''}{discrepancy(l)} vs system</span>}</td>
               <td className="py-1.5 text-right"><Badge tone={STATUS[l.status].tone}>{STATUS[l.status].label}</Badge></td>
             </tr>
           ))}
@@ -327,20 +327,20 @@ function LineRow({ line, locationId, touched, set, onScan }: { line: CheckoffLin
 
       {line.mode === 'count' && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={touched && line.found === line.expected ? 'success' : 'secondary'} icon="check" onClick={() => set({ found: line.expected })}>All {line.expected} present</Button>
+          <Button size="sm" variant={touched && line.found === line.par ? 'success' : 'secondary'} icon="check" onClick={() => set({ found: line.par })}>All present</Button>
           <div className="flex items-center gap-1">
-            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="Fewer" onClick={() => set({ found: Math.max(0, (touched ? line.found : line.expected) - 1) })}><Icon name="minus" /></button>
-            <input inputMode="numeric" aria-label={`${p.name} count`} className="num h-11 w-20 rounded-xl text-center text-lg font-bold ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600" value={touched ? String(line.found) : ''} placeholder="count" onChange={(e) => set({ found: Number(e.target.value.replace(/\D/g, '') || 0) })} />
-            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="More" onClick={() => set({ found: (touched ? line.found : line.expected) + 1 })}><Icon name="plus" /></button>
+            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="Fewer" onClick={() => set({ found: (touched ? line.found : line.par) - 1 })}><Icon name="minus" /></button>
+            <input inputMode="numeric" aria-label={`${p.name} count`} className={`num h-11 w-20 rounded-xl text-center text-lg font-bold ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600 ${line.found < 0 ? 'text-sky-700 dark:text-sky-300' : ''}`} value={touched ? String(line.found) : ''} placeholder="count" onChange={(e) => set({ found: parseCount(e.target.value) })} />
+            <button className="grid size-11 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800" aria-label="More" onClick={() => set({ found: (touched ? line.found : line.par) + 1 })}><Icon name="plus" /></button>
           </div>
-          {touched && discrepancy(line) !== 0 && <span className="text-sm font-semibold text-amber-600">{discrepancy(line) > 0 ? '+' : ''}{discrepancy(line)} vs expected</span>}
+          {touched && line.found < 0 && <span className="text-sm font-semibold text-sky-700 dark:text-sky-300">Requests {Math.max(line.par, min) - line.found} ({-line.found} extra above par)</span>}
         </div>
       )}
 
       {line.mode === 'scan' && (
         <div className="mt-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant={touched && line.found === line.expected ? 'success' : 'secondary'} icon="check" onClick={() => set(withLots(db, line, lots, lots.map((g) => g.items.length)))}>{line.expected ? `All ${line.expected} present` : 'None here — confirm'}</Button>
+            <Button size="sm" variant={touched && line.found === line.expected ? 'success' : 'secondary'} icon="check" onClick={() => set(withLots(db, line, lots, lots.map((g) => g.items.length)))}>{line.expected ? 'All present' : 'None here — confirm'}</Button>
             <Button size="sm" icon="scan" onClick={onScan}>Scan vials</Button>
             {touched && line.found < line.expected && <span className="text-sm font-semibold text-amber-600">{line.expected - line.found} not found</span>}
           </div>
@@ -384,6 +384,13 @@ function withLots(db: ReturnType<typeof useDb>, line: CheckoffLine, lots: LotGro
   return { scannedItemIds: ids, found: ids.length, expiredItemIds: expired }
 }
 
+/** Count typed by the user; a leading minus is allowed (negative = request extra above par). */
+function parseCount(v: string) {
+  const t = v.replace(/[^\d-]/g, '')
+  const n = Number(t.replace(/-/g, '') || 0)
+  return t.startsWith('-') ? -n : n
+}
+
 function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id: ID; startedAt: string; lines: CheckoffLine[]; onClose: () => void }) {
   const equipment: { name: string; ok: boolean; note: string }[] = []
   const db = useDb()
@@ -413,7 +420,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
           <h3 className="mb-1 font-bold">Issues found ({issues.length + equipIssues.length})</h3>
           {issues.length + equipIssues.length === 0 ? <p className="text-emerald-700 dark:text-emerald-400">Everything checked OK.</p> : (
             <ul className="space-y-1 text-sm">
-              {issues.map(({ l, status }) => <li key={l.productId} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name} <span className="text-slate-500">— found {l.found}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
+              {issues.map(({ l, status }) => <li key={l.productId} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name} <span className="text-slate-500">— found {Math.max(0, l.found)}{l.found < 0 ? `, ${-l.found} extra requested` : ''}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
               {equipIssues.map((e) => <li key={e.name} className="flex justify-between gap-2"><span>{e.name} <span className="text-slate-500">— {e.note}</span></span><Badge tone="red">Equipment</Badge></li>)}
             </ul>
           )}
