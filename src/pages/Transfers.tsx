@@ -137,7 +137,7 @@ export default function TransfersPage() {
   const complete = () => {
     if (!from || !to || submitting) return
     setSubmitting(true)
-    const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds })
+    const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds, replenishmentId: fromRequest && to === fromRequest.r.locationId ? fromRequest.r.id : undefined })
     setSubmitting(false)
     if (done(err, `Transfer complete: ${count} units to ${toLoc?.name}`)) {
       if (fromRequest && canCloseRequest) {

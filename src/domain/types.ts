@@ -171,6 +171,8 @@ export interface Replenishment {
   /** Supply closet the request is sent to (Main Inventory, Station 1 or Station 2). */
   sourceLocationId: ID | null
   lines: { productId: ID; qty: number }[]
+  /** Transfers made for this request. "Mark filled" needs at least one (owner decision 2026-12-05). */
+  transferIds?: ID[]
   status: 'open' | 'filled' | 'cancelled'
   closedAt: string | null
   closedBy: ID | null

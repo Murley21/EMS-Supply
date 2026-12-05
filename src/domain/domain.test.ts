@@ -323,6 +323,10 @@ describe('daily checkoffs', () => {
     expect(s.replenishments.filter((x) => x.checkoffId === 'c1')).toHaveLength(1) // one request per checkoff
     expect(onHand(s, 'loc-m101', 'prod-nc')).toBe(2) // a checkoff never silently changes inventory
     expect(() => setReplenishmentStatus(s, MEDIC, r.id, 'filled')).toThrow(/permission/)
+    expect(() => setReplenishmentStatus(s, SUPPLY, r.id, 'filled')).toThrow(/Transfer the supplies first/)
+    expect(() => transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m102', bulk: [{ productId: 'prod-nc', qty: 3 }], itemIds: [], replenishmentId: r.id })).toThrow(/for M101/)
+    s = transfer(s, { requestId: rid(), employeeId: SUPPLY, fromLocationId: 'loc-main', toLocationId: 'loc-m101', bulk: [{ productId: 'prod-nc', qty: 3 }], itemIds: [], replenishmentId: r.id })
+    expect(s.replenishments[0].transferIds).toHaveLength(1)
     s = setReplenishmentStatus(s, SUPPLY, r.id, 'filled')
     expect(s.replenishments[0].status).toBe('filled')
     expect(() => completeCheckoff(s, { id: 'c1', employeeId: MEDIC, locationId: 'loc-m101', startedAt: '', signature: 'x', lines: [], equipment: [], notes: '', replenish: [] })).toThrow(/already submitted/)

@@ -64,6 +64,8 @@ export interface TransferInput {
   bulk: { productId: ID; qty: number }[]
   itemIds: ID[]
   note?: string
+  /** Supply request this transfer fills (links it so the request can be marked filled). */
+  replenishmentId?: ID
 }
 
 export function transfer(prev: DbState, inp: TransferInput): DbState {
@@ -128,6 +130,12 @@ export function transfer(prev: DbState, inp: TransferInput): DbState {
     reason: inp.note?.trim() ?? '',
   }
   s.transactions.push(tx)
+  if (inp.replenishmentId) {
+    const r = s.replenishments.find((x) => x.id === inp.replenishmentId)
+    if (!r || r.status !== 'open') throw new OpError('That supply request is no longer open.')
+    if (r.locationId !== to.id) throw new OpError(`That supply request is for ${s.locations.find((l) => l.id === r.locationId)?.name}.`)
+    r.transferIds = [...(r.transferIds ?? []), tx.id]
+  }
   return s
 }
 
@@ -542,6 +550,7 @@ export function setReplenishmentStatus(prev: DbState, employeeId: ID, id: ID, st
   const r = s.replenishments.find((x) => x.id === id)
   if (!r) throw new OpError('Request not found.')
   if (r.status !== 'open') throw new OpError('This request is already closed.')
+  if (status === 'filled' && !r.transferIds?.length) throw new OpError('Transfer the supplies first — a request can only be marked filled after its transfer is recorded.')
   Object.assign(r, { status, closedAt: new Date().toISOString(), closedBy: employeeId, note: note.trim() })
   audit(s, employeeId, `replenishment.${status}`, s.locations.find((l) => l.id === r.locationId)?.name ?? '')
   return s

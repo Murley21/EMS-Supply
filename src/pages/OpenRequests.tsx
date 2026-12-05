@@ -35,10 +35,12 @@ export function OpenRequests({ filter, title = 'Open supply requests', empty }: 
                 </div>
                 {r.lines.length === 0 ? <p className="mt-1 text-sm text-slate-500">Already back at par — nothing needed now.</p>
                   : <ul className="mt-1 text-sm">{r.lines.map((x) => <li key={x.productId}><b className="num">{x.qty}</b> × {productById(db, x.productId)?.name}</li>)}</ul>}
+                {canManage && r.transferIds?.length ? <p className="mt-1 text-sm font-semibold text-amber-700 dark:text-amber-300">Partly transferred ({r.transferIds.length} transfer{r.transferIds.length > 1 ? 's' : ''}). Transfer the rest, or Mark filled if that's all.</p> : null}
+                {canManage && !r.transferIds?.length && <p className="mt-1 text-xs text-slate-500">Mark filled unlocks once the transfer is done in the app.</p>}
                 {canManage && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {src && l && canTransferFrom(db, me.id, src) && <Button size="sm" variant="primary" icon="swap" onClick={() => { setTransferPreset(src.id, l.id, r.id); go('transfers') }}>Transfer from {closetLabel(db, src.id)}</Button>}
-                    <Button size="sm" variant="success" icon="check" onClick={() => done(api.setReplenishmentStatus(r.id, 'filled'), 'Marked as filled')}>Mark filled</Button>
+                    <Button size="sm" variant="success" icon="check" disabled={!r.transferIds?.length} title={r.transferIds?.length ? undefined : 'Transfer the supplies first'} onClick={() => done(api.setReplenishmentStatus(r.id, 'filled'), 'Marked as filled')}>Mark filled</Button>
                     <Button size="sm" variant="ghost" onClick={() => done(api.setReplenishmentStatus(r.id, 'cancelled'), 'Request cancelled')}>Cancel request</Button>
                   </div>
                 )}

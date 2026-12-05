@@ -154,9 +154,10 @@ check('M101 shows done today', (await m101.getByText(/^Done/).count()) === 1)
 // supply manager fills the request
 await asUser('emp-supply')
 check('Request shows the chosen closet', (await page.getByText('requests from').first().textContent()) !== null && (await page.getByRole('button', { name: 'Transfer from Station 1' }).count()) === 1)
-await page.getByRole('button', { name: 'Mark filled' }).click()
+check('Mark filled is locked until the transfer is done', await page.getByRole('button', { name: 'Mark filled' }).isDisabled())
+await page.getByRole('button', { name: 'Cancel request' }).click()
 s = await db()
-check('Supply manager marks request filled', s.replenishments[0].status === 'filled')
+check('Supply manager can cancel a request', s.replenishments[0].status === 'cancelled')
 await page.screenshot({ path: `${shots}/15-checkoffs-overview.png`, fullPage: true })
 
 // ---------------------------------------------------------------- Rooms / Units
@@ -230,6 +231,7 @@ await page.goto(url + '#inventory')
 await page.getByRole('heading', { name: /Station restock requests/ }).waitFor()
 check('Inventory shows open station restock requests', (await page.getByText('Restock requested').count()) === 2)
 await page.screenshot({ path: `${shots}/18-restock-requests.png`, fullPage: true })
+check('Restock Mark filled locked before transfer', await page.locator('main li', { hasText: 'Station 2 requests from' }).getByRole('button', { name: 'Mark filled' }).isDisabled())
 const before = await db()
 const mainNc = before.stock.find((x) => x.locationId === 'loc-main' && x.productId === 'prod-nc').qty
 await page.locator('main li', { hasText: 'Station 2 requests from' }).getByRole('button', { name: 'Transfer from Main Inventory' }).click()

@@ -129,6 +129,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
     (supplies at the requested amount; drugs = soonest-expiring vials that aren't expired / due for
     replacement; shortages listed). Edit if needed → Review → Complete; the request is then marked
     filled automatically (stays open if not everything was sent). Works for checkoff requests too.
+  - **Mark filled is locked** until a transfer has been recorded for that request (the transfer
+    is linked to the request; enforced in the business rules, not just the button). After a
+    partial transfer the request stays open and Mark filled unlocks.
   - "Request now" button per station. Only Administrators change schedules.
   - **Prototype limitation:** due requests are made when the app is open (checked every minute).
     Real on-time scheduling needs the Supabase server (not built yet; schema not updated for it).
