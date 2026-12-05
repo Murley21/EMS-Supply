@@ -4,7 +4,7 @@ export type Permission =
   | 'inventory.transfer'
   | 'inventory.transfer_restricted' // transfer out of restricted stockrooms (Main Closet)
   | 'inventory.adjust'
-  | 'inventory.count' // manual count of Station supply closets (not the restricted Main Closet)
+  | 'inventory.count' // manual count of any supply closet (Main Inventory, Station 1, Station 2)
   | 'inventory.receive'
   | 'checkoff.perform'
   | 'replenishment.manage'
@@ -22,7 +22,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   supply_manager: ['inventory.transfer', 'inventory.transfer_restricted', 'inventory.receive', 'checkoff.perform', 'replenishment.manage', 'inventory.adjust', 'inventory.count', 'layout.edit', 'catalog.edit'],
   supervisor: ['inventory.transfer', 'checkoff.perform', 'inventory.adjust', 'inventory.count', 'layout.edit'],
   // Fire medics don't transfer; they request supplies through the daily checkoff (owner decision 2026-12-05).
-  // They may correct Station 1 / Station 2 closet counts with a manual count (owner decision 2026-12-05).
+  // They may correct supply closet counts (all closets incl. Main Inventory) with a manual count (owner decision 2026-12-05).
   paramedic: ['checkoff.perform', 'inventory.count'],
   emt: ['checkoff.perform', 'inventory.count'],
   auditor: [],

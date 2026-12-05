@@ -396,15 +396,16 @@ describe('manual count (fire medics fix Station closet discrepancies)', () => {
   }
   const loc = (s: ReturnType<typeof createSeed>, id: string) => s.locations.find((l) => l.id === id)!
 
-  it('medic can count Station 1/2 but not the Main Closet or a MICU', () => {
+  it('medic can count every supply closet (incl. Main Inventory) but not a MICU', () => {
     const s = createSeed()
     expect(canManualCount(s, MEDIC, loc(s, 'loc-st1'))).toBe(true)
     expect(canManualCount(s, MEDIC, loc(s, 'loc-st2'))).toBe(true)
-    expect(canManualCount(s, MEDIC, loc(s, 'loc-main'))).toBe(false)
+    expect(canManualCount(s, MEDIC, loc(s, 'loc-main'))).toBe(true)
     expect(canManualCount(s, MEDIC, loc(s, 'loc-m101'))).toBe(false)
     expect(canManualCount(s, ADMIN, loc(s, 'loc-main'))).toBe(true)
     expect(canManualCount(s, AUDITOR, loc(s, 'loc-st1'))).toBe(false)
-    expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-main', counts: [{ productId: 'prod-nc', qty: 1 }] })).toThrow(/Main Closet/)
+    expect(() => manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-m101', counts: [{ productId: 'prod-nc', qty: 1 }] })).toThrow(/supply closets/)
+    expect(onHand(manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-main', counts: [{ productId: 'prod-nc', qty: 48 }] }), 'loc-main', 'prod-nc')).toBe(48)
   })
 
   it('sets supply quantities and records each change', () => {

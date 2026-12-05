@@ -91,8 +91,9 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   former Supervisor permissions (transfer, checkoff, adjust, edit layout); Firefighter / Paramedic =
   checkoff only — **no transfers**; medics request supplies through the daily checkoff (2026-12-05). Later: real accounts, and an administrator grants privileges.
 - [x] **Manual count** (2026-12-05): the "Shelf layout" button on a supply room's list is now
-  **Manual count**. Fire medics can correct Station 1 and Station 2 counts (not the Main Closet,
-  not MICUs); FTO/Administrator can count any room. Enter what's really on the shelf → Save count →
+  **Manual count**. Anyone signed in can correct the count of every supply closet — Main
+  Inventory, Station 1, Station 2 (owner: manual counts prevent human error). MICUs are counted on
+  the daily checkoff instead. Enter what's really on the shelf → Save count →
   confirm. Supplies: quantity is set. Medications: count can only go down (expired units removed
   first); adding meds still goes through Receiving or a Transfer so lot/expiration are recorded.
   Every change is recorded as "Manual count" under the person's name. Shelf layout is still

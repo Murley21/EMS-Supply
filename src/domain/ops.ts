@@ -155,12 +155,12 @@ export function adjustQuantity(prev: DbState, inp: { requestId: ID; employeeId: 
   return s
 }
 
-/** Who may do a manual count here: adjusters anywhere; fire medics only at unrestricted supply closets (Station 1 / 2). */
+/** Who may do a manual count here: adjusters anywhere; fire medics at every supply closet incl. Main Inventory (owner 2026-12-05), not MICUs. */
 export function canManualCount(s: DbState, employeeId: ID, loc: Location): boolean {
   const e = s.employees.find((x) => x.id === employeeId)
   if (!e || loc.archived) return false
   if (can(e.role, 'inventory.adjust')) return true
-  return can(e.role, 'inventory.count') && loc.kind === 'closet' && !loc.restricted
+  return can(e.role, 'inventory.count') && loc.kind === 'closet'
 }
 
 export interface ManualCountInput {
@@ -182,7 +182,7 @@ export function manualCount(prev: DbState, inp: ManualCountInput): DbState {
   if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('Already saved.')
   const loc = activeLoc(s, inp.locationId)
   if (!canManualCount(s, inp.employeeId, loc)) {
-    throw new OpError(loc.restricted ? 'Only supply managers and administrators can count the Main Closet.' : 'Your role cannot do manual counts.')
+    throw new OpError(loc.kind !== 'closet' ? 'Manual counts are for supply closets. Units are counted on the daily checkoff.' : 'Your role cannot do manual counts.')
   }
   const at = new Date().toISOString()
   const today = at.slice(0, 10)

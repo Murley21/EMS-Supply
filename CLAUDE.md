@@ -20,7 +20,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   restricted stockroom (only supply managers/admins transfer out); login = role drop-down
   (Administrator / FTO / Firefighter-Paramedic, `pages/Login.tsx`), real accounts later;
   Firefighter / Paramedics cannot transfer — they only request through daily checkoffs, but
-  they may do a Manual count of Station 1/2 closets (`manualCount`, `pages/ManualCount.tsx`; meds only go down);
+  they may do a Manual count of ANY supply closet incl. Main Inventory (`manualCount`, `pages/ManualCount.tsx`; meds only go down);
   Dashboard is intentionally blank until the owner says what goes there; overstock above
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count);

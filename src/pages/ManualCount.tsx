@@ -9,7 +9,7 @@ import { closetLabel } from './InventoryLocations'
 
 /**
  * Manual count of a supply closet (owner decision 2026-12-05): fire medics fix discrepancies
- * in Station 1 / Station 2 by entering what is really on the shelf. Every change is recorded.
+ * in any supply closet by entering what is really on the shelf. Every change is recorded.
  */
 export default function ManualCount({ locationId }: { locationId: ID }) {
   const db = useDb()
@@ -30,7 +30,7 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
     return (
       <div>
         <PageHeader back={back} title={`Manual count: ${label}`} />
-        <Empty icon="lock" title="Not allowed">{loc.restricted ? 'Only supply managers and administrators can count the Main Closet.' : 'Your role cannot do manual counts.'}</Empty>
+        <Empty icon="lock" title="Not allowed">{loc.kind !== 'closet' ? 'Manual counts are for supply closets. Units are counted on the daily checkoff.' : 'Your role cannot do manual counts.'}</Empty>
       </div>
     )
   }

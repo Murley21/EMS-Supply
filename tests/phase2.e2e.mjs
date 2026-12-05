@@ -192,7 +192,7 @@ await page.locator('main li', { hasText: 'Adult nasal cannula' }).getByRole('but
 await signIn(page, 'Firefighter / Paramedic')
 await page.goto(url + '#inv-loc-main')
 await page.getByRole('heading', { name: 'Main Inventory', exact: true }).waitFor()
-check('Medic sees no Manual count on the Main Closet', (await page.getByRole('button', { name: 'Manual count' }).count()) === 0)
+check('Medic sees Manual count on Main Inventory', (await page.getByRole('button', { name: 'Manual count' }).count()) === 1)
 check('No "Shelf layout" button on the supply list', (await page.getByRole('button', { name: 'Shelf layout' }).count()) === 0)
 await page.goto(url + '#inv-loc-st1')
 await page.getByRole('button', { name: 'Manual count' }).click()
