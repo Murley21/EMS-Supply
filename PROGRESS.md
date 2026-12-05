@@ -79,7 +79,7 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   counted like everything else (All present = par, negatives request extra); the lots on the
   truck are shown and expired ones are flagged "EXPIRED, replace" and included in the request.
 - [x] Supply-request confirmation popup now appears in the middle of the screen (not a bottom sheet).
-- [x] **Rooms / Units** added to the main menu, nested under Administration (step 1 — to be built out step by step with the
+- [x] **Rooms / Units** added to the main menu: tap Administration → drop-down shows Settings and Rooms / Units (step 1 — to be built out step by step with the
   owner): lists Supply rooms and Units (MICUs); add, rename, change type, mark a room restricted,
   archive/restore, open a room's supplies or a unit's shelf layout. Moved here from Administration
   (Administration links to it).

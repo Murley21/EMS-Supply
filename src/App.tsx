@@ -26,8 +26,9 @@ export const NAV: { route: string; label: string; icon: string; soon?: boolean; 
   { route: 'purchasing', label: 'Purchasing', icon: 'cart', soon: true },
   { route: 'narcotics', label: 'Narcotics', icon: 'lock', soon: true },
   { route: 'reports', label: 'Reports', icon: 'chart' },
-  { route: 'admin', label: 'Administration', icon: 'gear' },
-  { route: 'units', label: 'Rooms / Units', icon: 'closet', sub: true }, // shown nested under Administration
+  // Administration is a drop-down group: tap it to show its pages.
+  { route: 'admin', label: 'Settings', icon: 'gear', sub: true },
+  { route: 'units', label: 'Rooms / Units', icon: 'closet', sub: true },
 ]
 const MOBILE_TABS = ['dashboard', 'inventory', 'receiving', 'checkoffs']
 
@@ -85,11 +86,29 @@ export default function App() {
   const route = useRoute()
   const [dark, setDark] = useTheme()
   const [menu, setMenu] = useState(false)
+  const inAdmin = route === 'admin' || route === 'units'
+  const [adminOpen, setAdminOpen] = useState(inAdmin)
+  useEffect(() => { if (inAdmin) setAdminOpen(true) }, [inAdmin])
   const [lookup, setLookup] = useState(false)
   const me = useMe()
   const db = useDb()
   const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route === 'catalog' || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route
 
+  const navList = (onClick?: () => void) => (
+    <>
+      {NAV.filter((n) => !n.sub).map((n) => navLink(n, onClick))}
+      <button
+        onClick={() => setAdminOpen(!adminOpen)}
+        aria-expanded={adminOpen}
+        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left font-semibold ${inAdmin && !adminOpen ? 'bg-red-700 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+      >
+        <Icon name="gear" />
+        <span className="flex-1">Administration</span>
+        <Icon name="chevron" className={`size-4 transition-transform ${adminOpen ? 'rotate-90' : ''}`} />
+      </button>
+      {adminOpen && NAV.filter((n) => n.sub).map((n) => navLink(n, onClick))}
+    </>
+  )
   const navLink = (n: (typeof NAV)[number], onClick?: () => void) => (
     <a
       key={n.route}
@@ -122,7 +141,7 @@ export default function App() {
       {/* Sidebar (desktop) */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-1 border-r border-slate-200 bg-white p-3 lg:flex dark:border-slate-800 dark:bg-slate-900">
         <Brand dept={db.department.name} />
-        <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto">{NAV.map((n) => navLink(n))}</nav>
+        <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto">{navList()}</nav>
         {userBox}
       </aside>
 
@@ -148,7 +167,7 @@ export default function App() {
         <div className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden" onClick={() => setMenu(false)}>
           <div className="flex h-full w-72 flex-col gap-1 bg-white p-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
             <Brand dept={db.department.name} />
-            <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto">{NAV.map((n) => navLink(n, () => setMenu(false)))}</nav>
+            <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto">{navList(() => setMenu(false))}</nav>
             {userBox}
           </div>
         </div>

@@ -150,6 +150,8 @@ await page.screenshot({ path: `${shots}/15-checkoffs-overview.png`, fullPage: tr
 
 // ---------------------------------------------------------------- Rooms / Units
 await asUser('emp-admin')
+check('Rooms / Units is hidden until Administration is opened', (await page.locator('aside nav').getByText('Rooms / Units').count()) === 0)
+await page.locator('aside nav').getByRole('button', { name: 'Administration' }).click()
 await page.locator('aside nav').getByText('Rooms / Units').click()
 await page.getByRole('heading', { name: 'Rooms / Units' }).waitFor()
 const ut = await page.locator('main').textContent()
