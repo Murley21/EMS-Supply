@@ -61,7 +61,11 @@ function runDueSchedules() {
   if (next !== state) commit(next)
 }
 
+/** Current saved data (for code that needs the newest state right after an api call). */
+export const currentDb = () => state!
+
 function commit(next: DbState) {
+  next = schedule.syncOpenRestocks(next) // open restock requests always = par − on hand
   state = next
   emit()
   void backend.save(next)
@@ -112,7 +116,7 @@ function upgrade(s: DbState): DbState {
   for (const r of s.replenishments ?? []) if (r.sourceLocationId === undefined) r.sourceLocationId = 'loc-main'
   s.checkoffs ??= []
   s.replenishments ??= []
-  return s
+  return schedule.syncOpenRestocks(s)
 }
 
 export function useDb(): DbState {

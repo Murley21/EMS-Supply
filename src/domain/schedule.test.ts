@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { manualCount, transfer } from './ops'
 import { onHand } from './queries'
-import { countDue, defaultSchedule, latestDue, nextDue, requestRestockNow, restockLines, runSchedules, saveRestockSettings, type StationSchedule } from './schedule'
+import { countDue, defaultSchedule, syncOpenRestocks, latestDue, nextDue, requestRestockNow, restockLines, runSchedules, saveRestockSettings, type StationSchedule } from './schedule'
 import { createSeed } from './seed'
 import { addDays, todayLocal } from './util'
 
@@ -96,5 +96,42 @@ describe('count reminders', () => {
     expect(countDue(s, 'loc-st1', today)).toBeNull()
     expect(countDue(s, 'loc-st2', today)).toBe(today)
     expect(countDue(s, 'loc-st1', addDays(today, 14))).toBe(addDays(today, 14)) // due again next time
+  })
+})
+
+describe('open restock requests follow the station count', () => {
+  const ncLine = (s: ReturnType<typeof createSeed>) => openRestocks(s, 'loc-st1')[0]?.lines.find((l) => l.productId === 'prod-nc')?.qty
+  it('a manual count changes what the request asks for', () => {
+    let s = createSeed()
+    s = requestRestockNow(s, ADMIN, 'loc-st1')
+    expect(ncLine(s)).toBe(20)
+    s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-st1', bulk: [{ productId: 'prod-nc', qty: 15 }], itemIds: [] })
+    s = manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st1', counts: [{ productId: 'prod-nc', qty: 12 }] })
+    s = syncOpenRestocks(s)
+    expect(ncLine(s)).toBe(8)
+    expect(syncOpenRestocks(s)).toBe(s) // nothing more to change
+  })
+
+  it('closes itself when the station is back at par', () => {
+    let s = createSeed()
+    s = requestRestockNow(s, ADMIN, 'loc-st1')
+    const id = openRestocks(s, 'loc-st1')[0].id
+    // fill it with a linked transfer of everything needed
+    const need = openRestocks(s, 'loc-st1')[0].lines
+    const bulk = need.filter((l) => !l.productId.match(/zofran|epi/)).map((l) => ({ productId: l.productId, qty: l.qty }))
+    const vials = need.filter((l) => l.productId.match(/zofran|epi/)).flatMap((l) => s.items.filter((i) => i.locationId === 'loc-main' && i.productId === l.productId && i.status === 'in_stock' && i.expiration > today).slice(0, l.qty).map((i) => i.id))
+    s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-st1', bulk, itemIds: vials, replenishmentId: id })
+    s = syncOpenRestocks(s)
+    expect(s.replenishments.find((r) => r.id === id)!.status).toBe('filled')
+  })
+
+  it('a request no longer needed (counted back at par, no transfer) is cancelled', () => {
+    let s = createSeed()
+    s = transfer(s, { requestId: rid(), employeeId: ADMIN, fromLocationId: 'loc-main', toLocationId: 'loc-st2', bulk: [{ productId: 'prod-iv16', qty: 15 }], itemIds: [] })
+    s = { ...s, stock: s.stock.map((x) => (x.locationId === 'loc-st2' && x.productId !== 'prod-iv16' ? { ...x, max: 0 } : x)) }
+    s = requestRestockNow(s, ADMIN, 'loc-st2')
+    s = manualCount(s, { requestId: rid(), employeeId: MEDIC, locationId: 'loc-st2', counts: [{ productId: 'prod-iv16', qty: 20 }] })
+    s = syncOpenRestocks(s)
+    expect(s.replenishments.at(-1)!.status).toBe('cancelled')
   })
 })

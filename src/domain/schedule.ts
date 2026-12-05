@@ -127,6 +127,32 @@ export function runSchedules(prev: DbState, today = todayLocal()): DbState {
   return s
 }
 
+/**
+ * Keeps open station restock requests in step with the station's real numbers (owner request
+ * 2026-12-05): each one always asks for par − on hand, so a manual count or a transfer updates it.
+ * When nothing is needed any more it closes itself: "filled" if a transfer was made for it,
+ * otherwise "cancelled" (not needed). Returns the SAME object when nothing changed.
+ */
+export function syncOpenRestocks(prev: DbState): DbState {
+  const open = prev.replenishments.filter((r) => r.status === 'open' && r.checkoffId === null && r.sourceLocationId === MAIN_ID)
+  const updates = open
+    .map((r) => ({ r, lines: restockLines(prev, r.locationId) }))
+    .filter(({ r, lines }) => JSON.stringify(lines) !== JSON.stringify(r.lines) || lines.length === 0)
+  if (!updates.length) return prev
+  const s = structuredClone(prev)
+  for (const { r, lines } of updates) {
+    const t = s.replenishments.find((x) => x.id === r.id)!
+    t.lines = lines
+    if (!lines.length) {
+      const filled = !!t.transferIds?.length
+      Object.assign(t, { status: filled ? 'filled' : 'cancelled', closedAt: new Date().toISOString(), closedBy: SYSTEM_ID, note: filled ? t.note : 'Not needed — station back at par' })
+      const name = s.locations.find((l) => l.id === t.locationId)?.name
+      s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId: SYSTEM_ID, action: `replenishment.${t.status}`, detail: `${name}: back at par` })
+    }
+  }
+  return s
+}
+
 export class ScheduleError extends OpError {}
 
 /** Save the schedule settings (Administrator). */

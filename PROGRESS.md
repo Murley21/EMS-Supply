@@ -132,6 +132,10 @@ capability. Republish: `npm run build:single`, then publish `dist/index.html` to
   - **Mark filled is locked** until a transfer has been recorded for that request (the transfer
     is linked to the request; enforced in the business rules, not just the button). After a
     partial transfer the request stays open and Mark filled unlocks.
+  - **Open restock requests stay live** (owner, 2026-12-05): they always ask for par − what the
+    station has now, so a manual count (e.g. counted 12 of par 20 → asks for 8) or a transfer in
+    updates them right away. When the station is back at par the request closes itself: filled if
+    a transfer was made for it, otherwise cancelled as "not needed" (`syncOpenRestocks`).
   - "Request now" button per station. Only Administrators change schedules.
   - **Prototype limitation:** due requests are made when the app is open (checked every minute).
     Real on-time scheduling needs the Supabase server (not built yet; schema not updated for it).

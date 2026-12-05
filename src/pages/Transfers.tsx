@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { api, useCan, useDb, useMe } from '../api/store'
+import { api, currentDb, useCan, useDb, useMe } from '../api/store'
 import { canTransferFrom } from '../domain/ops'
 import { activeLocations, itemsAt, locationById, lotsAt, matchLot, onHand, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
@@ -140,7 +140,8 @@ export default function TransfersPage() {
     const err = api.transfer({ requestId, fromLocationId: from, toLocationId: to, bulk: Object.entries(bulk).map(([productId, qty]) => ({ productId, qty })), itemIds, replenishmentId: fromRequest && to === fromRequest.r.locationId ? fromRequest.r.id : undefined })
     setSubmitting(false)
     if (done(err, `Transfer complete: ${count} units to ${toLoc?.name}`)) {
-      if (fromRequest && canCloseRequest) {
+      const latest = fromRequest && currentDb().replenishments.find((x) => x.id === fromRequest.r.id)
+      if (fromRequest && latest?.status === 'open' && canCloseRequest) {
         // Close the request when everything it asked for was sent.
         const sent = (pid: ID) => (bulk[pid] ?? 0) + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === pid).length
         const all = fromRequest.r.lines.every((l) => sent(l.productId) >= l.qty)

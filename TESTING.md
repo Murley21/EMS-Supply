@@ -3,7 +3,7 @@
 ## Automated tests (all passing as of 2026-12-05)
 | Command | What it checks | Result |
 |---|---|---|
-| `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing, manual count (all supply closets, not MICUs, meds only go down, expired removed first), medication expirations within 3 months | 46/46 pass (incl. restock schedule rules) |
+| `npm test` | Unit tests of the business rules: seed data, layout save/permissions, bin-barcode transfer, negative-inventory and duplicate-request blocking, medication unit identity, all-or-nothing transfers, adjustments need a reason, archiving, barcode uniqueness, GS1 parsing, manual count (all supply closets, not MICUs, meds only go down, expired removed first), medication expirations within 3 months | 49/49 pass (incl. restock schedule rules, live requests) |
 | `npm run test:e2e` | Phase 1 acceptance tests 1–18 in real headless Chromium, including real mouse drag-and-drop, reload persistence, phone layout and dark mode. Screenshots → `tests/screenshots/` | 28/28 checks pass |
 | `node tests/phase2.e2e.mjs` | Receiving (lot reuse, GS1 auto-fill, unknown barcode, 7 QR labels, quantities, paramedic blocked) and Daily Checkoff (layout order, duplicate scan ignored, expired epi flagged, 5 supplies listed, no equipment section, signature, replenishment filled, phone width, medic manual count of Station 1, Manual count on Main Inventory for medics) | 35/35 checks pass |
 | `npm run test:db` | Supabase schema on a throwaway Postgres 16: atomic transfer, 95/5 result, vial identity kept, idempotency, duplicate vial, negative stock, no bulk qty for meds, auditor blocked, department isolation (RLS), no direct quantity edits, append-only history, receiving (bulk + unique unit IDs, permission), checkoff signed only as yourself | 19/19 pass |
@@ -45,6 +45,7 @@ P1. Administrator → Inventory → Station 1: each supply shows "Par 20" (drugs
 P2. Administration → Scheduled restock → tick Restock request → every 14 days, starting today → Save schedule.
 P3. Inventory: Station 1 and Station 2 show "Restock requested"; the requests list what's needed to reach par.
 P3b. Tap **Transfer from Main Inventory** on a request → the list is already filled in → Review transfer → Complete transfer → request disappears (marked filled).
+P3c. With a restock request open, do a Manual count at that station (e.g. 16g = 12) → the request now asks for 8.
 P4. Untick "One schedule for all station closets" → each station gets its own settings.
 P5. Tick Count reminder starting today → Save → Station 1 shows "Count due" until a Manual count is saved.
 Reset anytime: Administration → Reset fictional test data (Administrator only).
