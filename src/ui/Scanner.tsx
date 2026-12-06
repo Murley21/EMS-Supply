@@ -28,7 +28,10 @@ async function loadReader() {
 
 type Mode = 'camera' | 'photo' | 'type' | 'sim'
 // Remember the last way of scanning (camera / photo / …) so reopening doesn't reset it.
-let lastMode: Mode = 'type'
+// Start on the live camera where it can work: a normal web page (not inside the Claude app's frame,
+// which blocks the camera) with camera support (owner request 2026-12-06).
+const inFrame = (() => { try { return window.self !== window.top } catch { return true } })()
+let lastMode: Mode = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && !inFrame ? 'camera' : 'type'
 
 /**
  * One scanner for the whole app. Live camera where the browser allows it,

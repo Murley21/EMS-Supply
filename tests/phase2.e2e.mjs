@@ -87,6 +87,7 @@ await modal().getByRole('button', { name: 'Add 1 unit' }).click()
 
 // GS1 DataMatrix for an unknown product code → assign to Zofran → lot/exp/serial auto-filled
 await page.getByRole('button', { name: 'Scan incoming item' }).click()
+await page.getByRole('button', { name: /Type \/ scanner/ }).click() // normal web page opens on the live camera
 await page.getByPlaceholder('Scan or type a barcode…').fill('(01)00312345678906(17)290131(10)GS1LOT(21)SN0042')
 await page.keyboard.press('Enter')
 await page.getByText('Unknown barcode').waitFor()

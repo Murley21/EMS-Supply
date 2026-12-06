@@ -286,3 +286,9 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - FDA says its data are unvalidated: the app shows it as information to check against the label.
 - Needed network access to download.open.fda.gov / api.fda.gov (new personal "EMS-Supply" cloud environment, owner-approved).
 - Unfinished: refreshing the FDA list is manual (run the script); new drugs not in the EMS list aren't recognized.
+
+## Test web page with live camera (2026-12-06) ✅
+- Owner made EMS-Supply public TEMPORARILY for testing and turned on GitHub Pages from the `gh-pages`
+  branch (built app only): https://murley21.github.io/EMS-Supply/ . Switching the repo back to private turns it off.
+- `gh-pages` is updated by hand after each build (copy dist/index.html, force-push the branch).
+- On a normal web page the scanner now opens straight on the live camera (inside the Claude app it can't).
