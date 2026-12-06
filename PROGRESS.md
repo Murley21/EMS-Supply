@@ -330,3 +330,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Drag ⠿ to put supplies in order inside a cabinet/shelf, or to put the cabinets/shelves themselves in order.
 - "Move" sends a supply to a different cabinet/shelf (cabinets that already hold it are greyed out). A supply kept in several compartments (18G in Cabinet B, IV tray, Red Bag) can have each compartment moved on its own.
 - Nothing changes until Save layout; Undo and Cancel work as before. Checkoffs follow the saved order.
+
+## Rooms / Units → Edit menu + par quantities page (2026-12-06) ✅
+- Each room / MICU has "Supplies" and "Edit". Edit opens 3 choices: Edit room (MICU) layout, Edit par quantities, Edit room (unit) name and type.
+- Edit par quantities: same pages as the checkoff (M102 areas → cabinets; Station shelves). − / + or type a number; changed cabinets are marked; Save par saves all at once.
+- A supply kept in several M102 compartments has its own par in each; its total par is the sum.

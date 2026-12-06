@@ -56,6 +56,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
   Administration (owner 2026-12-06) = ONLY a list of buttons, each option its own page with Back: Rooms / Units (`#units`), Scheduled restock
   (`#admin-restock`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.
+  ROOMS / UNITS (owner 2026-12-06): each row = "Supplies" + "Edit"; Edit opens a menu of 3: Edit room layout / Edit MICU layout (`#layout-`),
+  Edit par quantities (`#par-<id>`, `pages/ParEditor.tsx`, `setPars` in ops — catalog.edit; same areas → cabinets / shelves pages; per-compartment
+  par for supplies in several compartments, total = sum; MICU reorder follows par; draft until Save par), Edit room/unit name and type (old modal).
+  StockDetail par box for a multi-compartment supply points to Edit par quantities instead of editing the total.
   EDIT LAYOUT (owner 2026-12-06; `pages/LayoutEditor.tsx`, `#layout-<id>`; also "Edit room layout" / "Edit MICU layout" buttons in Rooms / Units):
   organized like the checkoff — MICU with areas: areas → cabinets → supplies; room: shelves → supplies. Drag ⠿ to order supplies within a
   cabinet/shelf and to order cabinets/shelves (within an area); "Move" sends a supply to another cabinet/shelf (grouped by area, ones already

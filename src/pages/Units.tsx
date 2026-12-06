@@ -11,6 +11,8 @@ export default function UnitsPage() {
   const db = useDb()
   const canEdit = useCan('locations.manage')
   const canLayout = useCan('layout.edit')
+  const canPar = useCan('catalog.edit')
+  const [menu, setMenu] = useState<Location | null>(null) // Edit → choose what to edit (owner 2026-12-06)
   const [edit, setEdit] = useState<Edit | null>(null)
   const all = [...db.locations].sort((a, b) => a.sort - b.sort).filter((l) => !l.archived)
   const groups: { kind: Location['kind']; title: string; add: string; icon: string }[] = [
@@ -40,9 +42,8 @@ export default function UnitsPage() {
                     {l.restricted && <Badge tone="violet">Supply managers only</Badge>}
                   </span>
                   <span className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => go(l.kind === 'closet' ? `inv-${l.id}` : `loc-${l.id}`)}>{l.kind === 'closet' ? 'Supplies' : 'Shelf layout'}</Button>
-                    {canEdit && <Button size="sm" icon="edit" onClick={() => setEdit({ id: l.id, name: l.name, kind: l.kind, restricted: l.restricted })}>Edit</Button>}
-                    {canLayout && <Button size="sm" icon="grip" onClick={() => go(`layout-${l.id}`)}>{l.kind === 'closet' ? 'Edit room layout' : 'Edit MICU layout'}</Button>}
+                    <Button size="sm" onClick={() => go(l.kind === 'closet' ? `inv-${l.id}` : `loc-${l.id}`)}>Supplies</Button>
+                    {(canEdit || canLayout || canPar) && <Button size="sm" icon="edit" onClick={() => setMenu(l)}>Edit</Button>}
                   </span>
                 </li>
               ))}
@@ -51,6 +52,16 @@ export default function UnitsPage() {
           </Card>
         )
       })}
+
+      <Modal open={!!menu} center onClose={() => setMenu(null)} title={`Edit ${menu?.name ?? ''}`}>
+        {menu && (
+          <div className="space-y-2">
+            {canLayout && <EditChoice icon="grip" title={menu.kind === 'closet' ? 'Edit room layout' : 'Edit MICU layout'} sub={menu.kind === 'closet' ? 'Shelves and where each supply sits; drag to arrange.' : 'Areas, cabinets and where each supply sits; drag to arrange.'} onClick={() => { setMenu(null); go(`layout-${menu.id}`) }} />}
+            {canPar && <EditChoice icon="chart" title="Edit par quantities" sub={`How many of each supply ${menu.kind === 'closet' ? 'on each shelf' : 'in each cabinet'}.`} onClick={() => { setMenu(null); go(`par-${menu.id}`) }} />}
+            {canEdit && <EditChoice icon="edit" title={menu.kind === 'closet' ? 'Edit room name and type' : 'Edit unit name and type'} sub="Name, supply room or MICU, restricted stockroom." onClick={() => { setEdit({ id: menu.id, name: menu.name, kind: menu.kind, restricted: menu.restricted }); setMenu(null) }} />}
+          </div>
+        )}
+      </Modal>
 
       <Modal open={!!edit} center onClose={() => setEdit(null)} title={edit?.id ? `Edit ${edit.name || 'location'}` : edit?.kind === 'closet' ? 'Add supply room' : 'Add unit'} footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button variant="primary" onClick={() => edit && done(api.saveLocation(edit), `${edit.name.trim()} saved`) && setEdit(null)}>Save</Button></>}>
         {edit && (
@@ -72,5 +83,15 @@ export default function UnitsPage() {
         )}
       </Modal>
     </div>
+  )
+}
+
+function EditChoice({ icon, title, sub, onClick }: { icon: string; title: string; sub: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:ring-slate-700 dark:hover:bg-slate-700/60">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"><Icon name={icon} className="size-5" /></span>
+      <span className="min-w-0 flex-1"><span className="block text-lg font-bold">{title}</span><span className="block text-sm text-slate-500">{sub}</span></span>
+      <Icon name="chevron" className="size-5 text-slate-400" />
+    </button>
   )
 }

@@ -1,3 +1,4 @@
+import { go } from '../router'
 import { useEffect, useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
 import { itemsAt, onHand, productById, locationById } from '../domain/queries'
@@ -49,13 +50,18 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
           <div className="text-sm text-slate-500">on hand at {loc.name}<br />{p.tracking === 'individual' ? 'Tracked per unit (each unit scanned)' : 'Bulk quantity'}</div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        {(st.spots?.length ?? 0) > 1 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
+            <span>Par {st.max} in all — kept in {st.spots!.length} compartments, each with its own par.</span>
+            {canCatalog && <Button size="sm" icon="chart" onClick={() => { onClose(); go(`par-${loc.id}`) }}>Edit par quantities</Button>}
+          </div>
+        ) : <div className="grid gap-3 sm:grid-cols-3">
           {!isStationCloset(loc) && <Field label="Reorder at" hint="Shows Low below this"><input inputMode="numeric" className={inputCls} value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>}
           <Field label="Par" hint="Fill back up to this"><input inputMode="numeric" className={inputCls} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} disabled={!canCatalog} /></Field>
           <div className="flex items-end">
             <Button className="w-full" disabled={!canCatalog || (String(st.min) === min && String(st.max) === max)} onClick={() => done(api.updateStock(st.id, { min: Number(min), max: Number(max) }), 'Saved')}>{isStationCloset(loc) ? 'Save par' : 'Save reorder / par'}</Button>
           </div>
-        </div>
+        </div>}
 
         {p.tracking === 'bulk' && (
           <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">

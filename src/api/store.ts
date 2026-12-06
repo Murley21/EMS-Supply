@@ -228,6 +228,7 @@ export const api = {
     run((s) => ops.removeItem(s, { ...inp, employeeId: userId })),
   saveLayout: (locationId: ID, draft: ops.LayoutDraft) => run((s) => ops.saveLayout(s, userId, locationId, draft)),
   saveProduct: (p: Product) => run((s) => ops.saveProduct(s, userId, p)),
+  setPars: (locationId: ID, changes: { stockId: ID; spot?: number; par: number }[]) => run((s) => ops.setPars(s, userId, locationId, changes)),
   updateStock: (stockId: ID, patch: { min?: number; max?: number; binBarcode?: string }) => run((s) => ops.updateStock(s, userId, stockId, patch)),
   addProductToLocation: (locationId: ID, productId: ID) => run((s) => ops.addProductToLocation(s, userId, locationId, productId)),
   saveLocation: (loc: { id?: ID; name: string; kind: Location['kind']; restricted?: boolean }) => run((s) => ops.saveLocation(s, userId, loc)),

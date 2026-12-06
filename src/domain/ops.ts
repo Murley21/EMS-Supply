@@ -453,6 +453,35 @@ export function updateStock(prev: DbState, employeeId: ID, stockId: ID, patch: {
   return s
 }
 
+/**
+ * Edit par quantities of a whole room / MICU at once (owner 2026-12-06). One change per line:
+ * spot = which compartment (Stock.spots index) for a supply kept in several compartments; par of the supply = sum.
+ * MICU reorder point follows par (it was par before); it never ends up above par.
+ */
+export function setPars(prev: DbState, employeeId: ID, locationId: ID, changes: { stockId: ID; spot?: number; par: number }[]): DbState {
+  const s = structuredClone(prev)
+  actor(s, employeeId, 'catalog.edit')
+  const loc = activeLoc(s, locationId)
+  if (!changes.length) throw new OpError('Nothing changed.')
+  const names: string[] = []
+  for (const c of changes) {
+    const st = s.stock.find((x) => x.id === c.stockId && x.locationId === loc.id)
+    if (!st) throw new OpError('Supply not found here — reopen the page.')
+    if (!isInt(c.par) || c.par < 0) throw new OpError('Par must be a whole number, 0 or more.')
+    const oldMax = st.max
+    if (st.spots?.length) {
+      const sp = st.spots[c.spot ?? 0]
+      if (!sp) throw new OpError('Compartment not found — reopen the page.')
+      sp.par = c.par
+      st.max = st.spots.reduce((a, x) => a + x.par, 0)
+    } else st.max = c.par
+    if (st.min === oldMax || st.min > st.max) st.min = loc.kind === 'ambulance' || st.min > st.max ? st.max : st.min
+    names.push(`${s.products.find((p) => p.id === st.productId)?.name} ${c.par}`)
+  }
+  audit(s, employeeId, 'stock.par', `${loc.name}: ${names.join(', ')}`)
+  return s
+}
+
 /** Assign a product to a location (creates its layout slot with zero quantity). */
 export function addProductToLocation(prev: DbState, employeeId: ID, locationId: ID, productId: ID): DbState {
   const s = structuredClone(prev)

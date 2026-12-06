@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildChecklist, lineMin, lineStatus, suggestedQty } from './checkoff'
-import { completeCheckoff, saveLayout } from './ops'
+import { completeCheckoff, saveLayout, setPars } from './ops'
 import { onHand, itemsAt } from './queries'
 import { createSeed } from './seed'
 import { createTrainingData } from './training'
@@ -82,5 +82,20 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(buildChecklist(t, 'loc-m102').find((l) => l.sectionName === 'Cabinet A')?.productId).toBe('prod-iv18') // sort -1 = top
     expect(t.sections.filter((x) => x.locationId === 'loc-m102').every((x) => x.area)).toBe(true)
     expect(() => saveLayout(s, 'emp-admin', 'loc-m102', { ...base, spots: [{ productId: 'prod-iv18', spot: red, sectionId: sec('Cabinet B'), sort: 1 }] })).toThrow(/same compartment twice/)
+  })
+
+  it('Edit par quantities: per compartment for M102 (total = sum), plain par for Station 2; Admin/supply manager only', () => {
+    const s = createSeed()
+    const st = s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-iv18')!
+    const t = setPars(s, 'emp-admin', 'loc-m102', [{ stockId: st.id, spot: 1, par: st.spots![1].par + 4 }])
+    const u = t.stock.find((x) => x.id === st.id)!
+    expect(u.spots![1].par).toBe(st.spots![1].par + 4)
+    expect(u.max).toBe(st.max + 4)
+    expect(u.min).toBe(u.max) // MICU reorder follows par
+    const bb = s.stock.find((x) => x.locationId === 'loc-st2')!
+    expect(setPars(s, 'emp-admin', 'loc-st2', [{ stockId: bb.id, par: 9 }]).stock.find((x) => x.id === bb.id)!.max).toBe(9)
+    expect(() => setPars(s, 'emp-admin', 'loc-st2', [{ stockId: bb.id, par: -1 }])).toThrow(/whole number/)
+    expect(() => setPars(s, 'emp-medic', 'loc-st2', [{ stockId: bb.id, par: 3 }])).toThrow()
+    expect(t.audit.at(-1)?.action).toBe('stock.par')
   })
 })
