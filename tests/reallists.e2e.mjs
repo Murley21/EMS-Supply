@@ -218,6 +218,23 @@ await page.waitForTimeout(300)
 s = await db()
 check('Station 2 par saved from its shelf page', s.stock.find((x) => x.locationId === 'loc-st2' && s.products.find((p) => p.id === x.productId)?.name === 'Backboard Straps').max === 6)
 
+// Transfer: "Add supplies" list has a search box that stays on top while scrolling
+await page.goto(url + '#transfers')
+await page.locator('main button', { hasText: 'Station 2' }).first().click()
+await page.locator('main button', { hasText: 'M102' }).nth(1).click()
+await page.getByRole('button', { name: /Continue/ }).click()
+await page.getByRole('button', { name: 'Add supplies' }).click()
+const all = await page.getByRole('dialog').locator('button', { hasText: 'available' }).count()
+await page.getByLabel('Search supplies').fill('syringe')
+const found = await page.getByRole('dialog').locator('button', { hasText: 'available' }).allTextContents()
+check('Supply picker search narrows the list', all > 50 && found.length > 0 && found.length < 15 && found.every((t) => /syringe/i.test(t)), `${all} → ${found.length}`)
+await page.getByRole('dialog').evaluate((d) => { d.querySelector('.overflow-y-auto').scrollTop = 9999 })
+await page.getByLabel('Search supplies').fill('')
+await page.getByRole('dialog').evaluate((d) => { d.querySelector('.overflow-y-auto').scrollTop = 3000 })
+const box = await page.getByLabel('Search supplies').boundingBox()
+const head = await page.getByRole('dialog').locator('h2').boundingBox()
+check('Search box floats at the top after scrolling', box.y > head.y && box.y < head.y + 120, `${box.y} vs ${head.y}`)
+
 check('No JavaScript errors', errors.length === 0, errors.join(' | '))
 await browser.close()
 const failed = results.filter((r) => !r.ok).length

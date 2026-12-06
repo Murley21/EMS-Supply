@@ -7,7 +7,7 @@ import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { needsReplacing } from '../domain/checkoff'
 import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
 import { go, goBack } from '../router'
-import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast } from '../ui/kit'
+import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast , inputCls } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
 import { VerifyDrugs, type VialCheck } from './VerifyDrugs'
 import { simSamples } from '../ui/samples'
@@ -91,7 +91,9 @@ export default function TransfersPage() {
   const [itemIds, setItemIds] = useState<ID[]>(fromRequest?.itemIds ?? [])
   const [scanOpen, setScanOpen] = useState(false)
   const [sheet, setSheet] = useState<{ productId: ID; qty: number; editing: boolean } | null>(null)
-  const [pickOpen, setPickOpen] = useState(false)
+  const [pickOpen, setPickOpenRaw] = useState(false)
+  const [pickQ, setPickQ] = useState('') // search in the supply picker (owner 2026-12-06)
+  const setPickOpen = (v: boolean) => { setPickOpenRaw(v); if (v) setPickQ('') }
   const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean } | null>(null)
   const [review, setReview] = useState(false)
   const [verifying, setVerifying] = useState(() => auto && !!fromRequest?.itemIds.length)
@@ -336,7 +338,11 @@ export default function TransfersPage() {
       <Modal open={pickOpen} onClose={() => setPickOpen(false)} title={`Supplies at ${fromLoc?.name}`}>
         {productsHere.length === 0 ? <p className="text-slate-500">Nothing on hand here.</p> : (
           <div className="space-y-2">
-            {productsHere.map((p) => (
+            <div className="sticky -top-4 z-10 -mx-5 -mt-4 bg-white px-5 pt-4 pb-2 dark:bg-slate-900">
+              <input type="search" aria-label="Search supplies" placeholder="Search supplies…" className={inputCls} value={pickQ} onChange={(e) => setPickQ(e.target.value)} />
+            </div>
+            {productsHere.filter((p) => p.name.toLowerCase().includes(pickQ.trim().toLowerCase())).length === 0 && <p className="py-4 text-center text-slate-500">No supply matches “{pickQ}”.</p>}
+            {productsHere.filter((p) => p.name.toLowerCase().includes(pickQ.trim().toLowerCase())).map((p) => (
               <Button key={p.id} className="w-full justify-between" onClick={() => {
                 setPickOpen(false)
                 if (p.tracking === 'bulk') return setSheet({ productId: p.id, qty: bulk[p.id] ?? 1, editing: p.id in bulk })

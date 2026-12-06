@@ -339,3 +339,6 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 ## Supply details only through Administration (2026-12-06) ✅
 - Under Inventory, tapping a supply no longer opens its details (par, bin barcode, daily-checkoff mode, adjust quantity) — those pages are view only.
 - The details open only from Administration → Rooms / Units → Supplies (and the Supply list's location buttons).
+
+## Search in the transfer supply picker (2026-12-06) ✅
+- Transfers → Add supplies ("Supplies at …") has a search box that stays at the top while you scroll the list.
