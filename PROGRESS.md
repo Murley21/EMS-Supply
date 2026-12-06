@@ -261,3 +261,14 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Inside the Claude iPhone app the live camera is blocked and "take a photo" can show a black screen.
   The Photo tab now has **Choose a saved photo** (take the picture with the iPhone Camera app first) plus
   **Take a photo now**. Live camera scanning needs the app on a normal web address (GitHub Pages idea parked).
+
+## Stronger barcode reader: real vial read (2026-12-06) ✅
+- Owner's first real vial photo (GS1 DataBar Limited, "(01)10360505613004") could NOT be read by the old
+  reader (@zxing/library) in any form. Added **zxing-wasm** (MIT, free; installed with owner's OK). It read
+  the vial on the first try. Photo scans now use it first, old reader as backup.
+- The reader file is packed inside the app (no internet download) and decoded by hand, because the
+  Claude preview sandbox blocks loading it the normal way. Checked inside a copy of the Claude viewer: works.
+- That vial's barcode holds only the drug code (GTIN), NOT lot or expiration; those are printed as text,
+  so they're typed in (or read from a 2D square barcode when the vial/box has one).
+- Unfinished: live camera mode still uses the old reader (camera only works outside the Claude app anyway).
+- Test fixture: `tests/fixtures/real-vial-databar.jpg` (product label only, no patient info).

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Badge, Button, Icon, Modal, inputCls } from './kit'
+import { readBarcode } from './wasmReader'
 
 export type ScanSource = 'camera' | 'photo' | 'keyboard' | 'simulated'
 export interface SimSample {
@@ -124,9 +125,14 @@ export function Scanner({
     setBusy(true)
     const url = URL.createObjectURL(file)
     try {
-      const reader = await loadReader()
-      const res = await reader.decodeFromImageUrl(url)
-      emit(res.getText(), 'photo')
+      // Strong reader first (reads pharmacy GS1 DataBar vials); the older reader as a backup.
+      const code = await readBarcode(file).catch(() => null)
+      if (code) emit(code, 'photo')
+      else {
+        const reader = await loadReader()
+        const res = await reader.decodeFromImageUrl(url)
+        emit(res.getText(), 'photo')
+      }
     } catch {
       setCamErr('No barcode found in that photo. Fill the frame with the barcode, hold steady, and try again.')
     } finally {
