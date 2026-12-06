@@ -45,8 +45,22 @@ await page.screenshot({ path: `${shots}/31-m102-cabinet-b.png` })
 await page.getByRole('button', { name: /^Next: / }).click()
 await page.getByRole('button', { name: 'Back', exact: true }).click()
 check('Back returns to the compartment list; Cabinet B shows checked', (await comp('Cabinet B').innerText()).includes('14/14 checked'))
-// whole truck: Set all from the list, then the Red Bag IV cell is short 2 of 18G
-await page.getByRole('button', { name: 'Set all to All present' }).click()
+check('No Set all on the compartment list', (await page.getByRole('button', { name: 'Set all to All present' }).count()) === 0)
+await comp('Cabinet A').click()
+check('Cabinet A (no expiring drugs) has no Expiring Drugs button', (await page.getByRole('button', { name: /Expiring Drugs/ }).count()) === 0)
+await page.getByRole('button', { name: 'Back', exact: true }).click()
+await comp('Drug Box').click()
+check('Drug Box (expired Zofran) has the Expiring Drugs button', (await page.getByRole('button', { name: /Expiring Drugs/ }).count()) === 1)
+await page.getByRole('button', { name: 'Back', exact: true }).click()
+// every compartment: Set all, then the Red Bag IV cell is short 2 of 18G
+await comp('Cabinet A').click()
+for (let k = 0; k < 40; k++) {
+  await page.getByRole('button', { name: 'Set all to All present' }).click()
+  const next = page.getByRole('button', { name: /^Next: / })
+  if (!(await next.count())) break
+  await next.click()
+}
+await page.getByRole('button', { name: /All compartments checked/ }).click()
 await comp('Red Bag — F) Inside IV Cell').click()
 await page.getByLabel('IV Catheter 18G count').fill('0')
 await page.getByRole('button', { name: 'Back', exact: true }).click()

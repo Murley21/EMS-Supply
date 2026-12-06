@@ -249,10 +249,12 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
           })()}
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
-          {lines.length > 0 && (
-            <Button size="sm" variant="secondary" icon="check" className="whitespace-nowrap" onClick={() => setAll(shown && paged ? shown.idx : lines.map((_, i) => i))}>Set all to All present</Button>
-          )}
-          <PullExpired locationId={locationId} kind="header" onRemoved={onRemoved} />
+          {/* Set all only inside a compartment, never for the whole truck (owner 2026-12-06) */}
+          {shown && shown.idx.length > 0 ? (
+            <Button size="sm" variant="secondary" icon="check" className="whitespace-nowrap" onClick={() => setAll(shown.idx)}>Set all to All present</Button>
+          ) : <span />}
+          {/* in a compartment: only when that compartment holds an expiring drug, and only those drugs */}
+          <PullExpired locationId={locationId} kind="header" onRemoved={onRemoved} productIds={paged && shown ? shown.idx.filter((i) => holdsExpired(lines[i])).map((i) => lines[i].productId) : undefined} />
         </div>
       </div>
 

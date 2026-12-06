@@ -13,14 +13,14 @@ import { Button, done, Modal } from '../ui/kit'
  *  - kind 'line':   small "Remove" button on one drug's checkoff line (only that drug)
  *  - kind 'banner': red banner on a closet / MICU supply list
  */
-export function PullExpired({ locationId, productId, kind = 'banner', className = '', onRemoved }: { locationId: ID; productId?: ID; kind?: 'header' | 'line' | 'banner'; className?: string; onRemoved?: (vials: Item[]) => void }) {
+export function PullExpired({ locationId, productId, productIds, kind = 'banner', className = '', onRemoved }: { locationId: ID; productId?: ID; /** only these drugs (e.g. the ones kept in one compartment) */ productIds?: ID[]; kind?: 'header' | 'line' | 'banner'; className?: string; onRemoved?: (vials: Item[]) => void }) {
   const db = useDb()
   const allowed = [useCan('inventory.adjust'), useCan('checkoff.perform')].some(Boolean)
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<Set<ID>>(new Set())
   const today = todayLocal()
   const vials = expiredToPull(db, locationId)
-    .filter((i) => !productId || i.productId === productId)
+    .filter((i) => (!productId || i.productId === productId) && (!productIds || productIds.includes(i.productId)))
     .sort((a, b) => (productById(db, a.productId)?.name ?? '').localeCompare(productById(db, b.productId)?.name ?? '') || a.expiration.localeCompare(b.expiration))
   if (!allowed || !vials.length) return null
   const name = locationById(db, locationId)?.name

@@ -316,3 +316,4 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Daily Checkoffs → M102 opens on the list of compartments (Cabinet A, Cabinet B … Red Bag pockets), each with "N/M checked" and an issues badge.
 - Tap a compartment to check only its supplies. "Set all to All present" there fills that compartment; "Next: …" goes to the next one. Back returns to the list.
 - Removed the "also in N other places" text.
+- No "Set all to All present" on the compartment list — only inside a compartment. Inside a compartment, "Expiring Drugs" shows only when that compartment has an expiring drug (M102: Drug Box, for the expired Zofran).
