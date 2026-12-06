@@ -78,6 +78,9 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   for the owner to adjust. A supply kept in several M102 compartments = `Stock.spots` (one checkoff line per compartment with its own
   par, `CheckoffLine.spot`; request adds compartments up; expired vials/Remove only on the drug's first compartment `holdsExpired`;
   layout editor moves the first compartment, others keep their place). Checklists list ONLY what the unit carries.
+  Checkoff of a unit with several compartments (owner 2026-12-06) = list of compartments first (N/M checked, issues badge), tap one → a page
+  with only that compartment's supplies (`open` state in CheckoffRun, Back returns to the list; "Set all to All present" there = that compartment,
+  on the list = whole unit; bottom button "Next: <compartment>"). No "also in N other places" text (owner: nobody cares).
   AUTOMATED TESTS run on the old 5-supply set: `domain/fixture.ts` (unit tests import it; browser tests set localStorage
   `ems-inventory:fixture`=1). `tests/reallists.e2e.mjs` checks the real lists. Old saved data without `REAL_SUPPLY_LISTS` is replaced.
 - Fictional demo data only. Never store patient-identifying information.

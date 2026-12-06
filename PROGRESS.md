@@ -311,3 +311,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - M101, M103, Station 1 and Main Inventory are empty: nothing was copied.
 - ⚠️ Guesses for the owner to fix: Station 2 par (set to the sheet's on-hand), which items count as drugs (31), and all drug lots and dates (made up).
 - Automated tests keep using the old 5-supply test data (`domain/fixture.ts`); `tests/reallists.e2e.mjs` checks the real lists.
+
+## Checkoff: one page per compartment (2026-12-06) ✅
+- Daily Checkoffs → M102 opens on the list of compartments (Cabinet A, Cabinet B … Red Bag pockets), each with "N/M checked" and an issues badge.
+- Tap a compartment to check only its supplies. "Set all to All present" there fills that compartment; "Next: …" goes to the next one. Back returns to the list.
+- Removed the "also in N other places" text.

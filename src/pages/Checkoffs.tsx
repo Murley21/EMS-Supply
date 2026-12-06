@@ -194,6 +194,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const [changed, setChanged] = useState(false)
   const [finish, setFinish] = useState(false)
   const [leave, setLeave] = useState(false)
+  const [open, setOpen] = useState<number | null>(null)
 
   if (!loc) return <Empty title="Location not found" />
   const set = (i: number, patch: Partial<CheckoffLine>) => {
@@ -212,28 +213,44 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const doneCount = touched.size
   const totalCount = lines.length
   const groups = groupBySection(lines)
-
-
+  // One page per compartment (owner 2026-12-06): a unit with several compartments opens on the
+  // list of compartments; tapping one shows only that compartment's supplies.
+  const paged = groups.length > 1
+  const shown = paged ? (open === null ? null : groups[open]) : groups[0] ?? null
+  const setAll = (idx: number[]) => {
+    setLines((ls) => ls.map((l, i) => (idx.includes(i) ? allPresent(db, locationId, l) : l)))
+    setTouched((t) => new Set([...t, ...idx]))
+    setChanged(true)
+  }
+  const left = (g: { idx: number[] }) => g.idx.filter((i) => !touched.has(i)).length
+  const issuesIn = (g: { idx: number[] }) => g.idx.filter((i) => touched.has(i) && lineStatus(live[i], lineMin(db, locationId, live[i])) !== 'ok').length
+  const openGroup = (gi: number | null) => { setOpen(gi); window.scrollTo({ top: 0 }) }
+  const nextOpen = (from: number) => {
+    for (let k = 1; k <= groups.length; k++) {
+      const gi = (from + k) % groups.length
+      if (left(groups[gi])) return gi
+    }
+    return null
+  }
 
   return (
     <div>
       <PageHeader
-        back={() => (changed ? setLeave(true) : goBack('checkoffs'))}
-        title={`${loc.name} checkoff`}
-        subtitle={`${me.name} · started ${fmtDateTime(startedAt)}`}
+        back={() => (paged && open !== null ? openGroup(null) : changed ? setLeave(true) : goBack('checkoffs'))}
+        title={paged && shown ? shown.name : `${loc.name} checkoff`}
+        subtitle={paged && shown ? `${loc.name} checkoff · ${open! + 1} of ${groups.length}` : `${me.name} · started ${fmtDateTime(startedAt)}`}
       />
       <div className="sticky top-[57px] z-20 -mx-4 mb-4 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur lg:-mx-8 lg:px-8 dark:border-slate-800 dark:bg-slate-950/95">
         <div className="flex items-center gap-3 text-sm font-semibold">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"><div className="h-full bg-emerald-600 transition-all" style={{ width: `${totalCount ? (doneCount / totalCount) * 100 : 100}%` }} /></div>
-          {doneCount}/{totalCount} checked
+          {(() => {
+            const d = shown && paged ? shown.idx.length - left(shown) : doneCount
+            const t = shown && paged ? shown.idx.length : totalCount
+            return <><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"><div className="h-full bg-emerald-600 transition-all" style={{ width: `${t ? (d / t) * 100 : 100}%` }} /></div>{d}/{t} checked</>
+          })()}
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
           {lines.length > 0 && (
-            <Button size="sm" variant="secondary" icon="check" className="whitespace-nowrap" onClick={() => {
-              setLines((ls) => ls.map((l) => allPresent(db, locationId, l)))
-              setTouched(new Set(lines.map((_, i) => i)))
-              setChanged(true)
-            }}>Set all to All present</Button>
+            <Button size="sm" variant="secondary" icon="check" className="whitespace-nowrap" onClick={() => setAll(shown && paged ? shown.idx : lines.map((_, i) => i))}>Set all to All present</Button>
           )}
           <PullExpired locationId={locationId} kind="header" onRemoved={onRemoved} />
         </div>
@@ -241,21 +258,51 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
 
       {lines.length === 0 && <Card className="mb-4"><Empty title="No supplies on this checklist">Assign supplies to {loc.name} (transfer or Edit layout), or change their check mode in Configure.</Empty></Card>}
 
-      <div className="space-y-4">
-        {groups.map((g) => (
-          <Card key={g.name} className="overflow-hidden">
-            <h2 className="bg-slate-800 px-4 py-2.5 font-bold text-white">{g.name}</h2>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {g.idx.map((i) => <LineRow key={`${lines[i].productId}-${i}`} line={live[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} onRemoved={onRemoved} />)}
-            </ul>
-          </Card>
-        ))}
+      {paged && !shown && (
+        <ul className="space-y-2">
+          {groups.map((g, gi) => {
+            const n = left(g)
+            const bad = issuesIn(g)
+            return (
+              <li key={g.name}>
+                <button onClick={() => openGroup(gi)} className={`flex min-h-16 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left shadow-sm ring-1 ${n === 0 ? 'bg-emerald-50 ring-emerald-300 dark:bg-emerald-950/30 dark:ring-emerald-800' : 'bg-white ring-slate-200 dark:bg-slate-900 dark:ring-slate-800'}`}>
+                  {n === 0 ? <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Icon name="check" className="size-5" /></span> : <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-200 text-sm font-bold dark:bg-slate-700">{gi + 1}</span>}
+                  <span className="min-w-0 flex-1"><span className="block text-lg font-bold">{g.name}</span><span className="block text-sm text-slate-500">{g.idx.length - n}/{g.idx.length} checked</span></span>
+                  {bad > 0 && <Badge tone="red">{bad} issue{bad > 1 ? 's' : ''}</Badge>}
+                  <Icon name="chevron" className="size-5 text-slate-400" />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
-      </div>
+      {shown && (
+        <Card className="overflow-hidden">
+          {!paged && groups.length === 1 && <h2 className="bg-slate-800 px-4 py-2.5 font-bold text-white">{shown.name}</h2>}
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {shown.idx.map((i) => <LineRow key={`${lines[i].productId}-${i}`} line={live[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} onRemoved={onRemoved} />)}
+          </ul>
+        </Card>
+      )}
 
       <div className="sticky bottom-20 mt-4 lg:bottom-4">
-        {doneCount < totalCount ? (
-          <Button size="lg" className="w-full shadow-lg" icon="chevron" onClick={() => document.querySelector('[data-unchecked]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+        {paged && shown ? (
+          left(shown) > 0 ? (
+            <Button size="lg" className="w-full shadow-lg" icon="chevron" onClick={() => document.querySelector('[data-unchecked]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+              {left(shown)} item{left(shown) > 1 ? 's' : ''} left in {shown.name}
+            </Button>
+          ) : (() => {
+            const nx = nextOpen(open!)
+            return nx === null
+              ? <Button variant="success" size="lg" className="w-full shadow-lg" icon="check" onClick={() => openGroup(null)}>All compartments checked — back to list</Button>
+              : <Button variant="success" size="lg" className="w-full shadow-lg" icon="chevron" onClick={() => openGroup(nx)}>Next: {groups[nx].name}</Button>
+          })()
+        ) : doneCount < totalCount ? (
+          <Button size="lg" className="w-full shadow-lg" icon="chevron" onClick={() => {
+            if (paged) { const nx = nextOpen(-1); if (nx !== null) openGroup(nx) }
+            else document.querySelector('[data-unchecked]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }}>
             {totalCount - doneCount} item{totalCount - doneCount > 1 ? 's' : ''} left — go to next
           </Button>
         ) : (
@@ -309,7 +356,7 @@ function LineRow({ line, locationId, touched, set, onRemoved }: { line: Checkoff
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-semibold">{p.name}</div>
-          <div className="text-sm text-slate-500">{line.mode === 'confirm' ? 'Confirm present' : `Par ${line.par}`}{line.spot !== undefined && <span> · also in {spotCount(db, locationId, p.id) - 1} other place{spotCount(db, locationId, p.id) > 2 ? 's' : ''}</span>}</div>
+          <div className="text-sm text-slate-500">{line.mode === 'confirm' ? 'Confirm present' : `Par ${line.par}`}</div>
         </div>
         <span className="flex flex-wrap justify-end gap-1">
           {touched && line.par > 0 && usable(line) > line.par && <Badge tone="blue">Over par +{usable(line) - line.par}</Badge>}
@@ -470,7 +517,3 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
   )
 }
 
-/** How many compartments of a unit hold this supply. */
-function spotCount(db: ReturnType<typeof useDb>, locationId: ID, productId: ID) {
-  return db.stock.find((x) => x.locationId === locationId && x.productId === productId)?.spots?.length ?? 1
-}
