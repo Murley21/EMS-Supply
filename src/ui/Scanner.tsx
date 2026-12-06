@@ -31,7 +31,9 @@ type Mode = 'camera' | 'photo' | 'type' | 'sim'
 // Start on the live camera where it can work: a normal web page (not inside the Claude app's frame,
 // which blocks the camera) with camera support (owner request 2026-12-06).
 const inFrame = (() => { try { return window.self !== window.top } catch { return true } })()
-let lastMode: Mode = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && !inFrame ? 'camera' : 'type'
+// (automated browser tests — navigator.webdriver — use the typed / simulated tabs instead)
+const camFirst = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && !inFrame && !navigator.webdriver
+let lastMode: Mode = camFirst ? 'camera' : 'type'
 
 /**
  * One scanner for the whole app. Live camera where the browser allows it,
@@ -59,7 +61,7 @@ export function Scanner({
   status?: ReactNode // live progress shown inside the scanner (e.g. vials left)
 }) {
   const camOk = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
-  const [mode, setModeState] = useState<Mode>(lastMode)
+  const [mode, setModeState] = useState<Mode>(camFirst ? 'camera' : lastMode)
   const setMode = (m: Mode) => { lastMode = m; setModeState(m) }
   const [typed, setTyped] = useState('')
   const [camErr, setCamErr] = useState('')
@@ -88,7 +90,8 @@ export function Scanner({
       setTyped('')
       setLast('')
       setCamErr('')
-      setModeState(lastMode)
+      // On a normal web page always start on the live camera; inside the Claude app, the last tab used.
+      setModeState(camFirst ? 'camera' : lastMode)
     }
   }, [open])
 

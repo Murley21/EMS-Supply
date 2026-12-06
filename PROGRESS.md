@@ -291,4 +291,4 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner made EMS-Supply public TEMPORARILY for testing and turned on GitHub Pages from the `gh-pages`
   branch (built app only): https://murley21.github.io/EMS-Supply/ . Switching the repo back to private turns it off.
 - `gh-pages` is updated by hand after each build (copy dist/index.html, force-push the branch).
-- On a normal web page the scanner now opens straight on the live camera (inside the Claude app it can't).
+- On a normal web page the scanner ALWAYS opens on the live camera (`camFirst`; not remembered), inside the Claude app it remembers the last tab; automated tests (navigator.webdriver) keep the typed/simulated tabs.
