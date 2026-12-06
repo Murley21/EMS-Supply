@@ -3,12 +3,13 @@ import * as ops from '../domain/ops'
 import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
 import { createTrainingData, TRAINING_DATA_VERSION } from '../domain/training'
+import { createFixtureSeed, createFixtureTraining } from '../domain/fixture'
 import { makeNdcLookup } from '../domain/ndc'
 import * as narc from '../domain/narcotics'
 import { pinHash } from '../domain/pin'
 import { setNdcLookup } from '../domain/scan'
 import { can, type Permission } from '../domain/permissions'
-import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_FDA_KEYS, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
+import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_FDA_KEYS, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, REAL_SUPPLY_LISTS, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
 import { newId } from '../domain/util'
 import { LocalStorageBackend, type Backend } from './backend'
@@ -26,6 +27,12 @@ const emit = () => listeners.forEach((l) => l())
 
 const USER_KEY = 'ems-inventory:user'
 
+// AUTOMATED BROWSER TESTS ONLY: run on the small fixed set of 5 fictional supplies (domain/fixture.ts)
+// instead of the department's real lists. Never set in normal use.
+const fixture = () => { try { return localStorage.getItem('ems-inventory:fixture') === '1' } catch { return false } }
+const freshSeed = () => (fixture() ? createFixtureSeed() : createSeed())
+const freshTraining = () => (fixture() ? createFixtureTraining() : createTrainingData())
+
 export async function initStore(b?: Backend) {
   if (b) backend = b
   let loaded: DbState | null = null
@@ -36,11 +43,11 @@ export async function initStore(b?: Backend) {
     loaded = await backend.load()
   }
   if (loaded && loaded.schemaVersion === SCHEMA_VERSION && isOldTraining(loaded)) {
-    state = createTrainingData() // training data changed since it was saved: load the new version
+    state = freshTraining() // training data changed since it was saved: load the new version
     await backend.save(state)
   } else if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
   else {
-    state = createSeed()
+    state = freshSeed()
     await backend.save(state)
   }
   backend.watch?.((remote) => {
@@ -66,7 +73,9 @@ export async function initStore(b?: Backend) {
 
 /** Saved TRAINING data made before the latest training-data change (TRAINING MODE only). */
 function isOldTraining(s: DbState) {
-  return s.audit.some((a) => a.action === 'data.training') && !(s.migrations ?? []).includes(TRAINING_DATA_VERSION)
+  const m = s.migrations ?? []
+  // data from before the real supply lists (owner 2026-12-06: delete the 5 demo supplies) is replaced too
+  return !m.includes(REAL_SUPPLY_LISTS) || (s.audit.some((a) => a.action === 'data.training') && !m.includes(TRAINING_DATA_VERSION))
 }
 
 /** Turns due restock schedules into requests (no save when nothing is due). */
@@ -201,7 +210,7 @@ export const api = {
   signInAs(id: ID) {
     // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
     // Remove when real individual logins are added.
-    commit(createTrainingData())
+    commit(freshTraining())
     userId = id
     signedIn = true
     try {

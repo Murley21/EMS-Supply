@@ -16,9 +16,14 @@ mkdirSync(shots, { recursive: true })
 // signing in (set the saved user and reload) to keep their data between steps.
 const ROLE_ID = { Administrator: 'emp-admin', FTO: 'emp-sup', 'Firefighter / Paramedic': 'emp-medic' }
 async function signIn(pg, label) {
-  await pg.evaluate((id) => localStorage.setItem('ems-inventory:user', id), ROLE_ID[label])
-  await pg.reload()
-  await pg.locator('main').waitFor()
+  // file:// pages sometimes lose a localStorage write made just before a reload: retry
+  for (let tries = 0; ; tries++) {
+    await pg.evaluate((id) => localStorage.setItem('ems-inventory:user', id), ROLE_ID[label])
+    await pg.waitForTimeout(250)
+    await pg.reload()
+    if (await pg.locator('main').waitFor({ timeout: 8000 }).then(() => true, () => false)) break
+    if (tries === 2) throw new Error('Could not sign in as ' + label)
+  }
 }
 // Step 4 of a transfer: scan every drug vial (simulated plain vial barcodes; the date is confirmed by hand).
 async function scanAllVials(pg) {
@@ -49,6 +54,7 @@ const check = (name, ok, extra = '') => { results.push({ name, ok }); console.lo
 
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+await ctx.addInitScript(() => localStorage.setItem('ems-inventory:fixture', '1')) // tests run on the 5-supply test data (domain/fixture.ts)
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
@@ -247,6 +253,7 @@ await signIn(p2, 'Administrator')
 
 // mobile + dark mode screenshots
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+await phone.addInitScript(() => localStorage.setItem('ems-inventory:fixture', '1')) // tests run on the 5-supply test data (domain/fixture.ts)
 const mp = await phone.newPage()
 await mp.goto(url.split('#')[0] + '#inventory')
 await mp.screenshot({ path: `${shots}/00b-phone-login.png` })

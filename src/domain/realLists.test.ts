@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { buildChecklist, lineMin, lineStatus, suggestedQty } from './checkoff'
+import { completeCheckoff, saveLayout } from './ops'
+import { onHand, itemsAt } from './queries'
+import { createSeed } from './seed'
+import { createTrainingData } from './training'
+import { SUPPLY_LISTS } from '../data/supplyLists'
+
+describe("the department's real supply lists (M102 + Station 2)", () => {
+  it('the 5 old demo-only supplies are gone; only M102 and Station 2 are stocked', () => {
+    const s = createSeed()
+    expect(s.products.length).toBe(SUPPLY_LISTS.products.length)
+    expect(s.products.some((p) => p.name === 'Adult nasal cannula' || p.name === '16g IV catheter')).toBe(false)
+    const stocked = new Set(s.stock.map((x) => x.locationId))
+    expect([...stocked].sort()).toEqual(['loc-m102', 'loc-st2'])
+    expect(s.items.every((i) => i.locationId === 'loc-m102' || i.locationId === 'loc-st2')).toBe(true)
+  })
+
+  it('M102 follows the compartments of the list; a supply in 3 compartments is listed 3 times with each par', () => {
+    const s = createSeed()
+    const cl = buildChecklist(s, 'loc-m102')
+    expect(cl[0]).toMatchObject({ sectionName: 'Cabinet A', productId: 'prod-3-way-stop-cock', par: 1 })
+    const c18 = cl.filter((l) => l.productId === 'prod-iv18')
+    expect(c18.map((l) => [l.sectionName, l.par])).toEqual([['Cabinet B', 5], ['New IV Tray', 3], ['Red Bag — F) Inside IV Cell', 2]])
+    // on hand from the sheet: 4 + 3 + 2
+    expect(onHand(s, 'loc-m102', 'prod-iv18')).toBe(9)
+    expect(c18.map((l) => l.expected)).toEqual([5, 3, 1])
+    expect(s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-iv18')!.max).toBe(10)
+    // Zofran: drug box 4 + red bag 2 = par 6, 5 vials on the truck
+    expect(itemsAt(s, 'loc-m102', 'prod-zofran').length).toBe(5)
+    expect(cl.length).toBe(SUPPLY_LISTS.m102.reduce((a, g) => a + g.items.length, 0) - 0)
+  })
+
+  it('a short compartment requests only what it is missing; the request adds compartments up', () => {
+    const s = createTrainingData()
+    const cl = buildChecklist(s, 'loc-m102').map((l) => ({ ...l, found: l.par }))
+    const i = cl.findIndex((l) => l.productId === 'prod-iv18' && l.sectionName === 'New IV Tray')
+    const j = cl.findIndex((l) => l.productId === 'prod-iv18' && l.sectionName === 'Cabinet B')
+    cl[i].found = 1 // 2 short
+    cl[j].found = 4 // 1 short
+    expect(lineStatus(cl[i], lineMin(s, 'loc-m102', cl[i]))).toBe('short')
+    expect(suggestedQty(cl[i], lineMin(s, 'loc-m102', cl[i])) + suggestedQty(cl[j], lineMin(s, 'loc-m102', cl[j]))).toBe(3)
+    const t = completeCheckoff(s, { id: 'c1', employeeId: 'emp-medic', locationId: 'loc-m102', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines: cl, equipment: [], notes: '', replenish: [{ productId: 'prod-iv18', qty: 3 }], sourceLocationId: 'loc-st2' })
+    expect(t.checkoffs.at(-1)!.lines.filter((l) => l.status !== 'ok').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('an expired Zofran on M102 for practice', () => {
+    const s = createTrainingData()
+    expect(itemsAt(s, 'loc-m102', 'prod-zofran').some((u) => u.lot === 'ZF-DEMO-0311' && u.expiration < new Date().toISOString().slice(0, 10))).toBe(true)
+  })
+
+  it("Station 2 keeps the sheet's on-hand numbers on its 6 shelves", () => {
+    const s = createSeed()
+    expect(s.sections.filter((x) => x.locationId === 'loc-st2').map((x) => x.name)).toEqual(['Closet 1 · Shelf 1', 'Closet 1 · Shelf 2', 'Closet 1 · Shelf 3', 'Closet 1 · Shelf 4', 'Closet 1 · Shelf 5', 'Closet 1 · Shelf 6'])
+    expect(onHand(s, 'loc-st2', 'prod-prefilled-saline-syringe')).toBe(194)
+    expect(onHand(s, 'loc-st2', 'prod-zofran-odt')).toBe(55)
+  })
+
+  it('moving a supply in the layout editor keeps its other compartments in place', () => {
+    const s = createSeed()
+    const secs = s.sections.filter((x) => x.locationId === 'loc-m102').sort((a, b) => a.sort - b.sort)
+    const stock = s.stock.filter((x) => x.locationId === 'loc-m102').sort((a, b) => a.sort - b.sort)
+    const t = saveLayout(s, 'emp-admin', 'loc-m102', { sections: secs.map((x) => ({ id: x.id, name: x.name })), slots: stock.map((x) => ({ stockId: x.id, productId: x.productId, sectionId: x.sectionId })) })
+    const before = buildChecklist(s, 'loc-m102').map((l) => `${l.sectionName}|${l.productId}`)
+    const after = buildChecklist(t, 'loc-m102').map((l) => `${l.sectionName}|${l.productId}`)
+    expect(after).toEqual(before)
+    expect(() => saveLayout(s, 'emp-admin', 'loc-m102', { sections: secs.filter((x) => x.name !== 'New IV Tray').map((x) => ({ id: x.id, name: x.name })), slots: stock.map((x) => ({ stockId: x.id, productId: x.productId, sectionId: x.sectionId })) })).toThrow(/still has supplies/)
+  })
+})

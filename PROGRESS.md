@@ -303,3 +303,11 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - **History:** every change with both signers; never edited or deleted.
 - ⚠️ Not built yet: two-phone sign-off and Face ID (need the online database, Supabase — owner's OK first), administering / wasting, shift counts, discrepancy reports.
 - Restricted to demonstration and testing until regulatory, security and departmental reviews are done.
+
+## Real supply lists: M102 + Station 2 (2026-12-06) ✅
+- The 5 demo supplies are deleted from every location. The app now uses the department's real supplies: 245 items, 31 of them drugs.
+- **M102:** 31 compartments in the order of the owner's list, with the list's par and on-hand numbers. A supply kept in several compartments (for example, 18G caths in Cabinet B, the IV tray and the Red Bag) is checked once per compartment, each with its own par. The request adds them up.
+- **Station 2:** 6 shelves from the cycle-count sheet, with its on-hand numbers. The sheet's AF#### labels work as barcodes.
+- M101, M103, Station 1 and Main Inventory are empty: nothing was copied.
+- ⚠️ Guesses for the owner to fix: Station 2 par (set to the sheet's on-hand), which items count as drugs (31), and all drug lots and dates (made up).
+- Automated tests keep using the old 5-supply test data (`domain/fixture.ts`); `tests/reallists.e2e.mjs` checks the real lists.

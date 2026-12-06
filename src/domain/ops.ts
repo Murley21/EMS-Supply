@@ -8,7 +8,7 @@
 import { can, type Permission } from './permissions'
 import { productsUsingCode } from './scan'
 import { createSeed, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode } from './seed'
-import { lineStatus, minFor, needsReplacing } from './checkoff'
+import { foundBySupply, lineMin, lineStatus, needsReplacing } from './checkoff'
 import type { CheckMode, CheckoffLine, DbState, Employee, ID, Location, Product, Stock, Transaction, TxLine } from './types'
 import { newId, newItemUid } from './util'
 import { availableAt, heldAt, heldItemIds } from './queries'
@@ -347,8 +347,9 @@ export function saveLayout(prev: DbState, employeeId: ID, locationId: ID, draft:
   // Sections removed from the draft must be empty
   const keep = new Set(draft.sections.map((x) => x.id))
   const draftSec = new Set(draft.slots.map((x) => x.sectionId))
+  const spotSec = new Set(s.stock.filter((x) => x.locationId === loc.id).flatMap((x) => (x.spots ?? []).slice(1).map((sp) => sp.sectionId)))
   for (const old of s.sections.filter((x) => x.locationId === loc.id && !keep.has(x.id))) {
-    if (draftSec.has(old.id)) throw new OpError(`Section "${old.name}" still has supplies.`)
+    if (draftSec.has(old.id) || spotSec.has(old.id)) throw new OpError(`Section "${old.name}" still has supplies.`)
   }
   s.sections = s.sections.filter((x) => x.locationId !== loc.id || keep.has(x.id))
   draft.sections.forEach((d, i) => {
@@ -360,13 +361,31 @@ export function saveLayout(prev: DbState, employeeId: ID, locationId: ID, draft:
   // Existing stock rows must all still be present (layout can't delete inventory)
   const existing = s.stock.filter((x) => x.locationId === loc.id)
   for (const st of existing) if (!draft.slots.some((d) => d.stockId === st.id)) throw new OpError('Layout is out of date — reopen the editor.')
+  // Order of each section before the change, including a supply's other compartments (Stock.spots)
+  type Row = { st: Stock; spot: number; sort: number }
+  const before = new Map<ID, Row[]>()
+  for (const st of existing) {
+    const rows: Row[] = st.spots?.length ? st.spots.map((sp, i) => ({ st, spot: i, sort: sp.sort, sec: sp.sectionId })) as (Row & { sec: ID })[] : st.sectionId ? [{ st, spot: -1, sort: st.sort, sec: st.sectionId } as Row & { sec: ID }] : []
+    for (const r of rows as (Row & { sec: ID })[]) before.set(r.sec, [...(before.get(r.sec) ?? []), r])
+  }
+  for (const rows of before.values()) rows.sort((a, b) => a.sort - b.sort)
   draft.slots.forEach((d, i) => {
     if (d.sectionId && !keep.has(d.sectionId)) throw new OpError('Supply placed in an unknown section.')
     const st = d.stockId ? existing.find((x) => x.id === d.stockId) : ensureStock(s, loc.id, d.productId)
     if (!st || st.productId !== d.productId) throw new OpError('Layout is out of date — reopen the editor.')
     st.sectionId = d.sectionId
     st.sort = i
+    if (st.spots?.length && d.sectionId) Object.assign(st.spots[0], { sectionId: d.sectionId, sort: i }) // the editor shows a supply's first compartment
   })
+  // other compartments keep their place: right after the supply that was above them
+  for (const rows of before.values()) {
+    let last = -1
+    let k = 0
+    for (const r of rows) {
+      if (r.spot > 0) r.st.spots![r.spot].sort = last + ++k / 1000
+      else { last = r.st.sort; k = 0 }
+    }
+  }
   audit(s, employeeId, 'layout.save', `${loc.name}: ${draft.sections.length} sections, ${draft.slots.length} supplies`)
   return s
 }
@@ -600,7 +619,7 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
     if (new Set(l.scannedItemIds).size !== l.scannedItemIds.length) throw new OpError('A unit was scanned twice.')
   }
   for (const e of inp.equipment) if (!e.ok && !e.note.trim()) throw new OpError(`Describe the problem with: ${e.name}`)
-  const lines = inp.lines.map((l) => ({ ...l, status: lineStatus(l, minFor(s, loc.id, l.productId)) }))
+  const lines = inp.lines.map((l) => ({ ...l, status: lineStatus(l, lineMin(s, loc.id, l)) }))
   const now = new Date().toISOString()
   const repl = inp.replenish.filter((r) => Number.isInteger(r.qty) && r.qty > 0)
   let replenishmentId: ID | null = null
@@ -637,12 +656,15 @@ function restockToCheckoffCount(s: DbState, employeeId: ID, r: DbState['replenis
   const c = s.checkoffs.find((x) => x.id === r.checkoffId)
   if (!c) return
   const txs = s.transactions.filter((t) => r.transferIds?.includes(t.id))
+  const found = foundBySupply(c.lines) // a supply in several compartments: all its lines added up
+  const seen = new Set<ID>()
   for (const l of c.lines) {
     const p = s.products.find((x) => x.id === l.productId)
-    if (!p || p.tracking !== 'bulk' || l.mode === 'confirm') continue
+    if (!p || p.tracking !== 'bulk' || l.mode === 'confirm' || seen.has(p.id)) continue
+    seen.add(p.id)
     const delivered = txs.reduce((a, t) => a + t.lines.filter((x) => x.productId === p.id).reduce((b, x) => b + x.qty, 0), 0)
     const st = ensureStock(s, r.locationId, p.id)
-    const target = Math.max(0, l.found) + delivered
+    const target = (found.get(p.id) ?? 0) + delivered
     const diff = target - st.qty
     if (diff === 0) continue
     st.qty = target

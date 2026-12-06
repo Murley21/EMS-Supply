@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseGs1, gs1Date, sameBarcode } from './gs1'
 import { adjustQuantity, OpError, saveLayout, saveProduct, transfer, updateStock, setLocationArchived } from './ops'
-import { createTrainingData } from './training'
+import { createFixtureTraining as createTrainingData } from './fixture'
 import { itemsAt, layoutOf, lotsAt, lowStock, matchLot, onHand } from './queries'
 import { resolveScan } from './scan'
-import { createSeed } from './seed'
+import { createFixtureSeed as createSeed } from './fixture'
 
 const ADMIN = 'emp-admin'
 const MEDIC = 'emp-medic'
@@ -310,13 +310,12 @@ describe('daily checkoffs', () => {
     const cl = buildChecklist(s, 'loc-m101')
     expect(cl.map((l) => [l.sectionName, l.productId, l.mode])).toEqual([
       ['Airway Bag', 'prod-nc', 'count'], ['Airway Bag', 'prod-iv16', 'count'], ['Drug Box', 'prod-epi', 'scan'],
-      // every catalog supply is on the checklist, even when the unit isn't stocked with it
       ['Not assigned to a section', 'prod-iv18', 'count'], ['Not assigned to a section', 'prod-zofran', 'scan'],
     ])
-    // a supply this unit isn't stocked with at all still appears (expected 0)
+    // only what the unit carries is on its checklist (owner 2026-12-06)
     const s2 = createSeed()
     s2.stock = s2.stock.filter((x) => !(x.locationId === 'loc-m102' && x.productId === 'prod-nc'))
-    expect(buildChecklist(s2, 'loc-m102').find((l) => l.productId === 'prod-nc')).toMatchObject({ sectionName: 'Not stocked on this unit yet', expected: 0 })
+    expect(buildChecklist(s2, 'loc-m102').find((l) => l.productId === 'prod-nc')).toBeUndefined()
   })
 
   it('scores lines, suggests replenishment and saves a signed checkoff', () => {

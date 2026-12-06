@@ -1,19 +1,42 @@
 // Daily checkoff helpers: build the checklist from the saved layout and score each line.
-import { itemsAt, layoutOf, onHand, productById } from './queries'
-import type { CheckoffLine, CheckStatus, DbState, ID } from './types'
-import { defaultCheckMode } from './seed'
+import { itemsAt, layoutOf, onHand, productById, stockAt } from './queries'
+import type { CheckoffLine, CheckStatus, DbState, ID, Stock } from './types'
 import { daysUntil, todayLocal } from './util'
 
 /** The checklist in physical order: sections in layout order, supplies in shelf order. */
 export function buildChecklist(s: DbState, locationId: ID): CheckoffLine[] {
   const lay = layoutOf(s, locationId)
-  const groups = [...lay.sections.map((g) => ({ name: g.section.name, stock: g.stock })), { name: 'Not assigned to a section', stock: lay.unassigned }]
+  const secIds = new Set(lay.sections.map((g) => g.section.id))
+  const spotsOf = (st: Stock) => (st.spots ?? []).filter((x) => secIds.has(x.sectionId))
+  // Supplies kept in several compartments get one line per compartment (Stock.spots).
+  const groups = [
+    ...lay.sections.map((g) => ({
+      name: g.section.name,
+      rows: [
+        ...g.stock.filter((st) => !spotsOf(st).length).map((st) => ({ st, sort: st.sort, spot: undefined as number | undefined })),
+        ...stockAt(s, locationId).flatMap((st) => spotsOf(st).map((x, i) => ({ x, i, st })).filter((r) => r.x.sectionId === g.section.id).map((r) => ({ st: r.st, sort: r.x.sort, spot: r.i as number | undefined }))),
+      ].sort((a, b) => a.sort - b.sort),
+    })),
+    { name: 'Not assigned to a section', rows: lay.unassigned.filter((st) => !spotsOf(st).length).map((st) => ({ st, sort: st.sort, spot: undefined as number | undefined })) },
+  ]
   const lines: CheckoffLine[] = []
   for (const g of groups) {
-    for (const st of g.stock) {
+    for (const { st, spot } of g.rows) {
       const p = productById(s, st.productId)
       if (!p || p.archived || st.checkMode === 'skip') continue
       const mode = p.tracking === 'individual' && st.checkMode === 'count' ? 'scan' : p.tracking === 'bulk' && st.checkMode === 'scan' ? 'count' : st.checkMode
+      if (spot !== undefined) {
+        const spots = spotsOf(st)
+        // what the unit has on hand, shared out compartment by compartment (each up to its par, extra in the last)
+        let left = onHand(s, locationId, p.id)
+        let expected = 0
+        for (let i = 0; i <= spot; i++) {
+          expected = i === spots.length - 1 ? left : Math.min(left, spots[i].par)
+          left -= expected
+        }
+        lines.push({ productId: p.id, sectionName: g.name, mode, expected, par: spots[spot].par, found: 0, status: 'ok', damaged: false, note: '', scannedItemIds: [], expiredItemIds: [], spot })
+        continue
+      }
       lines.push({
         productId: p.id,
         sectionName: g.name,
@@ -29,16 +52,25 @@ export function buildChecklist(s: DbState, locationId: ID): CheckoffLine[] {
       })
     }
   }
-  // Every catalog supply is on the checklist, even if this unit isn't stocked with it yet.
-  for (const p of s.products) {
-    if (p.archived || s.stock.some((x) => x.locationId === locationId && x.productId === p.id)) continue
-    lines.push({ productId: p.id, sectionName: 'Not stocked on this unit yet', mode: defaultCheckMode(p), expected: 0, par: 0, found: 0, status: 'ok', damaged: false, note: '', scannedItemIds: [], expiredItemIds: [] })
-  }
+  // Only what this unit carries is on its checklist (owner 2026-12-06: real lists, nothing copied to other units).
   return lines
 }
 
 export function minFor(s: DbState, locationId: ID, productId: ID): number {
   return s.stock.find((x) => x.locationId === locationId && x.productId === productId)?.min ?? 0
+}
+
+/** Minimum for one checklist line: a compartment line's own par, otherwise the supply's minimum. */
+export const lineMin = (s: DbState, locationId: ID, l: CheckoffLine) => (l.spot !== undefined ? l.par : minFor(s, locationId, l.productId))
+
+/** Lines that carry a drug's expired vials: only the drug's first compartment (vials aren't tied to a compartment). */
+export const holdsExpired = (l: CheckoffLine) => !l.spot
+
+/** Total found per supply across its compartment lines (negative "request extra" counts as 0 on hand). */
+export function foundBySupply(lines: CheckoffLine[]): Map<ID, number> {
+  const m = new Map<ID, number>()
+  for (const l of lines) m.set(l.productId, (m.get(l.productId) ?? 0) + Math.max(0, l.found))
+  return m
 }
 
 /** A checkoff asks to replace a vial this many days before its expiration date (owner decision 2026-12-05: 1 day before). */

@@ -1,4 +1,5 @@
-import type { CheckMode, DbState, Item, Location, Product, Stock } from './types'
+import type { CheckMode, DbState, ID, Item, Location, Product, Section, Stock, StockSpot } from './types'
+import { SUPPLY_LISTS } from '../data/supplyLists'
 import { addDays, newItemUid, todayLocal } from './util'
 import { createNarcoticsSeed } from './narcotics'
 import { DEMO_PINS, pinHash } from './pin'
@@ -107,60 +108,73 @@ export function createSeed(today = todayLocal()): DbState {
     ['loc-m103', 'M103', 'ambulance'],
   ].map(([id, name, kind], i) => ({ id, name, kind: kind as Location['kind'], departmentId: DEPT, archived: false, restricted: id === 'loc-main', equipmentChecks: kind === 'ambulance' ? [...DEFAULT_AMBULANCE_EQUIPMENT] : [], sort: i }))
 
-  const products: Product[] = [
-    product({ id: 'prod-iv16', name: '16g IV catheter', category: 'IV supplies', tracking: 'bulk', manufacturer: 'Demo Medical Co.', manufacturerPart: 'DM-IV16', vendorItem: 'DEMO-1016', unitCost: 2.15, packageQty: 50, caseQty: 200 }),
-    product({ id: 'prod-iv18', name: '18g IV catheter', category: 'IV supplies', tracking: 'bulk', manufacturer: 'Demo Medical Co.', manufacturerPart: 'DM-IV18', vendorItem: 'DEMO-1018', unitCost: 2.05, packageQty: 50, caseQty: 200 }),
-    product({ id: 'prod-nc', name: 'Adult nasal cannula', category: 'Airway / oxygen', tracking: 'bulk', manufacturer: 'Demo Respiratory', manufacturerPart: 'DR-NC7', vendorItem: 'DEMO-2201', unitCost: 0.95, packageQty: 50, caseQty: 50 }),
-    product({ id: 'prod-zofran', name: 'Zofran (ondansetron) 4 mg/2 mL', category: 'Medications', tracking: 'individual', manufacturer: 'Demo Pharma', manufacturerPart: 'DP-OND4', vendorItem: 'DEMO-5004', barcode: '200000001018', unitCost: 1.4, packageQty: 25, caseQty: 25, fdaKey: DEMO_FDA_KEYS['prod-zofran'] }),
-    product({ id: 'prod-epi', name: 'Epinephrine 1 mg/10 mL syringe', category: 'Medications', tracking: 'individual', manufacturer: 'Demo Pharma', manufacturerPart: 'DP-EPI10', vendorItem: 'DEMO-5110', barcode: '200000002022', unitCost: 18.5, packageQty: 10, caseQty: 10, fdaKey: DEMO_FDA_KEYS['prod-epi'] }),
-  ]
-
-  const qty: Record<string, number> = { 'prod-iv16': 100, 'prod-iv18': 100, 'prod-nc': 50, 'prod-zofran': 0, 'prod-epi': 0 }
-  const mins: Record<string, [number, number]> = { 'prod-iv16': [40, 150], 'prod-iv18': [40, 150], 'prod-nc': [20, 75], 'prod-zofran': [20, 50], 'prod-epi': [10, 30] }
-  const stock: Stock[] = products.map((p, i) => ({
-    id: `stk-main-${p.id}`,
-    locationId: 'loc-main',
-    productId: p.id,
-    sectionId: null,
-    sort: i,
-    qty: qty[p.id],
-    min: mins[p.id][0],
-    max: mins[p.id][1],
-    binBarcode: '',
-    checkMode: defaultCheckMode(p),
-  }))
-
-  // Medication batches: [product, count, lot, days until expiration]
-  // Dates are relative to today so the demo always shows a mix of states.
-  const batches: [string, number, string, number][] = [
-    ['prod-zofran', 15, 'ZF-DEMO-4471', 25],
-    ['prod-zofran', 15, 'ZF-DEMO-5820', 300],
-    ['prod-epi', 5, 'EP-DEMO-1093', -6],
-    ['prod-epi', 15, 'EP-DEMO-2210', 75],
-  ]
-  const uids = new Set<string>()
+  // The department's REAL supplies (owner 2026-12-06): M102 and Station 2 only, nothing copied
+  // to other units. Quantities and every drug lot / expiration date are made up for the demo.
+  const L = SUPPLY_LISTS
+  const usedCodes = new Set<string>()
+  const products: Product[] = L.products.map((x, i) => {
+    const drug = x.drug
+    // drugs need a vial barcode to scan on transfers: fictional in-house numbers (prefix 2)
+    const barcode = drug ? DEMO_MED_BARCODES[x.id] ?? fakeUpc(5000 + i) : x.upc
+    if (barcode) usedCodes.add(barcode)
+    return product({
+      id: x.id, name: x.name, category: drug ? 'Medications' : 'Supplies', tracking: drug ? 'individual' : 'bulk',
+      manufacturer: '', manufacturerPart: x.part, vendor: '', vendorItem: '', barcode,
+      barcodeAliases: drug && x.upc && !usedCodes.has(x.upc) ? [x.upc] : [],
+      fdaKey: DEMO_FDA_KEYS[x.id],
+    })
+  })
+  const isDrug = new Set(L.products.filter((x) => x.drug).map((x) => x.id))
+  const sections: Section[] = []
+  const stock: Stock[] = []
   const items: Item[] = []
-  for (const [productId, count, lot, days] of batches) {
-    for (let i = 0; i < count; i++) {
+  const uids = new Set<string>()
+  let sort = 0
+  const addVials = (locationId: ID, productId: ID, n: number) => {
+    const lots = DEMO_LOTS(productId)
+    for (let i = 0; i < n; i++) {
+      const [lot, days] = lots[i % lots.length]
       const uid = newItemUid(uids)
       uids.add(uid)
-      items.push({
-        id: `item-${uid}`,
-        uid,
-        productId,
-        locationId: 'loc-main',
-        status: 'in_stock',
-        lot,
-        expiration: addDays(today, days),
-        serial: '',
-        manufacturerBarcode: '',
-        rfidEpc: null,
-        receivedAt: now,
-      })
+      items.push({ id: `item-${uid}`, uid, productId, locationId, status: 'in_stock', lot, expiration: addDays(today, days), serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: now })
     }
   }
 
-  return applyDemoStationPar(applyDemoPar({
+  // M102: compartments in the order of the owner's list; a supply kept in several compartments has one spot per compartment
+  const m102Spots = new Map<ID, { spots: StockSpot[]; onHand: number }>()
+  L.m102.forEach((g, gi) => {
+    const sec: Section = { id: `sec-m102-${gi}`, locationId: 'loc-m102', name: g.section, sort: gi }
+    sections.push(sec)
+    for (const it of g.items) {
+      const e = m102Spots.get(it.productId) ?? { spots: [], onHand: 0 }
+      const same = e.spots.find((x) => x.sectionId === sec.id)
+      if (same) same.par += it.par // listed twice in one compartment
+      else e.spots.push({ sectionId: sec.id, par: it.par, sort: sort++ })
+      e.onHand += it.onHand
+      m102Spots.set(it.productId, e)
+    }
+  })
+  for (const [productId, e] of m102Spots) {
+    const par = e.spots.reduce((a, x) => a + x.par, 0)
+    const drug = isDrug.has(productId)
+    stock.push({ id: `st-loc-m102-${productId}`, locationId: 'loc-m102', productId, sectionId: e.spots[0].sectionId, sort: e.spots[0].sort, qty: drug ? 0 : e.onHand, min: par, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count', ...(e.spots.length > 1 ? { spots: e.spots } : {}) })
+    if (drug) addVials('loc-m102', productId, e.onHand)
+  }
+
+  // Station 2: shelves in the order of the cycle-count sheet. Par is a starting guess (owner to adjust):
+  // what the sheet says is on hand, or M102's par when the sheet shows none.
+  L.station2.forEach((g, gi) => {
+    const sec: Section = { id: `sec-st2-${gi}`, locationId: 'loc-st2', name: g.section, sort: gi }
+    sections.push(sec)
+    for (const it of g.items) {
+      const drug = isDrug.has(it.productId)
+      const par = it.onHand || m102Spots.get(it.productId)?.spots.reduce((a, x) => a + x.par, 0) || 1
+      stock.push({ id: `st-loc-st2-${it.productId}`, locationId: 'loc-st2', productId: it.productId, sectionId: sec.id, sort: sort++, qty: drug ? 0 : it.onHand, min: 0, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count' })
+      if (drug) addVials('loc-st2', it.productId, it.onHand)
+    }
+  })
+
+  return {
     schemaVersion: SCHEMA_VERSION,
     department: { id: DEPT, name: 'Demo Fire Rescue' },
     employees: [
@@ -175,14 +189,32 @@ export function createSeed(today = todayLocal()): DbState {
     ].map((e) => (DEMO_PINS[e.id] ? { ...e, pinHash: pinHash(e.id, DEMO_PINS[e.id]) } : e)) as DbState['employees'],
     narcotics: createNarcoticsSeed(today),
     locations,
-    sections: [],
+    sections,
     products,
     stock,
     items,
     transactions: [],
     checkoffs: [],
     replenishments: [],
-    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive', 'demo-station-par', 'station-no-reorder'],
+    migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive', 'demo-station-par', 'station-no-reorder', REAL_SUPPLY_LISTS],
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
-  }))
+  }
+}
+
+/** Saved data made before the real supply lists is replaced with fresh data (store.ts initStore). */
+export const REAL_SUPPLY_LISTS = 'real-supply-lists-2026-12-06'
+
+/** Fictional UPC-A with a valid check digit; prefix 2 = in-house number, never a real product. */
+export function fakeUpc(n: number): string {
+  const body = '2' + String(n).padStart(10, '0')
+  const sum = [...body].reduce((a, d, i) => a + Number(d) * (i % 2 === 0 ? 3 : 1), 0)
+  return body + ((10 - (sum % 10)) % 10)
+}
+
+/** Made-up lots and days-until-expiration for a drug's demo vials (two lots each). */
+function DEMO_LOTS(productId: ID): [string, number][] {
+  const code = productId.replace(/^prod-/, '').replace(/[^a-z0-9]/g, '').slice(0, 4).toUpperCase()
+  let h = 0
+  for (const c of productId) h = (h * 31 + c.charCodeAt(0)) % 997
+  return [[`${code}-DEMO-${1000 + h}`, 90 + (h % 200)], [`${code}-DEMO-${2000 + h}`, 300 + (h % 300)]]
 }

@@ -87,6 +87,18 @@ export interface Stock {
   binBarcode: string
   /** How this item is verified on the daily checkoff. */
   checkMode: CheckMode // barcode label on the physical bin (bulk)
+  /**
+   * Same supply kept in several compartments of one unit (owner's real M102 list, 2026-12-06):
+   * each compartment with its own par. The checkoff lists it once per compartment, in compartment
+   * order. On-hand stays one number for the unit; par (max) = the sum of the compartment pars.
+   */
+  spots?: StockSpot[]
+}
+
+export interface StockSpot {
+  sectionId: ID
+  par: number
+  sort: number
 }
 
 /** count = enter a quantity; scan = scan every unit; confirm = present yes/no; skip = not on checklist */
@@ -151,6 +163,8 @@ export interface CheckoffLine {
   note: string
   scannedItemIds: ID[]
   expiredItemIds: ID[]
+  /** Compartment lines (Stock.spots): 0 = the supply's first compartment. Par here is that compartment's par. */
+  spot?: number
 }
 
 export interface Checkoff {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { medicTransfer, normalizeLabel, receiveVials, safeTransfer, vialsInSafe, vialsOf, NarcError } from './narcotics'
-import { createTrainingData } from './training'
+import { createFixtureTraining as createTrainingData } from './fixture'
 import { DEMO_PINS } from './pin'
 
 const RILEY = 'emp-medic', MORGAN = 'emp-medic2', DREW = 'emp-medic3', ADMIN = 'emp-admin', FTO = 'emp-sup'

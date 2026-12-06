@@ -15,9 +15,14 @@ mkdirSync(shots, { recursive: true })
 // signing in (set the saved user and reload) to keep their data between steps.
 const ROLE_ID = { Administrator: 'emp-admin', FTO: 'emp-sup', 'Firefighter / Paramedic': 'emp-medic' }
 async function signIn(pg, label) {
-  await pg.evaluate((id) => localStorage.setItem('ems-inventory:user', id), ROLE_ID[label])
-  await pg.reload()
-  await pg.locator('main').waitFor()
+  // file:// pages sometimes lose a localStorage write made just before a reload: retry
+  for (let tries = 0; ; tries++) {
+    await pg.evaluate((id) => localStorage.setItem('ems-inventory:user', id), ROLE_ID[label])
+    await pg.waitForTimeout(250)
+    await pg.reload()
+    if (await pg.locator('main').waitFor({ timeout: 8000 }).then(() => true, () => false)) break
+    if (tries === 2) throw new Error('Could not sign in as ' + label)
+  }
 }
 // Step 4 of a transfer: scan every drug vial (simulated plain vial barcodes; the date is confirmed by hand).
 async function scanAllVials(pg) {
@@ -49,7 +54,9 @@ const results = []
 const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`) }
 
 const browser = await chromium.launch()
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
+const mainCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+await mainCtx.addInitScript(() => localStorage.setItem('ems-inventory:fixture', '1')) // tests run on the 5-supply test data (domain/fixture.ts)
+const page = await mainCtx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 await page.goto(url)
@@ -474,6 +481,7 @@ check('Pull on the Zofran line removes the expired Zofran from M101', !s.items.s
 {
   await signIn(page, 'Firefighter / Paramedic') // Riley Medic (fresh training data has his M101 vials)
   await page.evaluate(() => { localStorage.removeItem('ems-inventory:db:v1') })
+  await page.waitForTimeout(250)
   await page.reload()
   await page.goto(url + '#narcotics')
   await page.getByRole('heading', { name: 'Narcotics' }).waitFor()
@@ -532,6 +540,7 @@ check('Pull on the Zofran line removes the expired Zofran from M101', !s.items.s
 
 // phone view of a checkoff
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+await phone.addInitScript(() => localStorage.setItem('ems-inventory:fixture', '1')) // tests run on the 5-supply test data (domain/fixture.ts)
 const mp = await phone.newPage()
 await mp.goto(url + '#checkoff-loc-m102')
 await signIn(mp, 'Firefighter / Paramedic')

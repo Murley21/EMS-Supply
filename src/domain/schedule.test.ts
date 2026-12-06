@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { manualCount, transfer } from './ops'
 import { onHand } from './queries'
 import { countDue, defaultSchedule, syncOpenRestocks, latestDue, nextDue, requestRestockNow, restockLines, runSchedules, saveRestockSettings, type StationSchedule } from './schedule'
-import { createSeed } from './seed'
+import { createFixtureSeed as createSeed } from './fixture'
 import { addDays, todayLocal } from './util'
 
 const ADMIN = 'emp-admin'
@@ -136,7 +136,7 @@ describe('open restock requests follow the station count', () => {
   })
 })
 
-import { createTrainingData } from './training'
+import { createFixtureTraining as createTrainingData } from './fixture'
 import { syncOpenRestocks as sync } from './schedule'
 
 describe('training data (fresh at every sign-in)', () => {

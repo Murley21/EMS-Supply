@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api, currentDb, useCan, useDb, useMe } from '../api/store'
-import { buildChecklist, checkoffDoneToday, discrepancy, lineStatus, minFor, needsReplacing, suggestedQty, usable } from '../domain/checkoff'
+import { buildChecklist, checkoffDoneToday, discrepancy, holdsExpired, lineMin, lineStatus, needsReplacing, suggestedQty, usable } from '../domain/checkoff'
 import { activeLocations, availableAt, locationById, lotsAt, productById } from '../domain/queries'
 import type { Checkoff, CheckoffLine, CheckStatus, ID, Location } from '../domain/types'
 import { fmtDateTime } from '../domain/util'
@@ -101,7 +101,7 @@ function IssuesBubble({ c, onClose }: { c: Checkoff; onClose: () => void }) {
     <Modal center open onClose={onClose} title={`${locationById(db, c.locationId)?.name}: ${n} issue${n > 1 ? 's' : ''}`} footer={<Button onClick={onClose}>Close</Button>}>
       <ul className="space-y-2">
         {lines.map((l) => (
-          <li key={l.productId} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+          <li key={`${l.productId}-${l.sectionName}`} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
             <div className="flex items-start justify-between gap-2"><b>{productById(db, l.productId)?.name}</b><Badge tone={STATUS[l.status].tone}>{STATUS[l.status].label}</Badge></div>
             <div className="text-sm text-slate-500">{detail(l)}{l.note && ` · ${l.note}`}</div>
           </li>
@@ -128,7 +128,7 @@ function CheckoffDetail({ c, onClose }: { c: Checkoff; onClose: () => void }) {
         <thead className="text-left text-xs text-slate-500 uppercase"><tr><th className="py-1">Item</th><th className="py-1 text-right">Expected</th><th className="py-1 text-right">Found</th><th className="py-1 text-right">Status</th></tr></thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {c.lines.map((l) => (
-            <tr key={l.productId}>
+            <tr key={`${l.productId}-${l.sectionName}`}>
               <td className="py-1.5"><span className="font-semibold">{productById(db, l.productId)?.name}</span><span className="block text-xs text-slate-500">{l.sectionName}{l.note && ` · ${l.note}`}</span></td>
               <td className="num py-1.5 text-right">{l.mode === 'confirm' ? '—' : l.expected}</td>
               <td className="num py-1.5 text-right">{l.mode === 'confirm' ? (l.found ? 'Present' : 'Absent') : l.found < 0 ? `0 (+${-l.found} extra)` : l.found}{discrepancy(l) !== 0 && <span className="block text-xs text-amber-600">{discrepancy(l) > 0 ? '+' : ''}{discrepancy(l)} vs system</span>}</td>
@@ -206,7 +206,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const live = lines.map((l) => (l.expiredItemIds.length ? { ...l, expiredItemIds: l.expiredItemIds.filter((id) => db.items.some((it) => it.id === id && it.status === 'in_stock' && it.locationId === locationId)) } : l))
   // Removing a vial takes it off the truck, so a count already entered drops by the same number (owner 2026-12-06).
   const onRemoved = (vials: { productId: ID }[]) => setLines((ls) => ls.map((l, i) => {
-    const n = vials.filter((v) => v.productId === l.productId).length
+    const n = holdsExpired(l) ? vials.filter((v) => v.productId === l.productId).length : 0
     return n && touched.has(i) && l.mode !== 'confirm' && l.found > 0 ? { ...l, found: Math.max(0, l.found - n) } : l
   }))
   const doneCount = touched.size
@@ -246,7 +246,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
           <Card key={g.name} className="overflow-hidden">
             <h2 className="bg-slate-800 px-4 py-2.5 font-bold text-white">{g.name}</h2>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {g.idx.map((i) => <LineRow key={lines[i].productId} line={live[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} onRemoved={onRemoved} />)}
+              {g.idx.map((i) => <LineRow key={`${lines[i].productId}-${i}`} line={live[i]} locationId={locationId} touched={touched.has(i)} set={(p) => set(i, p)} onRemoved={onRemoved} />)}
             </ul>
           </Card>
         ))}
@@ -288,7 +288,7 @@ function Toggle({ on, tone, onClick, children }: { on: boolean; tone: 'ok' | 'ba
 function allPresent(db: ReturnType<typeof useDb>, locationId: ID, line: CheckoffLine): CheckoffLine {
   if (line.mode === 'confirm') return { ...line, found: 1 }
   const p = productById(db, line.productId)
-  if (p?.tracking !== 'individual') return { ...line, found: line.par }
+  if (p?.tracking !== 'individual' || !holdsExpired(line)) return { ...line, found: line.par }
   const expired = lotsAt(db, locationId, line.productId).filter((g) => needsReplacing(g.expiration)).flatMap((g) => g.items.map((u) => u.id))
   return { ...line, found: line.par, scannedItemIds: [], expiredItemIds: expired.slice(0, Math.max(0, line.par)) }
 }
@@ -296,11 +296,12 @@ function allPresent(db: ReturnType<typeof useDb>, locationId: ID, line: Checkoff
 function LineRow({ line, locationId, touched, set, onRemoved }: { line: CheckoffLine; locationId: ID; touched: boolean; set: (p: Partial<CheckoffLine>) => void; onRemoved: (vials: { productId: ID }[]) => void }) {
   const db = useDb()
   const p = productById(db, line.productId)!
-  const min = minFor(db, locationId, p.id)
+  const min = lineMin(db, locationId, line)
   const status = lineStatus(line, min)
   // Medications: one simple count like everything else. Expired units on the truck are flagged
   // (counted first), so an expired vial still needs replacing even when the count is at par.
-  const lots = p.tracking === 'individual' ? lotsAt(db, locationId, p.id) : []
+  // a drug kept in several compartments shows its dates / Remove only on its first compartment
+  const lots = p.tracking === 'individual' && holdsExpired(line) ? lotsAt(db, locationId, p.id) : []
   const expiredHere = lots.filter((g) => needsReplacing(g.expiration)).flatMap((g) => g.items.map((u) => u.id))
   const setFound = (found: number) => set(p.tracking === 'individual' ? { found, scannedItemIds: [], expiredItemIds: expiredHere.slice(0, Math.max(0, found)) } : { found })
   return (
@@ -308,7 +309,7 @@ function LineRow({ line, locationId, touched, set, onRemoved }: { line: Checkoff
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-semibold">{p.name}</div>
-          <div className="text-sm text-slate-500">{line.mode === 'confirm' ? 'Confirm present' : `Par ${line.par}`}</div>
+          <div className="text-sm text-slate-500">{line.mode === 'confirm' ? 'Confirm present' : `Par ${line.par}`}{line.spot !== undefined && <span> · also in {spotCount(db, locationId, p.id) - 1} other place{spotCount(db, locationId, p.id) > 2 ? 's' : ''}</span>}</div>
         </div>
         <span className="flex flex-wrap justify-end gap-1">
           {touched && line.par > 0 && usable(line) > line.par && <Badge tone="blue">Over par +{usable(line) - line.par}</Badge>}
@@ -353,13 +354,23 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
   const equipment: { name: string; ok: boolean; note: string }[] = []
   const db = useDb()
   const me = useMe()
-  const scored = useMemo(() => lines.map((l) => {
-    const min = minFor(db, loc.id, l.productId)
+  const scoredLines = useMemo(() => lines.map((l) => {
+    const min = lineMin(db, loc.id, l)
     return { l, status: lineStatus(l, min), suggest: suggestedQty(l, min) }
   }), [db, lines, loc.id])
+  // one request line per supply: a supply in several compartments adds up what each compartment needs
+  const scored = useMemo(() => {
+    const out: typeof scoredLines = []
+    for (const x of scoredLines) {
+      const have = out.find((o) => o.l.productId === x.l.productId)
+      if (have) have.suggest += x.suggest
+      else out.push({ ...x })
+    }
+    return out
+  }, [scoredLines])
   const [repl, setRepl] = useState<Record<ID, number>>(() => Object.fromEntries(scored.filter((x) => x.suggest > 0).map((x) => [x.l.productId, x.suggest])))
   const [confirm, setConfirm] = useState(false)
-  const issues = scored.filter((x) => x.status !== 'ok')
+  const issues = scoredLines.filter((x) => x.status !== 'ok')
   const equipIssues = equipment.filter((e) => !e.ok)
   const [source, setSource] = useState<ID | null>(null)
   const requesting = Object.values(repl).some((q) => q > 0)
@@ -400,7 +411,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
           <h3 className="mb-1 font-bold">Issues found ({issues.length + equipIssues.length})</h3>
           {issues.length + equipIssues.length === 0 ? <p className="text-emerald-700 dark:text-emerald-400">Everything checked OK.</p> : (
             <ul className="space-y-1 text-sm">
-              {issues.map(({ l, status }) => <li key={l.productId} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name} <span className="text-slate-500">— found {Math.max(0, l.found)}{l.found < 0 ? `, ${-l.found} extra requested` : ''}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired or expiring, replace` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
+              {issues.map(({ l, status }) => <li key={`${l.productId}-${l.sectionName}`} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name}{l.spot !== undefined && <span className="text-slate-500"> ({l.sectionName})</span>} <span className="text-slate-500">— found {Math.max(0, l.found)}{l.found < 0 ? `, ${-l.found} extra requested` : ''}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired or expiring, replace` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
               {equipIssues.map((e) => <li key={e.name} className="flex justify-between gap-2"><span>{e.name} <span className="text-slate-500">— {e.note}</span></span><Badge tone="red">Equipment</Badge></li>)}
             </ul>
           )}
@@ -457,4 +468,9 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
       </Modal>
     </>
   )
+}
+
+/** How many compartments of a unit hold this supply. */
+function spotCount(db: ReturnType<typeof useDb>, locationId: ID, productId: ID) {
+  return db.stock.find((x) => x.locationId === locationId && x.productId === productId)?.spots?.length ?? 1
 }
