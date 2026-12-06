@@ -418,7 +418,7 @@ export default function TransfersPage() {
                 {!medSheet.scanned.inStock && <div className="mt-1 text-amber-700 dark:text-amber-400">No vial in the app's records has this lot (the practice vials have made-up lots). Pick any lot below — when you scan the vials in step 4, the real lot and expiration from the vial replace the record.</div>}
               </div>
             )}
-            {medSheet.ambiguous && !medSheet.scanned && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">This barcode is the same on every vial, so the earliest-expiring lot is selected. Tap a different lot if the vial says otherwise.</p>}
+            {medSheet.ambiguous && !medSheet.scanned && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">This vial's barcode only says which drug it is — the lot and expiration are only printed on the label. Tap the lot that matches the label. If none match (practice lots are made up), pick any: in step 4 you type the lot and date from the label and they replace the record.</p>}
             <dl className="mb-3 grid grid-cols-2 gap-y-1 text-sm"><DestParRow toId={to} productId={p.id} adding={medSheet.qty + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === p.id).length} /></dl>
             <div className="mb-1 text-sm font-semibold">How many vials of this lot?</div>
             <QtyStepper value={medSheet.qty} max={g.items.length} onChange={(n) => setMedSheet({ ...medSheet, qty: n })} />

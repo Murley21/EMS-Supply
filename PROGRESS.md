@@ -360,3 +360,4 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Transfer lot picker shows "Scan read: Lot … · Exp …". If no vial in the records has that lot (practice lots are made up), it says so; the step-4 vial scan saves the real lot + date.
 - "Read the date on the vial" box (plain barcode, no date) now starts BLANK and shows the record's date as a hint, so a wrong record date can't be saved by just tapping Save.
 - DEMO lots (e.g. MAGN-DEMO-1069) are made-up practice vials; real lots/dates replace them as vials are scanned.
+- Owner photo (Amiodarone vial): its barcode is a GS1 DataBar with ONLY the product number (01) — lot and expiration are printed text only, so no scan can read them from that vial. Wording in the lot picker and the "Read the date" box now says so. Options for later (owner to decide): read the printed text from the photo (OCR — new package), or scan the carton's 2D code at receiving.

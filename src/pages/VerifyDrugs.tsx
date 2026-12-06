@@ -131,7 +131,7 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
       <Modal center open={!!manual} onClose={() => setManual(null)} title="Read the date on the vial" footer={<><Button onClick={() => setManual(null)}>Cancel</Button><Button variant="primary" disabled={!manual?.expiration} onClick={() => { record(manual!.itemId, { lot: manual!.lot.trim(), expiration: manual!.expiration }, ''); setManual(null); if (left > 1) setScanOpen(true) }}>Save vial</Button></>}>
         {manual && (
           <div className="space-y-3">
-            <p className="text-sm text-slate-500">This barcode is the same on every vial and has no date. Enter what's printed on this vial.</p>
+            <p className="text-sm text-slate-500">This vial's barcode has no lot or date in it. Type what's printed on the label.</p>
             <p className="text-sm text-slate-500" data-was={manual.was}>The app's record says Exp {fmtDate(manual.was)} — type what the vial actually says.</p>
             <Field label="Expiration date"><input type="date" aria-label="Vial expiration date" className={inputCls} value={manual.expiration} onChange={(e) => setManual({ ...manual, expiration: e.target.value })} /></Field>
             <Field label="Lot"><input aria-label="Vial lot" className={inputCls} value={manual.lot} onChange={(e) => setManual({ ...manual, lot: e.target.value })} /></Field>
