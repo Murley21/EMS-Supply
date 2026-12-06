@@ -346,3 +346,9 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 ## Linked barcodes survive the training reset (2026-12-06) ✅
 - Training mode still puts the demo stock back on every sign-in, but barcodes you linked (Receiving → scan a real vial → "Unknown barcode" → pick the drug) are kept, including the drug's FDA identity, so other lots of the same drug keep scanning.
 - Still to do (owner's option 1, not built yet): link an unknown vial right from a transfer scan.
+
+## Real vials scan for all drugs (2026-12-06) ✅
+- Owner: different concentrations should just show up under the same name. Any real vial's 2D / barcode is looked up in the FDA list and counts as the department's supply of that drug (e.g. any Adenosine injection = "Adenosine"), whatever the strength or vial size.
+- Kept apart where the list has separate supplies: Epi 1:10,000 / Epi 1:1,000 / Epi 1 mL vials, Zofran injection / Zofran ODT; Dextrose 10% only matches 10% (never D50). Auto-injectors and combination drugs (e.g. lidocaine with epi) don't match.
+- Not possible yet: Oral Glucose and Tetracaine (not in the FDA drug list) — link one by scanning it in Receiving.
+- A check runs over the whole FDA list (10,000+ entries) to make sure no real vial could count as two different supplies.

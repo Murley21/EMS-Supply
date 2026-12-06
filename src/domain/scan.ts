@@ -1,5 +1,5 @@
 import { parseGs1, sameBarcode, type Gs1Data } from './gs1'
-import { drugKey, ndcFromBarcode, type FdaDrug, type NdcLookup } from './ndc'
+import { drugKey, fdaMatchOk, ndcFromBarcode, type FdaDrug, type NdcLookup } from './ndc'
 import type { DbState, ID, Item, Product, Stock } from './types'
 
 export type ScanResult =
@@ -65,7 +65,9 @@ export function resolveScan(s: DbState, raw: string, locationId?: ID): ScanResul
   const fda = fdaDrugFor(code, gs1)
   if (fda) {
     const key = drugKey(fda)
-    const same = s.products.filter((p) => !p.archived && p.fdaKey === key)
+    let same = s.products.filter((p) => !p.archived && p.fdaKey === key)
+    // Owner 2026-12-06: otherwise any strength of the drug counts under the supply's name (Product.fdaMatch)
+    if (same.length !== 1) same = s.products.filter((p) => !p.archived && p.fdaMatch && fdaMatchOk(p.fdaMatch, fda))
     if (same.length === 1) {
       const r = productResult(s, same[0], gs1, locationId)
       return r.kind === 'individual-product' ? { ...r, fda } : r

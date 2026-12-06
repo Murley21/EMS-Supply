@@ -1,4 +1,4 @@
-import type { CheckMode, DbState, ID, Item, Location, Product, Section, Stock, StockSpot } from './types'
+import type { CheckMode, DbState, ID, Item, Location, Product, Section, Stock, StockSpot, FdaMatch } from './types'
 import { SUPPLY_LISTS } from '../data/supplyLists'
 import { addDays, newItemUid, todayLocal } from './util'
 import { createNarcoticsSeed } from './narcotics'
@@ -13,6 +13,44 @@ import { DEMO_PINS, pinHash } from './pin'
 export const DEMO_FDA_KEYS: Record<string, string> = {
   'prod-zofran': 'ondansetron 2mg/ml | 2ml vial',
   'prod-epi': 'epinephrine 0.1mg/ml | 10ml syringe',
+}
+
+/**
+ * Owner 2026-12-06: scan ANY real vial of a drug and it counts as the department's supply of that name, whatever
+ * the strength or vial size. EMS name → FDA ingredient. Extra rules only where two supplies share an ingredient
+ * (Epi, Zofran) or the name states the strength (Dextrose 10%). Not in the FDA list: Oral Glucose, Tetracaine.
+ */
+const INJ = ['injection']
+export const FDA_MATCH: Record<string, FdaMatch> = {
+  'prod-afrin': { ingredient: 'oxymetazoline', forms: ['spray'] },
+  'prod-atropine': { ingredient: 'atropine', forms: INJ },
+  'prod-calcium-chloride': { ingredient: 'calcium chloride', forms: INJ },
+  'prod-epi': { ingredient: 'epinephrine', forms: INJ, perMl: '0.1mg/ml' }, // Epi 1:10,000
+  'prod-epi-1-1000': { ingredient: 'epinephrine', forms: INJ, perMl: '1mg/ml', notContainer: ['1ml vial', '0.3ml', '0.15ml'] }, // Epi 1:1,000 (not 1 mL vials, not auto-injectors)
+  'prod-epi-1-1-vial-25-pack': { ingredient: 'epinephrine', forms: INJ, perMl: '1mg/ml', container: '1ml vial' }, // Epi 1 mg/1 mL vials
+  'prod-lidocaine': { ingredient: 'lidocaine', forms: INJ },
+  'prod-narcan': { ingredient: 'naloxone', notForms: ['tablet', 'film'] },
+  'prod-sodium-bicarb': { ingredient: 'sodium bicarbonate', forms: INJ },
+  'prod-adenosine': { ingredient: 'adenosine', forms: INJ },
+  'prod-albuterol': { ingredient: 'albuterol' },
+  'prod-amiodarone': { ingredient: 'amiodarone', forms: INJ },
+  'prod-aspirin': { ingredient: 'aspirin', forms: ['tablet'] },
+  'prod-atrovent': { ingredient: 'ipratropium', notForms: ['spray'] },
+  'prod-diphenhydramine': { ingredient: 'diphenhydramine', forms: INJ },
+  'prod-droperidol': { ingredient: 'droperidol', forms: INJ },
+  'prod-labetalol': { ingredient: 'labetalol', forms: INJ },
+  'prod-magnesium-sulfate': { ingredient: 'magnesium sulfate', forms: INJ },
+  'prod-nitro-sl': { ingredient: 'nitroglycerin', notForms: ['injection', 'ointment', 'patch', 'film, extended'] },
+  'prod-solu-medrol': { ingredient: 'methylprednisolone', forms: INJ },
+  'prod-terbutaline': { ingredient: 'terbutaline', forms: INJ },
+  'prod-txa': { ingredient: 'tranexamic', forms: INJ },
+  'prod-zofran': { ingredient: 'ondansetron', forms: INJ },
+  'prod-zofran-odt': { ingredient: 'ondansetron', forms: ['orally disintegrating'] },
+  'prod-diltiazem-50mg': { ingredient: 'diltiazem', forms: INJ },
+  'prod-rocuronium-100mg-10ml-vial-10-bx-refrige': { ingredient: 'rocuronium' },
+  'prod-cyanokit': { ingredient: 'hydroxocobalamin', forms: INJ },
+  'prod-dextrose-10': { ingredient: 'dextrose', perMl: '100mg/ml' },
+  'prod-ofirmev': { ingredient: 'acetaminophen', forms: INJ },
 }
 
 export const DEMO_MED_BARCODES: Record<string, string> = { 'prod-zofran': '200000001018', 'prod-epi': '200000002022' }
@@ -122,6 +160,7 @@ export function createSeed(today = todayLocal()): DbState {
       manufacturer: '', manufacturerPart: x.part, vendor: '', vendorItem: '', barcode,
       barcodeAliases: drug && x.upc && !usedCodes.has(x.upc) ? [x.upc] : [],
       fdaKey: DEMO_FDA_KEYS[x.id],
+      ...(FDA_MATCH[x.id] ? { fdaMatch: FDA_MATCH[x.id] } : {}),
     })
   })
   const isDrug = new Set(L.products.filter((x) => x.drug).map((x) => x.id))

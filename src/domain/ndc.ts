@@ -7,7 +7,8 @@
  * The FDA's public NDC directory (bundled for EMS drugs, see scripts/build-ems-ndc.py) says what
  * that NDC is. A product in the app is recognized when the scanned drug has EXACTLY the same
  * ingredient, concentration and container size as the product's `fdaKey` — any manufacturer.
- * (Never by ingredient alone: epinephrine 1 mg/mL and 0.1 mg/mL must never be confused.)
+ * Owner 2026-12-06: any strength of a drug counts under the supply's one name — `fdaMatchOk` below. Strength / form /
+ * container only separate supplies that share an ingredient on the department's list (Epi 1:1000 vs 1:10000).
  */
 export interface FdaDrug {
   ndc: string // with dashes, e.g. 60505-6130-0
@@ -80,4 +81,19 @@ export function makeNdcLookup(packages: Record<string, [string, string, string, 
     const r = packages[ndc10]
     return r ? { ndc: r[0], generic: r[1], brand: r[2], labeler: r[3], form: r[4], ingredients: r[5], unit: r[6] } : null
   }
+}
+
+/** Does this FDA drug count as a supply with this match rule? Single-ingredient drugs only (no combinations). */
+export function fdaMatchOk(m: import('./types').FdaMatch, d: FdaDrug): boolean {
+  if (d.ingredients.length !== 1) return false
+  const [name, strength] = d.ingredients[0]
+  if (!name.toLowerCase().startsWith(m.ingredient)) return false
+  const form = d.form.toLowerCase()
+  if (m.forms && !m.forms.some((f) => form.includes(f))) return false
+  if (m.notForms?.some((f) => form.includes(f))) return false
+  if (m.perMl && perMl(strength) !== m.perMl) return false
+  const c = containerOf(d.unit)
+  if (m.container && !c.startsWith(m.container)) return false
+  if (m.notContainer?.some((x) => c.startsWith(x))) return false
+  return true
 }

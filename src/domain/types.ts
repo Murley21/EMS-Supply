@@ -70,6 +70,12 @@ export interface Product {
   archived: boolean
   /** Real-drug identity from the FDA list (`drugKey` in ndc.ts): any manufacturer's vial with the same key is this product. */
   fdaKey?: string
+  /**
+   * Owner 2026-12-06: any strength / vial size of this drug counts as this supply ("same name in the app").
+   * Matched on the FDA ingredient; forms / strength / container only separate supplies that share an
+   * ingredient on the department's list (Epi 1:1000 vs 1:10000, Zofran vs Zofran ODT, Dextrose 10%).
+   */
+  fdaMatch?: FdaMatch
 }
 
 /**
@@ -297,4 +303,14 @@ export interface NarcState {
   vials: NarcVial[]
   events: NarcEvent[]
   nextLabel: number
+}
+
+/** How a scanned real drug (FDA list) is recognized as a supply — see Product.fdaMatch. */
+export interface FdaMatch {
+  ingredient: string // lowercase start of the FDA ingredient name, e.g. "sodium bicarbonate"
+  forms?: string[] // FDA dosage form must contain one of these, e.g. ["injection"]
+  notForms?: string[]
+  perMl?: string // concentration, as perMl() gives it, e.g. "0.1mg/ml"
+  container?: string // containerOf() must start with this, e.g. "1ml vial"
+  notContainer?: string[]
 }

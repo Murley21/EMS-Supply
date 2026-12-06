@@ -51,8 +51,11 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   small "Remove" beside each drug's EXPIRED tag; also a banner on `#inv-`/`#loc-` pages. Modal lists vials line by line with Select all →
   "Remove expiring drugs (N)" → vials disposed (and on a checkoff the entered count drops by the number removed, `onRemoved`), one adjust tx 'Expired — removed'. `Modal` renders in a portal (sticky blur header traps fixed overlays);
   real drugs are recognized by the NDC in their barcode (`domain/ndc.ts`, bundled FDA list `src/data/ems-ndc.json` from `scripts/build-ems-ndc.py`,
-  loaded in the background → `setNdcLookup`): match ONLY on exact `drugKey` (ingredient + per-mL concentration + container size) = `Product.fdaKey`,
-  never ingredient alone; FDA data shown as "check against the label";
+  loaded in the background → `setNdcLookup`): exact `drugKey` = `Product.fdaKey` first; then (OWNER CHANGE 2026-12-06: "different concentrations just show
+  up under the same name") `Product.fdaMatch` (`FDA_MATCH` in seed.ts, `fdaMatchOk` in ndc.ts): ANY strength / vial size of the drug's ingredient counts
+  as that supply; form / strength / container rules only where two supplies share an ingredient (Epi 1:10000 = 0.1 mg/mL, Epi 1:1000 = 1 mg/mL not
+  1 mL vial / auto-injector, Epi 1:1 vial = 1 mg/mL 1 mL vial, Zofran inj vs ODT, Dextrose 10% only 100 mg/mL); single-ingredient only; no vial may
+  match two supplies (`fdaMatch.test.ts` checks the whole FDA list). Oral Glucose and Tetracaine are not in the FDA list; FDA data shown as "check against the label";
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
   Administration (owner 2026-12-06) = ONLY a list of buttons, each option its own page with Back: Rooms / Units (`#units`), Scheduled restock
   (`#admin-restock`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.
