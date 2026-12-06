@@ -37,3 +37,26 @@ export function createTrainingData(today = todayLocal()): DbState {
   s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId: ADMIN, action: 'data.training', detail: 'Fresh training data loaded at sign-in' })
   return s
 }
+
+/**
+ * Owner 2026-12-06: the training reset puts the demo stock back but KEEPS the barcodes people linked
+ * (a real vial scanned once in Receiving → "Unknown barcode" → picked the drug). Copies each supply's
+ * barcode, extra barcodes and FDA drug identity from the old data onto the fresh data (same supply id).
+ * A code that would end up on two supplies is skipped (barcodes must stay unique).
+ */
+export function keepLinkedBarcodes(fresh: DbState, old: DbState | null | undefined): DbState {
+  if (!old?.products?.length) return fresh
+  const oldById = new Map(old.products.map((p) => [p.id, p]))
+  const owner = new Map<string, string>() // code → product id, after the merge
+  const next = fresh.products.map((p) => {
+    const o = oldById.get(p.id)
+    return o ? { ...p, barcode: o.barcode, barcodeAliases: [...o.barcodeAliases], ...(o.fdaKey ? { fdaKey: o.fdaKey } : {}) } : p
+  })
+  for (const p of next) {
+    const keep = (c: string) => !c || !owner.has(c) || owner.get(c) === p.id
+    if (!keep(p.barcode)) p.barcode = fresh.products.find((x) => x.id === p.id)!.barcode
+    p.barcodeAliases = p.barcodeAliases.filter(keep)
+    for (const c of [p.barcode, ...p.barcodeAliases]) if (c) owner.set(c, p.id)
+  }
+  return { ...fresh, products: next }
+}

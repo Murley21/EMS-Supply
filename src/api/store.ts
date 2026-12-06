@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
-import { createTrainingData, TRAINING_DATA_VERSION } from '../domain/training'
+import { createTrainingData, keepLinkedBarcodes, TRAINING_DATA_VERSION } from '../domain/training'
 import { createFixtureSeed, createFixtureTraining } from '../domain/fixture'
 import { makeNdcLookup } from '../domain/ndc'
 import * as narc from '../domain/narcotics'
@@ -43,7 +43,7 @@ export async function initStore(b?: Backend) {
     loaded = await backend.load()
   }
   if (loaded && loaded.schemaVersion === SCHEMA_VERSION && isOldTraining(loaded)) {
-    state = freshTraining() // training data changed since it was saved: load the new version
+    state = keepLinkedBarcodes(freshTraining(), loaded) // training data changed since it was saved: load the new version (linked barcodes kept)
     await backend.save(state)
   } else if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
   else {
@@ -210,7 +210,7 @@ export const api = {
   signInAs(id: ID) {
     // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
     // Remove when real individual logins are added.
-    commit(freshTraining())
+    commit(keepLinkedBarcodes(freshTraining(), state)) // linked vial barcodes survive the reset (owner 2026-12-06)
     userId = id
     signedIn = true
     try {

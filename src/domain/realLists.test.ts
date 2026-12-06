@@ -3,7 +3,7 @@ import { buildChecklist, lineMin, lineStatus, suggestedQty } from './checkoff'
 import { completeCheckoff, saveLayout, setPars } from './ops'
 import { onHand, itemsAt } from './queries'
 import { createSeed } from './seed'
-import { createTrainingData } from './training'
+import { createTrainingData, keepLinkedBarcodes } from './training'
 import { SUPPLY_LISTS } from '../data/supplyLists'
 
 describe("the department's real supply lists (M102 + Station 2)", () => {
@@ -97,5 +97,25 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(() => setPars(s, 'emp-admin', 'loc-st2', [{ stockId: bb.id, par: -1 }])).toThrow(/whole number/)
     expect(() => setPars(s, 'emp-medic', 'loc-st2', [{ stockId: bb.id, par: 3 }])).toThrow()
     expect(t.audit.at(-1)?.action).toBe('stock.par')
+  })
+
+  it('training reset keeps linked barcodes but puts the stock back', () => {
+    const old = createTrainingData()
+    const adeno = old.products.find((p) => p.name === 'Adenosine')!
+    adeno.barcodeAliases.push('0123456789012')
+    adeno.fdaKey = 'adenosine 3mg/ml | 2ml vial'
+    old.stock.find((x) => x.locationId === 'loc-st2' && x.productId === adeno.id)
+    old.items = [] // pretend everything was used
+    const fresh = keepLinkedBarcodes(createTrainingData(), old)
+    const a = fresh.products.find((p) => p.id === adeno.id)!
+    expect(a.barcodeAliases).toContain('0123456789012')
+    expect(a.fdaKey).toBe('adenosine 3mg/ml | 2ml vial')
+    expect(fresh.items.length).toBeGreaterThan(0) // stock is back
+    // a code that would sit on two supplies is dropped from the second
+    const other = old.products.find((p) => p.name === 'Narcan')!
+    other.barcodeAliases.push('0123456789012')
+    const f2 = keepLinkedBarcodes(createTrainingData(), old)
+    const owners = f2.products.filter((p) => p.barcode === '0123456789012' || p.barcodeAliases.includes('0123456789012'))
+    expect(owners.length).toBe(1)
   })
 })

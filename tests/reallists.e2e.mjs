@@ -235,6 +235,24 @@ const box = await page.getByLabel('Search supplies').boundingBox()
 const head = await page.getByRole('dialog').locator('h2').boundingBox()
 check('Search box floats at the top after scrolling', box.y > head.y && box.y < head.y + 120, `${box.y} vs ${head.y}`)
 
+// Training reset keeps linked barcodes (owner 2026-12-06): link a code to Adenosine, sign out and in again
+await page.evaluate(() => {
+  const k = 'ems-inventory:db:v1'
+  const d = JSON.parse(localStorage.getItem(k))
+  d.products.find((p) => p.name === 'Adenosine').barcodeAliases.push('0399999999993')
+  localStorage.setItem(k, JSON.stringify(d))
+})
+await page.reload()
+await page.locator('main').waitFor()
+await page.getByRole('button', { name: 'Sign out' }).first().click()
+await page.getByLabel('Your name').selectOption({ label: 'Riley Medic — Firefighter / Paramedic' })
+await page.getByLabel('PIN').fill('3333')
+await page.getByRole('button', { name: 'Sign in' }).click()
+await page.locator('main').waitFor()
+await page.waitForTimeout(300)
+s = await db()
+check('Linked vial barcode is still there after signing in again (stock reset)', s.products.find((p) => p.name === 'Adenosine').barcodeAliases.includes('0399999999993') && s.stock.find((x) => x.locationId === 'loc-st2' && s.products.find((p) => p.id === x.productId)?.name === 'Backboard Straps').max !== 6)
+
 check('No JavaScript errors', errors.length === 0, errors.join(' | '))
 await browser.close()
 const failed = results.filter((r) => !r.ok).length
