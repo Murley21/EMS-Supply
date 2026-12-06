@@ -352,3 +352,11 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Kept apart where the list has separate supplies: Epi 1:10,000 / Epi 1:1,000 / Epi 1 mL vials, Zofran injection / Zofran ODT; Dextrose 10% only matches 10% (never D50). Auto-injectors and combination drugs (e.g. lidocaine with epi) don't match.
 - Not possible yet: Oral Glucose and Tetracaine (not in the FDA drug list) — link one by scanning it in Receiving.
 - A check runs over the whole FDA list (10,000+ entries) to make sure no real vial could count as two different supplies.
+
+## Vial 2D codes: real lot + expiration used (2026-12-06) ✅
+- Owner report: scanning a vial in a transfer showed the practice ("DEMO") lots with the wrong expiration.
+- Fixed: the photo reader returns the separator inside some 2D codes as the text "<GS>" — the app now understands it, so lot + expiration are read.
+- A vial with a plain barcode AND a 2D code: the photo reader now prefers the 2D code (it has the lot + date).
+- Transfer lot picker shows "Scan read: Lot … · Exp …". If no vial in the records has that lot (practice lots are made up), it says so; the step-4 vial scan saves the real lot + date.
+- "Read the date on the vial" box (plain barcode, no date) now starts BLANK and shows the record's date as a hint, so a wrong record date can't be saved by just tapping Save.
+- DEMO lots (e.g. MAGN-DEMO-1069) are made-up practice vials; real lots/dates replace them as vials are scanned.

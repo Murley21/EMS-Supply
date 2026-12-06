@@ -1,3 +1,4 @@
+import { parseGs1 } from '../domain/gs1'
 /**
  * Stronger barcode reader (zxing-wasm, MIT, added 2026-12-06 with the owner's OK).
  * The older @zxing/library reader could not read real pharmacy GS1 DataBar barcodes
@@ -31,9 +32,11 @@ export async function readBarcode(image: Blob | ImageData): Promise<string | nul
     tryRotate: true,
     tryInvert: true,
     tryDownscale: true,
-    maxNumberOfSymbols: 1,
+    maxNumberOfSymbols: 4,
     formats: ['DataBar', 'DataBarLimited', 'DataBarExpanded', 'DataMatrix', 'QRCode', 'Code128', 'Code39', 'EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'ITF'],
   })
-  const hit = res.find((r) => r.isValid && r.text)
-  return hit ? hit.text : null
+  // A vial often has a plain barcode (drug only) AND a 2D code (drug + lot + expiration): prefer the 2D one
+  const hits = res.filter((r) => r.isValid && r.text).map((r) => r.text)
+  const rank = (t: string) => { const g = parseGs1(t); return g?.expiration || g?.lot ? 2 : g?.gtin ? 1 : 0 }
+  return hits.sort((a, b) => rank(b) - rank(a))[0] ?? null
 }

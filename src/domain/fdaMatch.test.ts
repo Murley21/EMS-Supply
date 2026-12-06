@@ -51,3 +51,16 @@ describe('any strength of a drug scans as the supply of that name (owner 2026-12
     setNdcLookup(null)
   })
 })
+
+describe('2D vial codes as the photo reader returns them', () => {
+  it('reads lot + expiration when the separator comes back as the text <GS>', async () => {
+    const { parseGs1 } = await import('./gs1')
+    const { ndcFromBarcode } = await import('./ndc')
+    const a = parseGs1('<GS>010036369123456110ABC123<GS>17270600<GS>21SN99')!
+    expect(a).toMatchObject({ gtin: '00363691234561', lot: 'ABC123', expiration: '2027-06-30', serial: 'SN99' })
+    const b = parseGs1('01003636912345611728013110LOT7<GS>21SN1')!
+    expect(b).toMatchObject({ lot: 'LOT7', expiration: '2028-01-31', serial: 'SN1' })
+    expect(ndcFromBarcode('<GS>010036369123456110ABC123')).toBe('6369123456')
+    expect(parseGs1('(01)00363691234561(17)271231(10)X1')).toMatchObject({ lot: 'X1', expiration: '2027-12-31' })
+  })
+})

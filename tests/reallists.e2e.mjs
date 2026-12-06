@@ -235,6 +235,30 @@ const box = await page.getByLabel('Search supplies').boundingBox()
 const head = await page.getByRole('dialog').locator('h2').boundingBox()
 check('Search box floats at the top after scrolling', box.y > head.y && box.y < head.y + 120, `${box.y} vs ${head.y}`)
 
+// Scanning a vial's 2D code in a transfer: the scan's own lot + expiration are shown and saved (not the made-up practice ones)
+await page.keyboard.press('Escape')
+s = await db()
+const drug = s.products.find((p) => p.tracking === 'individual' && p.barcode && s.items.some((i) => i.productId === p.id && i.locationId === 'loc-st2' && i.status === 'in_stock'))
+const gtin = drug.barcode.padStart(14, '0')
+const code2d = `<GS>01${gtin}10REAL42<GS>17290531`
+await page.getByRole('button', { name: 'Scan drugs' }).click()
+await page.getByRole('dialog').getByRole('button', { name: /Type/ }).click()
+await page.getByPlaceholder('Scan or type a barcode…').fill(code2d)
+await page.getByPlaceholder('Scan or type a barcode…').press('Enter')
+await page.getByText('Scan read:').waitFor()
+const sheet = await page.getByRole('dialog').innerText()
+check('2D scan in a transfer shows the lot + expiration the vial says', sheet.includes('REAL42') && sheet.includes('2029') && sheet.includes('made-up lots') && !sheet.includes('same on every vial'), sheet.slice(0, 300))
+await page.getByRole('button', { name: 'Add to transfer' }).click()
+await page.keyboard.press('Escape')
+await page.getByRole('button', { name: /Continue: scan/ }).click()
+await page.getByRole('dialog').getByRole('button', { name: /Type/ }).click()
+await page.getByPlaceholder('Scan or type a barcode…').fill(code2d)
+await page.getByPlaceholder('Scan or type a barcode…').press('Enter')
+await page.waitForTimeout(300)
+const vlist = await page.locator('main').innerText()
+check('Step 4 vial scan saves the real lot and expiration from the 2D code', vlist.includes('REAL42') && /May 31, 2029/.test(vlist), vlist.slice(0, 400))
+await page.goto(url + '#dashboard')
+
 // Training reset keeps linked barcodes (owner 2026-12-06): link a code to Adenosine, sign out and in again
 await page.evaluate(() => {
   const k = 'ems-inventory:db:v1'

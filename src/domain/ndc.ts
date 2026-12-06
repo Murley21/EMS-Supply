@@ -23,7 +23,8 @@ export interface FdaDrug {
 export type NdcLookup = (ndc10: string) => FdaDrug | null
 
 /** The 10-digit NDC (no dashes) inside a drug barcode, or null. */
-export function ndcFromBarcode(code: string): string | null {
+export function ndcFromBarcode(raw: string): string | null {
+  const code = raw.replace(/<GS>/gi, '\x1d')
   const d = code.replace(/^\][A-Za-z]\d/, '').replace(/\(01\)/, '').trim()
   if (!/^\d+$/.test(d)) {
     const m = code.match(/(?:\(01\)|^01|\x1d01)(\d{14})/)

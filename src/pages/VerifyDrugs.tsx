@@ -23,7 +23,7 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
   const db = useDb()
   // The scanner opens by itself and stays open until every vial is scanned (owner request 2026-12-06).
   const [scanOpen, setScanOpen] = useState(true)
-  const [manual, setManual] = useState<{ itemId: ID; lot: string; expiration: string } | null>(null)
+  const [manual, setManual] = useState<{ itemId: ID; lot: string; expiration: string; was: string } | null>(null)
   const items = itemIds.map((id) => db.items.find((x) => x.id === id)!).filter(Boolean)
   const products = [...new Set(items.map((i) => i.productId))]
   const left = items.filter((i) => !checks[i.id]).length
@@ -66,7 +66,7 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
     if (r.gs1?.expiration) return record(pick.id, { lot: r.gs1.lot || pick.lot, expiration: r.gs1.expiration }, tag)
     // Plain barcode: same on every vial and has no date — read it off the vial.
     setScanOpen(false)
-    setManual({ itemId: pick.id, lot: pick.lot, expiration: pick.expiration })
+    setManual({ itemId: pick.id, lot: r.gs1?.lot || pick.lot, expiration: '', was: pick.expiration }) // blank: they read it off the vial (a pre-filled record date got saved by mistake)
   }
 
   // Simulated scans (camera is blocked in the preview): only each drug's plain vial barcode
@@ -132,6 +132,7 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
         {manual && (
           <div className="space-y-3">
             <p className="text-sm text-slate-500">This barcode is the same on every vial and has no date. Enter what's printed on this vial.</p>
+            <p className="text-sm text-slate-500" data-was={manual.was}>The app's record says Exp {fmtDate(manual.was)} — type what the vial actually says.</p>
             <Field label="Expiration date"><input type="date" aria-label="Vial expiration date" className={inputCls} value={manual.expiration} onChange={(e) => setManual({ ...manual, expiration: e.target.value })} /></Field>
             <Field label="Lot"><input aria-label="Vial lot" className={inputCls} value={manual.lot} onChange={(e) => setManual({ ...manual, lot: e.target.value })} /></Field>
           </div>

@@ -41,6 +41,12 @@ M2. Change a number (− / + or type it) → **Save count** → **Yes, save**. T
 M3. Main Inventory and Station 2 also have Manual count (MICUs don't — they use the daily checkoff).
 ### Medication expirations
 E1. Inventory → Main Inventory: Zofran shows one yellow date × 15 (its lot 10 months out is hidden); Epinephrine shows red "EXPIRED … × 5" and a plain date × 15 (~2.5 months out).
+### Scanning a real vial's 2D code in a transfer
+1. Transfer Station 2 → M102, Scan drugs, photograph a vial's square 2D code.
+2. The lot box shows "Scan read: Lot … · Exp …" with the vial's own lot and date. Practice vials have made-up lots, so it says the real ones are saved at step 4.
+3. At step 4 scan the same vial: the list shows the vial's real lot and expiration ("updated from scan").
+4. A plain barcode (no date) asks you to type the date — the box starts empty; the app's record date is shown as a hint only.
+
 ### Expiring Drugs
 1. Inventory → Main Closet: red banner "5 expiring drug vials at Main Closet" → **Expiring Drugs**.
 2. Each vial is its own line, all checked. Uncheck **Select all** → Remove is greyed out. Check 2 vials → **Remove expiring drugs (2)**. 3 remain.

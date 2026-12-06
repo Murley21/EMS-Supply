@@ -53,7 +53,8 @@ function matchAi(s: string, i: number): string | undefined {
 
 /** Returns parsed GS1 data, or null when the input is not a GS1 element string. */
 export function parseGs1(input: string): Gs1Data | null {
-  let s = input.trim()
+  // Some readers write the group separator as the text "<GS>" (zxing-wasm does for codes that use ASCII 29)
+  let s = input.trim().replace(/<GS>/gi, GS)
   // Symbology identifiers sent by scanners: ]d2 (DataMatrix), ]C1 (GS1-128), ]Q3 (QR), ]e0
   s = s.replace(/^\][A-Za-z]\d/, '')
   if (!s) return null

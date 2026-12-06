@@ -41,7 +41,7 @@ async function scanAllVials(pg) {
     if (!c) break
     await btns.nth(i % c).click()
     await pg.waitForTimeout(100)
-    if (await pg.getByRole('button', { name: 'Save vial' }).count()) await pg.getByRole('button', { name: 'Save vial' }).click()
+    if (await pg.getByRole('button', { name: 'Save vial' }).count()) { await pg.getByLabel('Vial expiration date').fill(await pg.locator('[data-was]').getAttribute('data-was')); await pg.getByRole('button', { name: 'Save vial' }).click() }
     const m = await remaining()
     if (m === n) i++
     n = m
@@ -410,6 +410,7 @@ check('Request with drugs opens the vial scanner right away', (await page.getByR
 for (let i = 0; i < 2; i++) {
   await page.getByRole('button', { name: 'Simulate' }).click()
   await page.getByRole('dialog').getByRole('button', { name: /Vial barcode \(no date\): Epinephrine/ }).click()
+  await page.getByLabel('Vial expiration date').fill(await page.locator('[data-was]').getAttribute('data-was'))
   await page.getByRole('button', { name: 'Save vial' }).click()
 }
 await page.getByRole('heading', { name: 'Daily Checkoffs' }).waitFor()

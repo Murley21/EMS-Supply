@@ -40,7 +40,7 @@ async function scanAllVials(pg) {
     if (!c) break
     await btns.nth(i % c).click()
     await pg.waitForTimeout(100)
-    if (await pg.getByRole('button', { name: 'Save vial' }).count()) await pg.getByRole('button', { name: 'Save vial' }).click()
+    if (await pg.getByRole('button', { name: 'Save vial' }).count()) { await pg.getByLabel('Vial expiration date').fill(await pg.locator('[data-was]').getAttribute('data-was')); await pg.getByRole('button', { name: 'Save vial' }).click() }
     const m = await remaining()
     if (m === n) i++
     n = m

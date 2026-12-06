@@ -94,7 +94,7 @@ export default function TransfersPage() {
   const [pickOpen, setPickOpenRaw] = useState(false)
   const [pickQ, setPickQ] = useState('') // search in the supply picker (owner 2026-12-06)
   const setPickOpen = (v: boolean) => { setPickOpenRaw(v); if (v) setPickQ('') }
-  const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean } | null>(null)
+  const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean; scanned?: { lot?: string; expiration?: string; inStock: boolean } } | null>(null)
   const [review, setReview] = useState(false)
   const [verifying, setVerifying] = useState(() => auto && !!fromRequest?.itemIds.length)
   const [checks, setChecks] = useState<Record<ID, VialCheck>>({})
@@ -138,10 +138,13 @@ export default function TransfersPage() {
     }
     if (r.kind === 'individual-product') {
       const groups = lotsAt(db, from, r.product.id, [...itemIds, ...heldItemIds(db, fromRequest?.r.id)])
+      if (!groups.length) return toast(`No ${r.product.name} left at ${fromLoc?.name} (or all of it is already on this transfer).`, 'err')
       const m = matchLot(groups, r.gs1)
-      if (m.notFound) return toast(r.gs1?.lot ? `${r.product.name} lot ${r.gs1.lot} is not at ${fromLoc?.name} (or all of it is already on this transfer).` : `No ${r.product.name} left at ${fromLoc?.name}.`, 'err')
+      // The vial's 2D code says its real lot + expiration. If no vial in the records has that lot (e.g. the
+      // made-up practice lots), still let them pick one: the step-4 vial scan saves the real lot and date.
+      const scanned = r.gs1?.lot || r.gs1?.expiration ? { lot: r.gs1.lot, expiration: r.gs1.expiration, inStock: !m.notFound } : undefined
       setScanOpen(false)
-      setMedSheet({ productId: r.product.id, lotKey: m.group!.key, qty: 1, ambiguous: m.ambiguous })
+      setMedSheet({ productId: r.product.id, lotKey: (m.group ?? groups[0]).key, qty: 1, ambiguous: m.notFound || m.ambiguous, scanned })
       return
     }
     if (r.kind === 'bulk') {
@@ -409,7 +412,13 @@ export default function TransfersPage() {
                 )
               })}
             </div>
-            {medSheet.ambiguous && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">This barcode is the same on every vial, so the earliest-expiring lot is selected. Tap a different lot if the vial says otherwise.</p>}
+            {medSheet.scanned && (
+              <div className="mb-3 rounded-xl bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800">
+                <div>Scan read: {medSheet.scanned.lot && <>Lot <b>{medSheet.scanned.lot}</b></>}{medSheet.scanned.lot && medSheet.scanned.expiration && ' · '}{medSheet.scanned.expiration && <>Exp <b>{fmtDate(medSheet.scanned.expiration)}</b></>}</div>
+                {!medSheet.scanned.inStock && <div className="mt-1 text-amber-700 dark:text-amber-400">No vial in the app's records has this lot (the practice vials have made-up lots). Pick any lot below — when you scan the vials in step 4, the real lot and expiration from the vial replace the record.</div>}
+              </div>
+            )}
+            {medSheet.ambiguous && !medSheet.scanned && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">This barcode is the same on every vial, so the earliest-expiring lot is selected. Tap a different lot if the vial says otherwise.</p>}
             <dl className="mb-3 grid grid-cols-2 gap-y-1 text-sm"><DestParRow toId={to} productId={p.id} adding={medSheet.qty + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === p.id).length} /></dl>
             <div className="mb-1 text-sm font-semibold">How many vials of this lot?</div>
             <QtyStepper value={medSheet.qty} max={g.items.length} onChange={(n) => setMedSheet({ ...medSheet, qty: n })} />
