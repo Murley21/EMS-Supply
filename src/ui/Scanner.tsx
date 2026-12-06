@@ -100,12 +100,29 @@ export function Scanner({
     let cancelled = false
     ;(async () => {
       try {
-        const reader = await loadReader()
-        const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video.current!, (res) => {
-          if (res) emitRef.current(res.getText(), 'camera')
-        })
-        if (cancelled) controls.stop()
-        else stop = () => controls.stop()
+        // Live camera with the strong reader (zxing-wasm): it reads pharmacy DataBar and curved-vial
+        // Data Matrix codes the old reader could not. Tries a frame several times a second until one reads.
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return }
+        const v = video.current!
+        v.srcObject = stream
+        await v.play().catch(() => {})
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+        let timer = 0
+        const tick = async () => {
+          if (cancelled) return
+          if (v.videoWidth) {
+            canvas.width = v.videoWidth
+            canvas.height = v.videoHeight
+            ctx.drawImage(v, 0, 0)
+            const code = await readBarcode(ctx.getImageData(0, 0, canvas.width, canvas.height)).catch(() => null)
+            if (code && !cancelled) emitRef.current(code, 'camera')
+          }
+          if (!cancelled) timer = window.setTimeout(tick, 120)
+        }
+        void tick()
+        stop = () => { window.clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); v.srcObject = null }
       } catch (e) {
         setCamErr(
           (e as Error)?.name === 'NotAllowedError' || (e as Error)?.name === 'SecurityError'
@@ -182,7 +199,7 @@ export function Scanner({
               <div className="pointer-events-none absolute inset-8 rounded-xl border-4 border-white/70" />
             </div>
           )}
-          <p className="text-sm text-slate-500">Point the camera at the barcode. Supports UPC, EAN, Code 128, QR and (GS1) Data Matrix.</p>
+          <p className="text-sm text-slate-500">Point the camera at the barcode and hold steady. On a round vial, turn it so the code faces the camera. Reads drug barcodes (DataBar, Data Matrix), UPC, EAN, Code 128 and QR.</p>
         </div>
       )}
 

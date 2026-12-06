@@ -270,7 +270,7 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
   Claude preview sandbox blocks loading it the normal way. Checked inside a copy of the Claude viewer: works.
 - That vial's barcode holds only the drug code (GTIN), NOT lot or expiration; those are printed as text,
   so they're typed in (or read from a 2D square barcode when the vial/box has one).
-- Unfinished: live camera mode still uses the old reader (camera only works outside the Claude app anyway).
+- Live camera now uses zxing-wasm too (frame every ~120 ms); tested with a fake camera showing the real vial → Zofran.
 - Test fixture: `tests/fixtures/real-vial-databar.jpg` (product label only, no patient info).
 
 ## Real drugs recognized by NDC, FDA drug list (2026-12-06) ✅
