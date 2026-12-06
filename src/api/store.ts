@@ -4,6 +4,8 @@ import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
 import { createTrainingData, TRAINING_DATA_VERSION } from '../domain/training'
 import { makeNdcLookup } from '../domain/ndc'
+import * as narc from '../domain/narcotics'
+import { pinHash } from '../domain/pin'
 import { setNdcLookup } from '../domain/scan'
 import { can, type Permission } from '../domain/permissions'
 import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_FDA_KEYS, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
@@ -133,6 +135,14 @@ function upgrade(s: DbState): DbState {
   for (const r of s.replenishments ?? []) if (r.sourceLocationId === undefined) r.sourceLocationId = 'loc-main'
   s.checkoffs ??= []
   s.replenishments ??= []
+  // Narcotics demo (2026-12-06): demo people with PINs + fictional safes and vials
+  const fresh = createSeed()
+  for (const e of fresh.employees) {
+    const have = s.employees.find((x) => x.id === e.id)
+    if (!have) s.employees.push(e)
+    else if (!have.pinHash && e.pinHash) have.pinHash = e.pinHash
+  }
+  s.narcotics ??= fresh.narcotics
   return schedule.syncOpenRestocks(s)
 }
 
@@ -163,7 +173,7 @@ function run(fn: (s: DbState) => DbState): string | null {
     commit(fn(state!))
     return null
   } catch (e) {
-    if (e instanceof ops.OpError) return e.message
+    if (e instanceof ops.OpError || e instanceof narc.NarcError) return e.message
     console.error(e)
     return 'Something went wrong. Nothing was changed.'
   }
@@ -179,6 +189,14 @@ export const api = {
       /* ignore */
     }
     emit()
+  },
+  /** Sign in with your name + PIN (DEMO PINs). Returns an error message, or null. */
+  signIn(id: ID, pin: string): string | null {
+    const e = state!.employees.find((x) => x.id === id && x.active)
+    if (!e) return 'Pick your name.'
+    if (!e.pinHash || e.pinHash !== pinHash(e.id, pin.trim())) return 'Wrong PIN.'
+    api.signInAs(id)
+    return null
   },
   signInAs(id: ID) {
     // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
@@ -218,5 +236,12 @@ export const api = {
     return err
   },
   requestRestockNow: (locationId: ID) => run((s) => schedule.requestRestockNow(s, userId, locationId)),
+  // Narcotics — DEMO / TESTING ONLY. The signed-in person is always the one giving / moving / receiving.
+  narcMedicTransfer: (inp: { requestId: ID; pin: string; receiving: narc.Signer; vialIds: ID[] }) =>
+    run((s) => narc.medicTransfer(s, { requestId: inp.requestId, giving: { employeeId: userId, pin: inp.pin }, receiving: inp.receiving, vialIds: inp.vialIds })),
+  narcSafeTransfer: (inp: { requestId: ID; pin: string; witness: narc.Signer; fromSafeId: ID; toSafeId: ID; vialIds: ID[] }) =>
+    run((s) => narc.safeTransfer(s, { ...inp, moving: { employeeId: userId, pin: inp.pin } })),
+  narcReceive: (inp: { requestId: ID; pin: string; witness: narc.Signer; drugId: ID; lot: string; expiration: string; count: number }) =>
+    run((s) => narc.receiveVials(s, { ...inp, receiving: { employeeId: userId, pin: inp.pin } })),
   saveEquipmentChecks: (locationId: ID, names: string[]) => run((s) => ops.saveEquipmentChecks(s, userId, locationId, names)),
 }

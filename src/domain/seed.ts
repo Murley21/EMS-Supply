@@ -1,5 +1,7 @@
 import type { CheckMode, DbState, Item, Location, Product, Stock } from './types'
 import { addDays, newItemUid, todayLocal } from './util'
+import { createNarcoticsSeed } from './narcotics'
+import { DEMO_PINS, pinHash } from './pin'
 
 // FICTIONAL demonstration data only. Lot numbers, dates and people are made up.
 /** Fictional manufacturer barcodes (prefix 2 = in-house numbers, never a real product). */
@@ -166,9 +168,12 @@ export function createSeed(today = todayLocal()): DbState {
       { id: 'emp-supply', departmentId: DEPT, name: 'Sam Supply', role: 'supply_manager', active: true },
       { id: 'emp-sup', departmentId: DEPT, name: 'Pat Supervisor', role: 'supervisor', active: true },
       { id: 'emp-medic', departmentId: DEPT, name: 'Riley Medic', role: 'paramedic', active: true },
+      { id: 'emp-medic2', departmentId: DEPT, name: 'Morgan Medic', role: 'paramedic', active: true },
+      { id: 'emp-medic3', departmentId: DEPT, name: 'Drew Medic', role: 'paramedic', active: true },
       { id: 'emp-emt', departmentId: DEPT, name: 'Jordan EMT', role: 'emt', active: true },
       { id: 'emp-audit', departmentId: DEPT, name: 'Avery Auditor', role: 'auditor', active: true },
-    ],
+    ].map((e) => (DEMO_PINS[e.id] ? { ...e, pinHash: pinHash(e.id, DEMO_PINS[e.id]) } : e)) as DbState['employees'],
+    narcotics: createNarcoticsSeed(today),
     locations,
     sections: [],
     products,

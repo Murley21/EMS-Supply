@@ -15,10 +15,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
 - Never deploy publicly, buy services, or invent integrations (e.g. Bound Tree API)
   without the owner's explicit authorization / verified documentation.
 - Owner decisions: medications are scanned with the MANUFACTURER barcode (no internal
-  label required; user confirms lot, `lotsAt`/`matchLot` in queries.ts) — narcotics will
-  need individual vial tracking, discuss first; expired meds may be transferred (red warning only); Main Closet is a
-  restricted stockroom (only supply managers/admins transfer out); login = role drop-down
-  (Administrator / FTO / Firefighter-Paramedic, `pages/Login.tsx`), real accounts later;
+  label required; user confirms lot, `lotsAt`/`matchLot` in queries.ts) — narcotics are separate (see Narcotics below); expired meds may be transferred (red warning only); Main Closet is a
+  restricted stockroom (only supply managers/admins transfer out); login = pick your NAME + 4-digit PIN
+  (fictional people, demo PINs shown on the sign-in screen: `pages/Login.tsx`, `domain/pin.ts` DEMO_PINS — Alex Admin 1111, Pat Supervisor/FTO 2222,
+  Riley Medic 3333, Morgan Medic 4444, Drew Medic 5555), real accounts later;
   Firefighter / Paramedics request through daily checkoffs and may transfer ONLY station closet → MICU
   to fill those requests (`inventory.fill_unit`, `canTransferFrom(s, emp, from, to)`; they can Mark filled a MICU
   request after its transfer, never Cancel, never touch station→Main restocks); medics don't even SEE closet↔closet requests/transfers
@@ -61,7 +61,15 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Inventory → Supply requests lists ONLY closet requests (station ↔ Main); medics get no tabs there. Never list a request in both places. Tabs are the prominent control (big, active = solid red);
   secondary actions like "Transfer supplies" are small ghost buttons under them.
 - TRAINING MODE (temporary): `api.signInAs` replaces all data with `createTrainingData()` on every
-  sign-in (no checkoffs done — every MICU "Not done today"; M101 carries 1 expired Zofran for practice; bump `TRAINING_DATA_VERSION` when training data changes so saved old training data is replaced on next open; stations partly stocked; station restock requests open) — remove when real logins arrive. E2E tests switch roles via localStorage + reload instead.
+  sign-in with name + PIN (no checkoffs done — every MICU "Not done today"; M101 carries 1 expired Zofran for practice; bump `TRAINING_DATA_VERSION` when training data changes so saved old training data is replaced on next open; stations partly stocked; station restock requests open) — remove when real logins arrive. E2E tests switch roles via localStorage + reload instead.
+- NARCOTICS (owner 2026-12-06) — DEMO / TESTING ONLY until regulatory, security and departmental reviews (amber banner on every screen).
+  `domain/narcotics.ts` (own data `s.narcotics`, own error `NarcError`), `pages/Narcotics.tsx` (`#narcotics`, `#narc-give`, `#narc-move`, `#narc-add`, `#narc-safe-<id>`).
+  Safes: Main, Station 1, Station 2, M101, M102 (M103 has none). Every vial has an app-printed numbered label (N-00001, QR; `LabelSheet` prints).
+  Vials in a MICU safe are signed out to one person (`custodianId`); station / Main safe vials to no one. Vials are SCANNED, never picked from a list.
+  Every change needs two people, each typing their own PIN on the same phone (owner dropped Face ID for now): medic→medic = giving + receiving
+  (custody only, same safe); safe→safe = mover + witness (into a MICU safe the mover holds them; only the holder or Admin/FTO moves someone's vials);
+  add vials to Main Safe = Administrator + witness. History (`events`) is append-only. Phase 1 = custody + transfers only (no administer/waste yet).
+  Two-phone sign-off (each on their own phone) and real Face ID need the online database (Supabase) — later, with the owner's OK.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
 

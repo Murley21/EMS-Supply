@@ -15,3 +15,10 @@ input, select, textarea { font-size: 16px; }
 /* grid/flex children may shrink so long names truncate instead of widening the page on phones */
 .grid > *, .flex > * { min-width: 0; }
 body { overflow-x: clip; }
+
+/* Narcotics vial labels: print only the label sheet */
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; left: 0; top: 0; width: 100%; }
+}

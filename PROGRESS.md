@@ -1,6 +1,6 @@
 # Progress — EMS-Supply
 
-_Last updated: 2026-12-05_
+_Last updated: 2026-12-06_
 
 ## Private preview
 https://claude.ai/artifact/EvU6XBUJEaEhzpGKiV1Sm6 — private Claude artifact (only the
@@ -292,3 +292,14 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
   branch (built app only): https://murley21.github.io/EMS-Supply/ . Switching the repo back to private turns it off.
 - `gh-pages` is updated by hand after each build (copy dist/index.html, force-push the branch).
 - On a normal web page the scanner ALWAYS opens on the live camera (`camFirst`; not remembered), inside the Claude app it remembers the last tab; automated tests (navigator.webdriver) keep the typed/simulated tabs.
+
+## Narcotics — custody + transfers, DEMO / TESTING ONLY (2026-12-06) ✅
+- **Individual logins:** pick your name + 4-digit PIN (fictional people; demo PINs on the sign-in screen). Not real security.
+- Safes: Main, Station 1, Station 2, M101, M102. Fictional vials with app-printed numbered labels (N-00001, QR) — print from a safe or after adding vials.
+- Vials in a MICU safe are signed out to one person; station / Main safe vials to no one.
+- **Medic → medic:** scan your vials, pick the receiver, both type their PIN on the same phone. Vials stay in the safe, now signed out to the receiver.
+- **Safe → safe:** scan vials, a witness signs with their PIN. Into a MICU safe the person moving holds them. Only the holder (or Admin/FTO) can move someone's vials.
+- **Add vials to Main Safe:** Administrator + witness.
+- **History:** every change with both signers; never edited or deleted.
+- ⚠️ Not built yet: two-phone sign-off and Face ID (need the online database, Supabase — owner's OK first), administering / wasting, shift counts, discrepancy reports.
+- Restricted to demonstration and testing until regulatory, security and departmental reviews are done.

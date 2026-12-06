@@ -16,6 +16,8 @@ export interface Employee {
   name: string
   role: Role
   active: boolean
+  /** DEMO sign-in PIN (hashed with pinHash in pin.ts). */
+  pinHash?: string
 }
 
 export type LocationKind = 'closet' | 'ambulance'
@@ -202,6 +204,8 @@ export interface DbState {
   replenishments: Replenishment[]
   /** Scheduled restock of station closets from Main Inventory (see domain/schedule.ts). */
   restock?: import('./schedule').RestockSettings
+  /** Narcotics module — DEMO / TESTING ONLY (see domain/narcotics.ts). */
+  narcotics?: NarcState
   /** One-time data updates already applied to this saved data (see store.ts upgrade()). */
   migrations?: string[]
 }
@@ -213,4 +217,64 @@ export const ROLE_LABELS: Record<Role, string> = {
   paramedic: 'Firefighter / Paramedic',
   emt: 'EMT',
   auditor: 'Read-only auditor',
+}
+
+// ---------------------------------------------------------------- narcotics (DEMO / TESTING ONLY)
+
+/** A locked narcotics safe: Main Safe, Station 1 Safe, Station 2 Safe, M101 Safe, M102 Safe. */
+export interface NarcSafe {
+  id: ID
+  name: string
+  locationId: ID
+  /** On a MICU: every vial in it is signed out to one person. Station / Main safes: no person. */
+  onUnit: boolean
+}
+
+export interface NarcDrug {
+  id: ID
+  name: string
+}
+
+/** One vial, identified by the numbered label the app prints (e.g. N-00012). */
+export interface NarcVial {
+  id: ID
+  label: string
+  drugId: ID
+  lot: string
+  expiration: string
+  safeId: ID
+  /** Person the vial is signed out to (MICU safes), or null (in a station / Main safe). */
+  custodianId: ID | null
+  status: 'active'
+}
+
+export type NarcEventType = 'start' | 'receive' | 'medic_transfer' | 'safe_transfer'
+
+export interface NarcSignature {
+  employeeId: ID
+  as: 'giving' | 'receiving' | 'moving' | 'witness'
+  at: string
+}
+
+/** A history entry. Never edited or deleted. */
+export interface NarcEvent {
+  id: ID
+  requestId: ID
+  at: string
+  type: NarcEventType
+  vialIds: ID[]
+  fromSafeId: ID | null
+  toSafeId: ID | null
+  fromPersonId: ID | null
+  toPersonId: ID | null
+  signatures: NarcSignature[]
+  note: string
+}
+
+export interface NarcState {
+  safes: NarcSafe[]
+  drugs: NarcDrug[]
+  vials: NarcVial[]
+  events: NarcEvent[]
+  nextLabel: number
 }

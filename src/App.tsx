@@ -17,7 +17,8 @@ import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
 import ManualCount from './pages/ManualCount'
 import UnitsPage from './pages/Units'
-import LoginScreen, { LOGIN_OPTIONS } from './pages/Login'
+import LoginScreen from './pages/Login'
+import NarcoticsPage from './pages/Narcotics'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean; sub?: boolean }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: 'home' },
@@ -26,7 +27,7 @@ export const NAV: { route: string; label: string; icon: string; soon?: boolean; 
   { route: 'checkoffs', label: 'Daily Checkoffs', icon: 'clipboard' },
   { route: 'expirations', label: 'Expirations', icon: 'clock' },
   { route: 'purchasing', label: 'Purchasing', icon: 'cart', soon: true },
-  { route: 'narcotics', label: 'Narcotics', icon: 'lock', soon: true },
+  { route: 'narcotics', label: 'Narcotics', icon: 'lock' },
   { route: 'reports', label: 'Reports', icon: 'chart' },
   { route: 'admin', label: 'Administration', icon: 'gear' },
 ]
@@ -57,6 +58,7 @@ function Page({ route }: { route: string }) {
   if (route.startsWith('loc-') || route.startsWith('layout-')) return <LocationPage route={route} />
   if (route.startsWith('count-')) return <ManualCount locationId={route.slice(6)} />
   if (route.startsWith('inv-')) return <LocationInventory locationId={route.slice(4)} />
+  if (route === 'narcotics' || route.startsWith('narc-')) return <NarcoticsPage route={route} />
   if (route === 'checkoffs' || route.startsWith('checkoff-')) return <CheckoffsPage route={route} />
   switch (route) {
     case 'inventory':
@@ -76,7 +78,6 @@ function Page({ route }: { route: string }) {
     case 'receiving':
       return <ReceivingPage />
     case 'purchasing':
-    case 'narcotics':
       return <Placeholder route={route} />
     default:
       return <Dashboard />
@@ -91,7 +92,7 @@ export default function App() {
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' ? 'admin' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
 
   const navList = (onClick?: () => void) => (
     <>
@@ -117,7 +118,7 @@ export default function App() {
     <div className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
       <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500"><Icon name="user" className="size-3.5" /> Signed in as</span>
       <div className="mt-0.5 flex items-center justify-between gap-2">
-        <span className="font-semibold">{LOGIN_OPTIONS.find((o) => o.employeeId === me.id)?.label ?? ROLE_LABELS[me.role]}</span>
+        <span className="min-w-0"><span className="block truncate font-semibold">{me.name}</span><span className="block text-xs text-slate-500">{ROLE_LABELS[me.role]}</span></span>
         <button onClick={() => { setMenu(false); api.signOut() }} className="rounded-lg px-2 py-1 text-sm font-semibold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950">Sign out</button>
       </div>
     </div>
