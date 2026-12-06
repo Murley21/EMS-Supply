@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useDb } from '../api/store'
 import { onHand, activeLocations } from '../domain/queries'
 import { resolveScan, type ScanResult } from '../domain/scan'
+import { describeDrug } from '../domain/ndc'
 import { daysUntil, fmtDate } from '../domain/util'
 import { go } from '../router'
 import { Badge, Button, Modal } from '../ui/kit'
@@ -32,7 +33,8 @@ function ResultView({ r, source, close }: { r: ScanResult; source: ScanSource; c
         {src}
         <p>No product, bin or medication unit uses <code className="font-bold">{r.code}</code>.</p>
         {r.gs1 && <p className="text-sm text-slate-500">GS1 data found: GTIN {r.gs1.gtin ?? '—'}, lot {r.gs1.lot ?? '—'}, exp {r.gs1.expiration ? fmtDate(r.gs1.expiration) : '—'}, serial {r.gs1.serial ?? '—'}</p>}
-        <p className="text-sm text-slate-500">To use it, open a product in Inventory and press Assign Barcode.</p>
+        {r.fda && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-950 ring-1 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-100 dark:ring-sky-900"><b>FDA drug list:</b> {describeDrug(r.fda)}</p>}
+        <p className="text-sm text-slate-500">To use it, scan it in Receiving and pick the matching product.</p>
       </div>
     )
   if (r.kind === 'item') {
@@ -57,6 +59,7 @@ function ResultView({ r, source, close }: { r: ScanResult; source: ScanSource; c
     <div className="space-y-3">
       {src}
       <div className="text-xl font-bold">{p.name}</div>
+      {r.kind === 'individual-product' && r.fda && <p className="text-sm text-sky-800 dark:text-sky-300">Recognized from the FDA drug list: {describeDrug(r.fda)}</p>}
       {r.kind === 'individual-product' && <p className="text-sm text-amber-700 dark:text-amber-400">Manufacturer barcode for this medication. When you transfer or check it, you'll confirm the lot.</p>}
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {activeLocations(db).map((l) => (

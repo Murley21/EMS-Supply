@@ -463,8 +463,8 @@ check('Pull on the Zofran line removes the expired Zofran from M101', !s.items.s
   await page.getByRole('button', { name: 'Scan incoming item' }).click()
   await page.getByRole('button', { name: 'Photo' }).click()
   await page.getByLabel('Choose a saved photo').setInputFiles(path.resolve('tests/fixtures/real-vial-databar.jpg'))
-  await page.getByText('No product uses 10360505613004 yet.').waitFor({ timeout: 15000 })
-  check('Real vial photo (GS1 DataBar) is read: 10360505613004', true)
+  await page.getByText('Register units: Zofran').waitFor({ timeout: 15000 })
+  check('Real Apotex ondansetron vial photo is recognized as Zofran via the FDA drug list', (await page.getByText(/Recognized from the FDA drug list: Ondansetron/).count()) >= 1)
   await page.keyboard.press('Escape')
 }
 

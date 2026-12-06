@@ -272,3 +272,17 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
   so they're typed in (or read from a 2D square barcode when the vial/box has one).
 - Unfinished: live camera mode still uses the old reader (camera only works outside the Claude app anyway).
 - Test fixture: `tests/fixtures/real-vial-databar.jpg` (product label only, no patient info).
+
+## Real drugs recognized by NDC, FDA drug list (2026-12-06) ✅
+- Drug barcodes carry the NDC (e.g. (01)10360505613004 → NDC 60505-6130-0). The app now carries the
+  EMS drugs from the FDA's public NDC directory (public domain; ~10,300 package codes, ~2 MB, works offline;
+  `src/data/ems-ndc.json`, rebuilt with `scripts/build-ems-ndc.py`, FDA data dated 2026-12-04).
+- A scanned drug is recognized as a product when its ingredient + concentration + container size EXACTLY
+  match the product's `fdaKey`, from any manufacturer (19 ondansetron 2 mg/mL 2 mL vials from 11 makers = Zofran).
+  Never by ingredient alone, so epinephrine 1 mg/mL can't be mistaken for 0.1 mg/mL.
+- Unknown drug barcodes show what the FDA list says plus a "Suggested" product; linking the first real vial
+  sets that product's `fdaKey`. Demo Zofran / Epi have keys built in (`DEMO_FDA_KEYS`), so they survive sign-in resets.
+- The owner's real Apotex ondansetron vial photo is recognized as Zofran (unit + e2e tests; checked in the Claude viewer).
+- FDA says its data are unvalidated: the app shows it as information to check against the label.
+- Needed network access to download.open.fda.gov / api.fda.gov (new personal "EMS-Supply" cloud environment, owner-approved).
+- Unfinished: refreshing the FDA list is manual (run the script); new drugs not in the EMS list aren't recognized.

@@ -3,8 +3,10 @@ import * as ops from '../domain/ops'
 import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
 import { createTrainingData, TRAINING_DATA_VERSION } from '../domain/training'
+import { makeNdcLookup } from '../domain/ndc'
+import { setNdcLookup } from '../domain/scan'
 import { can, type Permission } from '../domain/permissions'
-import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
+import { applyDemoPar, applyDemoStationPar, createSeed, DEMO_FDA_KEYS, DEMO_MED_BARCODES, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode, SCHEMA_VERSION } from '../domain/seed'
 import type { CheckMode, DbState, Employee, ID, Location, Product } from '../domain/types'
 import { newId } from '../domain/util'
 import { LocalStorageBackend, type Backend } from './backend'
@@ -44,6 +46,8 @@ export async function initStore(b?: Backend) {
     state = upgrade(remote)
     emit()
   })
+  // FDA drug list (EMS drugs, ~2 MB) for recognizing real vials: loaded in the background.
+  void import('../data/ems-ndc.json?raw').then((m) => { setNdcLookup(makeNdcLookup(JSON.parse(m.default).packages)); emit() }).catch(() => {})
   runDueSchedules()
   setInterval(runDueSchedules, 60_000) // prototype: schedules run while the app is open (server job later)
   try {
@@ -100,6 +104,10 @@ function upgrade(s: DbState): DbState {
   for (const [pid, code] of Object.entries(DEMO_MED_BARCODES)) {
     const p = s.products.find((x) => x.id === pid)
     if (p && !p.barcode && !s.products.some((x) => x.barcode === code || x.barcodeAliases.includes(code))) p.barcode = code
+  }
+  for (const [pid, key] of Object.entries(DEMO_FDA_KEYS)) {
+    const p = s.products.find((x) => x.id === pid)
+    if (p && !p.fdaKey) p.fdaKey = key // recognize real vials of the demo drugs (2026-12-06)
   }
   s.migrations ??= []
   if (!s.migrations.includes('demo-micu-par-5')) {

@@ -601,3 +601,40 @@ describe('Pull expired drugs', () => {
     expect(() => pullExpired(t, { requestId: 'pull-6', employeeId: MEDIC, locationId: 'loc-main', itemIds: [] })).toThrow(/at least one/)
   })
 })
+
+describe('Recognizing real drugs by NDC (FDA list)', async () => {
+  const fs = await import('node:fs')
+  const { makeNdcLookup, ndcFromBarcode, drugKey, perMl, containerOf } = await import('./ndc')
+  const { setNdcLookup } = await import('./scan')
+  const packages = JSON.parse(fs.readFileSync('src/data/ems-ndc.json', 'utf8')).packages
+  it('reads the NDC inside drug barcodes', () => {
+    expect(ndcFromBarcode('(01)10360505613004')).toBe('6050561300') // owner's real vial (GS1 DataBar)
+    expect(ndcFromBarcode('10360505613004')).toBe('6050561300')
+    expect(ndcFromBarcode('360505613004')).toBe('6050561300') // UPC-A
+    expect(ndcFromBarcode('200000001018')).toBe(null) // demo barcode is not a drug code
+  })
+  it('normalizes strength and container', () => {
+    expect(perMl('1 mg/10 mL')).toBe('0.1mg/ml')
+    expect(perMl('.1 mg/mL')).toBe('0.1mg/ml')
+    expect(perMl('1 mg/mL')).toBe('1mg/ml')
+    expect(containerOf('2 mL in 1 VIAL, SINGLE-USE')).toBe('2ml vial')
+    expect(containerOf('10 mL in 1 SYRINGE')).toBe('10ml syringe')
+  })
+  it("recognizes the owner's Apotex ondansetron vial as the demo Zofran, and never confuses epi strengths", () => {
+    setNdcLookup(makeNdcLookup(packages))
+    const s = createTrainingData()
+    const r = resolveScan(s, '(01)10360505613004', 'loc-st1')
+    expect(r.kind).toBe('individual-product')
+    expect(r.kind === 'individual-product' && r.product.id).toBe('prod-zofran')
+    // every epinephrine package in the list: only 0.1 mg/mL 10 mL syringes may match the demo epi
+    const lookup = makeNdcLookup(packages)
+    for (const ndc of Object.keys(packages)) {
+      const d = lookup(ndc)!
+      if (!/epinephrine/i.test(d.generic)) continue
+      const key = drugKey(d)
+      if (key === 'epinephrine 0.1mg/ml | 10ml syringe') expect(d.ingredients.length).toBe(1)
+      if (/^epinephrine 1mg\/ml/.test(key)) expect(key).not.toBe('epinephrine 0.1mg/ml | 10ml syringe')
+    }
+    setNdcLookup(null)
+  })
+})

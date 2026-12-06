@@ -1,11 +1,23 @@
 import { parseGs1, sameBarcode, type Gs1Data } from './gs1'
+import { drugKey, ndcFromBarcode, type FdaDrug, type NdcLookup } from './ndc'
 import type { DbState, ID, Item, Product, Stock } from './types'
 
 export type ScanResult =
   | { kind: 'item'; item: Item; product: Product }
   | { kind: 'bulk'; product: Product; stock?: Stock }
-  | { kind: 'individual-product'; product: Product; gs1: Gs1Data | null }
-  | { kind: 'unknown'; code: string; gs1: Gs1Data | null }
+  | { kind: 'individual-product'; product: Product; gs1: Gs1Data | null; fda?: FdaDrug }
+  | { kind: 'unknown'; code: string; gs1: Gs1Data | null; fda?: FdaDrug | null }
+
+// The FDA drug table is big, so the app loads it in the background and registers it here.
+let ndcLookup: NdcLookup | null = null
+export function setNdcLookup(fn: NdcLookup | null) { ndcLookup = fn }
+
+/** What the FDA list says a drug barcode is (null if not a drug code, not an EMS drug, or the list isn't loaded yet). */
+export function fdaDrugFor(code: string, gs1?: Gs1Data | null): FdaDrug | null {
+  if (!ndcLookup) return null
+  const ndc = ndcFromBarcode(gs1?.gtin ?? code) ?? ndcFromBarcode(code)
+  return ndc ? ndcLookup(ndc) : null
+}
 
 /** Internal medication QR labels encode just the unit id, e.g. "MED-7F3K2Q". */
 export function itemUidFromCode(code: string): string | null {
@@ -47,7 +59,19 @@ export function resolveScan(s: DbState, raw: string, locationId?: ID): ScanResul
     (p) => !p.archived && [p.barcode, ...p.barcodeAliases].some((b) => b && (sameBarcode(b, code) || (gs1?.gtin && sameBarcode(b, gs1.gtin)))),
   )
   if (product) return productResult(s, product, gs1, locationId)
-  return { kind: 'unknown', code, gs1 }
+
+  // Not linked yet: ask the FDA list. Same ingredient + concentration + container as exactly ONE
+  // product = that product (e.g. another maker's ondansetron 2 mg/mL, 2 mL vial = our Zofran).
+  const fda = fdaDrugFor(code, gs1)
+  if (fda) {
+    const key = drugKey(fda)
+    const same = s.products.filter((p) => !p.archived && p.fdaKey === key)
+    if (same.length === 1) {
+      const r = productResult(s, same[0], gs1, locationId)
+      return r.kind === 'individual-product' ? { ...r, fda } : r
+    }
+  }
+  return { kind: 'unknown', code, gs1, fda }
 }
 
 function productMatches(s: DbState, productId: ID, gtin: string) {

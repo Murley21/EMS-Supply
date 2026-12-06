@@ -3,6 +3,7 @@ import { api, useCan, useDb } from '../api/store'
 import type { Gs1Data } from '../domain/gs1'
 import { activeLocations, locationById, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
+import { describeDrug, drugKey, type FdaDrug } from '../domain/ndc'
 import type { ID, Item, Product } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
 import { go } from '../router'
@@ -24,7 +25,7 @@ interface Batch {
 type Sheet =
   | { kind: 'bulk'; productId: ID; qty: number }
   | { kind: 'units'; productId: ID; count: number; lot: string; expiration: string; serial: string; mfr: string; fromBarcode: boolean }
-  | { kind: 'unknown'; code: string; gs1: Gs1Data | null }
+  | { kind: 'unknown'; code: string; gs1: Gs1Data | null; fda: FdaDrug | null }
 
 let keyN = 0
 
@@ -64,7 +65,7 @@ export default function ReceivingPage() {
       addBatch({ productId: p.id, count: 1, lot, expiration, serial, manufacturerBarcode: raw })
       return toast(`Added 1 × ${p.name} · Lot ${lot} · Exp ${fmtDate(expiration)} · SN ${serial}`)
     }
-    setSheet({ kind: 'units', productId: p.id, count: serial ? 1 : 1, lot, expiration, serial, mfr: serial ? raw : '', fromBarcode: !!gs1 })
+    setSheet({ kind: 'units', productId: p.id, count: serial ? 1 : 1, lot, expiration, serial, mfr: serial ? raw : '', fromBarcode: !!(gs1?.lot || gs1?.expiration) })
   }
 
   const addBatch = (b: Omit<Batch, 'key'>) => {
@@ -77,12 +78,17 @@ export default function ReceivingPage() {
     setScanOpen(false)
     if (r.kind === 'item') return toast(`${r.item.uid} is already registered (${r.product.name}).`, 'err')
     if (r.kind === 'bulk') return openFor(r.product, null, code)
-    if (r.kind === 'individual-product') return openFor(r.product, r.gs1, code)
-    setSheet({ kind: 'unknown', code: r.gs1?.gtin ?? code, gs1: r.gs1 })
+    if (r.kind === 'individual-product') {
+      if (r.fda) toast(`Recognized from the FDA drug list: ${describeDrug(r.fda)}`)
+      return openFor(r.product, r.gs1, code)
+    }
+    setSheet({ kind: 'unknown', code: r.gs1?.gtin ?? code, gs1: r.gs1, fda: r.fda ?? null })
   }
 
-  const assignUnknown = (p: Product, code: string, gs1: Gs1Data | null) => {
-    const next = p.barcode ? { ...p, barcodeAliases: [...p.barcodeAliases, code] } : { ...p, barcode: code }
+  const assignUnknown = (p: Product, code: string, gs1: Gs1Data | null, fda: FdaDrug | null) => {
+    const linked = p.barcode ? { ...p, barcodeAliases: [...p.barcodeAliases, code] } : { ...p, barcode: code }
+    // First real drug linked to this product: remember its FDA identity, so other makers' identical vials are recognized too.
+    const next = fda && !p.fdaKey ? { ...linked, fdaKey: drugKey(fda) } : linked
     if (!done(api.saveProduct(next), `Barcode ${code} saved to ${p.name}`)) return
     setSheet(null)
     openFor({ ...p, ...next }, gs1, gs1?.raw ?? code)
@@ -239,7 +245,7 @@ function gs1Samples(products: Product[]) {
 
 function SheetView({ sheet, setSheet, canCatalog, assignUnknown, onAddBulk, onAddUnits, existingBulk }: {
   sheet: Sheet; setSheet: (s: Sheet | null) => void; canCatalog: boolean; existingBulk: Record<ID, number>
-  assignUnknown: (p: Product, code: string, gs1: Gs1Data | null) => void
+  assignUnknown: (p: Product, code: string, gs1: Gs1Data | null, fda: FdaDrug | null) => void
   onAddBulk: (pid: ID, qty: number, replace: boolean) => void
   onAddUnits: (b: Omit<Batch, 'key'>) => void
 }) {
@@ -249,9 +255,19 @@ function SheetView({ sheet, setSheet, canCatalog, assignUnknown, onAddBulk, onAd
     <Modal open onClose={close} title="Unknown barcode">
       <p className="mb-1">No product uses <code className="font-bold">{sheet.code}</code> yet.</p>
       {sheet.gs1 && <p className="mb-3 text-sm text-slate-500">Read from barcode: lot {sheet.gs1.lot ?? '—'}, exp {sheet.gs1.expiration ? fmtDate(sheet.gs1.expiration) : '—'}, serial {sheet.gs1.serial ?? '—'}</p>}
+      {sheet.fda && (
+        <div className="mb-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-950 ring-1 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-100 dark:ring-sky-900">
+          <b>FDA drug list:</b> {describeDrug(sheet.fda)}
+          <span className="mt-1 block text-xs opacity-80">From the FDA's public drug list. Check it against the label.</span>
+        </div>
+      )}
       {canCatalog ? <>
         <p className="mb-2 font-semibold">Which product is it? The barcode will be saved to that product.</p>
-        <div className="space-y-2">{db.products.filter((p) => !p.archived).map((p) => <Button key={p.id} className="w-full justify-start" onClick={() => assignUnknown(p, sheet.code, sheet.gs1)}>{p.name}</Button>)}</div>
+        <div className="space-y-2">{suggestFor(db.products.filter((p) => !p.archived), sheet.fda).map(({ p, suggested, other }) => (
+          <Button key={p.id} className="w-full justify-start text-left" onClick={() => assignUnknown(p, sheet.code, sheet.gs1, sheet.fda)}>
+            <span>{p.name}{suggested && <Badge tone="green" className="ml-2">Suggested</Badge>}{other && <span className="block text-xs font-normal text-amber-700 dark:text-amber-300">Different strength or vial size than this product</span>}</span>
+          </Button>
+        ))}</div>
         <p className="mt-3 text-sm text-slate-500">Brand-new product? Create it first in Inventory → New product.</p>
       </> : <p className="text-slate-500">Ask a supply manager to add this barcode to a product.</p>}
     </Modal>
@@ -274,6 +290,7 @@ function SheetView({ sheet, setSheet, canCatalog, assignUnknown, onAddBulk, onAd
     <Modal open onClose={close} title={`Register units: ${p.name}`} footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" size="lg" disabled={!valid} onClick={() => onAddUnits({ productId: p.id, count: s.count, lot: s.lot.trim(), expiration: s.expiration, serial: s.serial.trim(), manufacturerBarcode: s.mfr })}>Add {s.count} unit{s.count === 1 ? '' : 's'}</Button></>}>
       <div className="space-y-4">
         {s.fromBarcode && <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Filled in from the barcode. Check against the package.</div>}
+        {!s.fromBarcode && <div className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">This barcode has no lot or expiration in it. Type them from the label.</div>}
         <div className="grid grid-cols-2 gap-3">
           <Field label={`Lot number${p.trackLot ? '' : ' (optional)'}`}><input className={inputCls} value={s.lot} onChange={(e) => setSheet({ ...s, lot: e.target.value.toUpperCase() })} autoCapitalize="characters" /></Field>
           <Field label={`Expiration${p.trackExpiration ? '' : ' (optional)'}`}><input type="date" className={inputCls} value={s.expiration} onChange={(e) => setSheet({ ...s, expiration: e.target.value })} /></Field>
@@ -305,4 +322,16 @@ function Labels({ units }: { units: Item[] }) {
       ))}
     </div>
   )
+}
+
+/** Products ordered for linking a scanned drug: same ingredient first ("Suggested"); flags a strength / size mismatch. */
+function suggestFor(products: Product[], fda: FdaDrug | null) {
+  if (!fda) return products.map((p) => ({ p, suggested: false, other: false }))
+  const word = fda.generic.trim().split(/\s+/)[0].toLowerCase()
+  const key = drugKey(fda)
+  const rows = products.map((p) => {
+    const same = p.name.toLowerCase().includes(word)
+    return { p, suggested: same && (!p.fdaKey || p.fdaKey === key), other: same && !!p.fdaKey && p.fdaKey !== key }
+  })
+  return [...rows.filter((r) => r.suggested), ...rows.filter((r) => !r.suggested)]
 }

@@ -64,6 +64,8 @@ export interface Product {
   trackLot: boolean
   controlled: boolean
   archived: boolean
+  /** Real-drug identity from the FDA list (`drugKey` in ndc.ts): any manufacturer's vial with the same key is this product. */
+  fdaKey?: string
 }
 
 /**
