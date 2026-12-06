@@ -256,3 +256,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Every on-screen use of "Pull" for expiring drugs now says "Remove" (buttons, pop-up, history reason "Expired — removed").
 - Removing an expiring vial during a checkoff lowers the count already entered for that drug by the number removed (it just came off the truck), so the replacement is requested.
 - Daily Checkoffs MICU cards show a plain red "N expiring drugs" notice under the status badge (information only, not a button).
+
+## Photo scanning from saved pictures (2026-12-06) ✅
+- Inside the Claude iPhone app the live camera is blocked and "take a photo" can show a black screen.
+  The Photo tab now has **Choose a saved photo** (take the picture with the iPhone Camera app first) plus
+  **Take a photo now**. Live camera scanning needs the app on a normal web address (GitHub Pages idea parked).

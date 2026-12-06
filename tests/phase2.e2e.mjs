@@ -446,6 +446,21 @@ check('Removing a vial lowers the checkoff count by 1', Number(await zfCount.inp
 s = await db()
 check('Pull on the Zofran line removes the expired Zofran from M101', !s.items.some((i) => i.locationId === 'loc-m101' && i.status === 'in_stock' && i.lot === 'ZF-DEMO-0311') && (await page.getByRole('button', { name: /Expiring Drugs/ }).count()) === 0)
 
+// Photo tab: a SAVED photo of a barcode is read (Claude iPhone app blocks the live camera)
+{
+  const QR = (await import('qrcode')).default
+  const img = path.resolve(shots, 'zofran-barcode.png')
+  await QR.toFile(img, '200000001018', { width: 500 })
+  await signIn(page, 'Administrator')
+  await page.goto(url + '#receiving')
+  await page.getByRole('button', { name: 'Scan incoming item' }).click()
+  await page.getByRole('button', { name: 'Photo' }).click()
+  await page.getByLabel('Choose a saved photo').setInputFiles(img)
+  await page.getByText('Register units: Zofran').waitFor({ timeout: 10000 })
+  check('Saved photo of a barcode is read and matched to the drug', true)
+  await page.keyboard.press('Escape')
+}
+
 // phone view of a checkoff
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 const mp = await phone.newPage()

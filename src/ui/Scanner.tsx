@@ -108,7 +108,7 @@ export function Scanner({
       } catch (e) {
         setCamErr(
           (e as Error)?.name === 'NotAllowedError' || (e as Error)?.name === 'SecurityError'
-            ? 'Camera access is blocked here. In the private preview, use "Photo" instead — it opens your iPhone camera to take a picture of the barcode.'
+            ? 'Camera access is blocked here. Inside the Claude app, use "Photo" instead: take the picture with your phone’s Camera app, then choose it there.'
             : 'Could not start the camera. Try "Photo" instead.',
         )
       }
@@ -182,16 +182,22 @@ export function Scanner({
 
       {mode === 'photo' && (
         <div className="space-y-3">
-          <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center font-semibold dark:border-slate-600">
-            <Icon name="camera" className="size-10 text-red-700" />
-            {busy ? 'Reading barcode…' : 'Take a photo of the barcode'}
-            <span className="text-sm font-normal text-slate-500">Opens your phone camera. Get close so the barcode fills most of the picture.</span>
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = '' }} />
+          {/* Two inputs: inside the Claude iPhone app the direct camera can show a black screen, so a
+              saved photo (taken with the normal Camera app) is offered too (owner 2026-12-06). */}
+          <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-5 text-center font-semibold dark:border-slate-600">
+            <Icon name="image" className="size-10 text-red-700" />
+            {busy ? 'Reading barcode…' : 'Choose a saved photo'}
+            <span className="text-sm font-normal text-slate-500">Take the picture with your phone's Camera app first, then pick it here. Get close so the barcode fills most of the picture.</span>
+            <input type="file" accept="image/*" aria-label="Choose a saved photo" className="hidden" onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl p-3 text-center font-semibold ring-1 ring-slate-300 dark:ring-slate-600">
+            <Icon name="camera" className="size-6 text-red-700" />
+            Take a photo now
+            <input type="file" accept="image/*" capture="environment" aria-label="Take a photo now" className="hidden" onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = '' }} />
           </label>
           {camErr && <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{camErr}</div>}
         </div>
       )}
-
       {mode === 'sim' && (
         <div className="space-y-3">
           <div className="flex items-center gap-2 rounded-xl bg-amber-100 p-3 text-sm font-semibold text-amber-950 dark:bg-amber-900 dark:text-amber-100">
