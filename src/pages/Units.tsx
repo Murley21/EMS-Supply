@@ -42,7 +42,7 @@ export default function UnitsPage() {
                     {l.restricted && <Badge tone="violet">Supply managers only</Badge>}
                   </span>
                   <span className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => go(l.kind === 'closet' ? `inv-${l.id}` : `loc-${l.id}`)}>Supplies</Button>
+                    <Button size="sm" onClick={() => go(`manage-${l.id}`)}>Supplies</Button>
                     {(canEdit || canLayout || canPar) && <Button size="sm" icon="edit" onClick={() => setMenu(l)}>Edit</Button>}
                   </span>
                 </li>

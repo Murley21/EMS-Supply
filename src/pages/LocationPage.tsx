@@ -13,7 +13,10 @@ import { setTransferPreset } from './Transfers'
 
 export default function LocationPage({ route }: { route: string }) {
   const editing = route.startsWith('layout-')
-  const locationId = route.replace(/^(loc|layout)-/, '')
+  // manage-<id> = opened from Administration → Rooms / Units → Supplies (owner 2026-12-06): only there can a
+  // supply's details (par, bin barcode, check mode, adjust quantity) be opened. loc-<id> is view only.
+  const manage = route.startsWith('manage-')
+  const locationId = route.replace(/^(loc|layout|manage)-/, '')
   const db = useDb()
   const canLayout = useCan('layout.edit')
   const me = useMe()
@@ -30,13 +33,13 @@ export default function LocationPage({ route }: { route: string }) {
   return (
     <div>
       <PageHeader
-        back={() => goBack(`inv-${loc.id}`)}
+        back={() => goBack(manage ? 'units' : `inv-${loc.id}`)}
         title={<span className="flex items-center gap-2">{loc.name} {loc.archived && <Badge>Archived</Badge>}</span>}
         subtitle={`${loc.kind === 'ambulance' ? 'Ambulance' : 'Supply closet'} · ${sum.units} units · ${sum.products} products · ${sum.sections} sections`}
         actions={
           <>
             {canTransferFrom(db, me.id, loc) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
-            {canLayout && <Button variant="primary" icon="edit" onClick={() => go(`layout-${loc.id}`)}>Edit layout</Button>}
+            {manage && canLayout && <Button variant="primary" icon="edit" onClick={() => go(`layout-${loc.id}`)}>Edit layout</Button>}
           </>
         }
       />
@@ -55,7 +58,7 @@ export default function LocationPage({ route }: { route: string }) {
             </div>
             {g.stock.length === 0 ? <p className="px-4 py-4 text-sm text-slate-500">Empty section</p> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {g.stock.map((st) => <StockRow key={st.id} st={st} onOpen={() => setDetail(st)} />)}
+                {g.stock.map((st) => <StockRow key={st.id} st={st} onOpen={manage ? () => setDetail(st) : undefined} />)}
               </ul>
             )}
           </Card>
@@ -67,11 +70,12 @@ export default function LocationPage({ route }: { route: string }) {
   )
 }
 
-function StockRow({ st, onOpen }: { st: Stock; onOpen: () => void }) {
+function StockRow({ st, onOpen }: { st: Stock; onOpen?: () => void }) {
   const db = useDb()
   const p = productById(db, st.productId)
   if (!p) return null
   const qty = onHand(db, st.locationId, p.id)
+  const Row = onOpen ? 'button' : 'div'
   const low = st.min > 0 && qty < st.min
   const units = p.tracking === 'individual' ? itemsAt(db, st.locationId, p.id) : []
   const earliest = units[0]
@@ -79,7 +83,7 @@ function StockRow({ st, onOpen }: { st: Stock; onOpen: () => void }) {
   const expiredCount = units.filter((u) => daysUntil(u.expiration) < 0).length
   return (
     <li>
-      <button onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60">
+      <Row onClick={onOpen} className={`flex w-full items-center gap-3 px-4 py-3 text-left ${onOpen ? 'hover:bg-slate-50 dark:hover:bg-slate-800/60' : ''}`}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 font-semibold">
             {p.name}
@@ -99,7 +103,7 @@ function StockRow({ st, onOpen }: { st: Stock; onOpen: () => void }) {
             {!expiredCount && d !== null && d <= 30 && <Badge tone="amber">Exp {d}d</Badge>}
           </span>
         </div>
-      </button>
+      </Row>
     </li>
   )
 }

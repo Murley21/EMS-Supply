@@ -90,8 +90,10 @@ await page.locator('main button', { hasText: 'Station 1' }).click()
 await page.getByRole('heading', { name: 'Station 1' }).waitFor()
 const st1 = await page.locator('main').textContent()
 check('Station 1 lists every supply with a par (no reorder number)', st1.includes('16g IV catheter') && st1.includes('Epinephrine') && st1.includes('Par 20') && !st1.includes('Reorder'))
-await page.getByRole('button', { name: /16g IV catheter/ }).first().click()
-check('Tapping a supply opens its details', (await page.getByRole('dialog').count()) === 1)
+check('Inventory: supplies are view only (no details popup)', (await page.getByRole('button', { name: /16g IV catheter/ }).count()) === 0)
+await page.goto(url.split('#')[0] + '#manage-loc-st1') // Administration → Rooms / Units → Supplies
+await page.locator('main li button', { hasText: '16g IV catheter' }).first().click()
+check('Through Administration, tapping a supply opens its details', (await page.getByRole('dialog').count()) === 1)
 await page.getByRole('button', { name: 'Close' }).click()
 
 // 2. five test supplies (Supply list, under Administration → Settings)
@@ -106,7 +108,7 @@ for (const n of names) all &&= (await page.getByText(n, { exact: false }).count(
 check('2. Five test supplies visible', all)
 
 // 3-5. Main Closet: create Cabinet A and Drawer B (a room's layout = shelves; each its own page)
-await page.goto(url.split('#')[0] + '#loc-loc-main')
+await page.goto(url.split('#')[0] + '#manage-loc-main') // Administration → Rooms / Units → Supplies
 await page.getByRole('button', { name: 'Edit layout' }).click()
 for (const s of ['Cabinet A', 'Drawer B']) {
   await page.getByRole('button', { name: 'Add shelf' }).click()

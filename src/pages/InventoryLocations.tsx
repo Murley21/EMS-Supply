@@ -3,12 +3,11 @@ import { Fragment, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { canManualCount, canTransferFrom } from '../domain/ops'
 import { heldAt, itemsAt, locationById, onHand, productById, shelfOrder } from '../domain/queries'
-import type { DbState, ID, Location, Replenishment, Stock } from '../domain/types'
+import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
 import { countDue, isStationCloset, MAIN_ID } from '../domain/schedule'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, inputCls, PageHeader } from '../ui/kit'
-import { StockDetail } from './StockDetail'
 import { OpenRequests } from './OpenRequests'
 import { Tabs, useTab } from '../ui/Tabs'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
@@ -117,7 +116,6 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
   const me = useMe()
   const [q, setQ] = useState('')
   const [onlyLow, setOnlyLow] = useState(false)
-  const [detail, setDetail] = useState<Stock | null>(null)
   const [open, setOpen] = useState<string | null | undefined>(undefined) // shelf page shown (undefined = shelf list)
   const canSetUp = useCan('layout.edit')
   const loc = locationById(db, locationId)
@@ -178,7 +176,8 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
             {list.map((r, k) => (<Fragment key={r.st.id}>
               {!onShelf && list.some((x) => x.shelf) && (k === 0 || r.shelf !== list[k - 1].shelf) && <li className="bg-slate-800 px-4 py-2 font-bold text-white">{r.shelf ?? 'Not on a shelf'}</li>}
               <li>
-                <button onClick={() => setDetail(r.st)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                {/* view only (owner 2026-12-06): supply details / par / barcode open only from Administration → Rooms / Units → Supplies */}
+                <div className="flex w-full items-center gap-3 px-4 py-3">
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{r.p.name}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
@@ -194,7 +193,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                     <span className={`num block text-2xl font-bold ${r.low ? 'text-amber-600 dark:text-amber-400' : ''}`}>{r.qty}</span>
                     {r.need > 0 && <span className="block text-xs text-slate-500">need {r.need}</span>}
                   </span>
-                </button>
+                </div>
               </li>
             </Fragment>))}
             {!onShelf && notHere.length > 0 && list.some((r) => r.shelf) && <li className="bg-slate-100 px-4 py-2 font-bold text-slate-500 dark:bg-slate-800">Not stocked here</li>}
@@ -218,7 +217,6 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
             : <Button size="lg" className="w-full" onClick={() => openShelf(undefined)}>Back to all shelves</Button>}
         </div>
       )}
-      <StockDetail stock={detail} onClose={() => setDetail(null)} />
     </div>
   )
 }

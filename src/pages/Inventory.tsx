@@ -46,7 +46,7 @@ export default function InventoryPage() {
                   if (!st) return null
                   const n = onHand(db, l.id, p.id)
                   return (
-                    <button key={l.id} onClick={() => go(`loc-${l.id}`)} className={`rounded-full px-3 py-1 text-sm font-semibold ring-1 ${st.min && n < st.min ? 'bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800' : 'ring-slate-200 dark:ring-slate-700'}`}>
+                    <button key={l.id} onClick={() => go(`manage-${l.id}`)} className={`rounded-full px-3 py-1 text-sm font-semibold ring-1 ${st.min && n < st.min ? 'bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800' : 'ring-slate-200 dark:ring-slate-700'}`}>
                       {l.name}: <span className="num">{n}</span>
                     </button>
                   )

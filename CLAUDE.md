@@ -56,6 +56,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
   Administration (owner 2026-12-06) = ONLY a list of buttons, each option its own page with Back: Rooms / Units (`#units`), Scheduled restock
   (`#admin-restock`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.
+  SUPPLY DETAILS popup (`StockDetail`: par, bin barcode, check mode, adjust quantity) opens ONLY through Administration → Rooms / Units →
+  Supplies (`#manage-<id>`, LocationPage in manage mode; Supply list location chips go there too). Inventory pages (`#inv-`, `#loc-`) are VIEW ONLY (owner 2026-12-06).
   ROOMS / UNITS (owner 2026-12-06): each row = "Supplies" + "Edit"; Edit opens a menu of 3: Edit room layout / Edit MICU layout (`#layout-`),
   Edit par quantities (`#par-<id>`, `pages/ParEditor.tsx`, `setPars` in ops — catalog.edit; same areas → cabinets / shelves pages; per-compartment
   par for supplies in several compartments, total = sum; MICU reorder follows par; draft until Save par), Edit room/unit name and type (old modal).

@@ -56,7 +56,7 @@ function useTheme() {
 }
 
 function Page({ route }: { route: string }) {
-  if (route.startsWith('loc-') || route.startsWith('layout-')) return <LocationPage route={route} />
+  if (route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('manage-')) return <LocationPage route={route} />
   if (route.startsWith('count-')) return <ManualCount locationId={route.slice(6)} />
   if (route.startsWith('inv-')) return <LocationInventory locationId={route.slice(4)} />
   if (route === 'narcotics' || route.startsWith('narc-')) return <NarcoticsPage route={route} />
@@ -95,7 +95,7 @@ export default function App() {
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' || route.startsWith('admin-') || route.startsWith('par-') ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' || route.startsWith('admin-') || route.startsWith('par-') || route.startsWith('manage-') ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
 
   const navList = (onClick?: () => void) => (
     <>
