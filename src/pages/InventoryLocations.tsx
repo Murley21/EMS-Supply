@@ -1,8 +1,8 @@
 import { PullExpired } from './PullExpired'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { api, useCan, useDb, useMe } from '../api/store'
 import { canManualCount, canTransferFrom } from '../domain/ops'
-import { heldAt, itemsAt, locationById, onHand, productById } from '../domain/queries'
+import { heldAt, itemsAt, locationById, onHand, productById, shelfOrder } from '../domain/queries'
 import type { DbState, ID, Location, Replenishment, Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
 import { countDue, isStationCloset, MAIN_ID } from '../domain/schedule'
@@ -27,6 +27,7 @@ export const closetLabel = (db: DbState, id: ID | null) => SECTIONS.find((x) => 
 
 function rows(db: DbState, locationId: ID) {
   const station = isStationCloset(locationById(db, locationId)) // stations: par only, no reorder number
+  const order = shelfOrder(db, locationId) // by shelf, in the closet's order (owner 2026-12-06); A–Z when it has no shelves
   return db.stock
     .filter((st) => st.locationId === locationId)
     .map((st) => {
@@ -37,10 +38,10 @@ function rows(db: DbState, locationId: ID) {
       const expired = units.filter((u) => daysUntil(u.expiration) < 0).length
       const low = station ? st.max > 0 && qty < st.max : st.min > 0 && qty < st.min
       const need = st.max > qty ? st.max - qty : 0
-      return { st, p, qty, expired, low, need }
+      return { st, p, qty, expired, low, need, shelf: order.shelf(st) }
     })
     .filter((r) => r !== null)
-    .sort((a, b) => a.p.name.localeCompare(b.p.name))
+    .sort((a, b) => (order.hasShelves ? order.compare(a.st, b.st) : 0) || a.p.name.localeCompare(b.p.name))
 }
 
 export default function InventoryHome() {
@@ -132,12 +133,14 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
       <Card className="overflow-hidden">
         {list.length + notHere.length === 0 ? <Empty icon="box" title="Nothing matches">Clear the search or filter.</Empty> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {list.map((r) => (
-              <li key={r.st.id}>
+            {list.map((r, k) => (<Fragment key={r.st.id}>
+              {list.some((x) => x.shelf) && (k === 0 || r.shelf !== list[k - 1].shelf) && <li className="bg-slate-800 px-4 py-2 font-bold text-white">{r.shelf ?? 'Not on a shelf'}</li>}
+              <li>
                 <button onClick={() => setDetail(r.st)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{r.p.name}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+                      {r.st.bin && <span className="font-semibold text-slate-700 dark:text-slate-300">Location {r.st.bin} ·</span>}
                       {station ? `Par ${r.st.max}` : `Reorder ${r.st.min} · Par ${r.st.max}`}
                       {r.low && <Badge tone="amber">{station ? 'Below par' : 'Low'}</Badge>}
                       {r.st.max > 0 && r.qty > r.st.max && <Badge tone="blue">Over par +{r.qty - r.st.max}</Badge>}
@@ -151,7 +154,8 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                   </span>
                 </button>
               </li>
-            ))}
+            </Fragment>))}
+            {notHere.length > 0 && list.some((r) => r.shelf) && <li className="bg-slate-100 px-4 py-2 font-bold text-slate-500 dark:bg-slate-800">Not stocked here</li>}
             {notHere.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-slate-400">
                 <span className="min-w-0 flex-1">

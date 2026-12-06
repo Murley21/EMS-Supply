@@ -80,6 +80,21 @@ export function layoutOf(s: DbState, locationId: ID): LayoutView {
   }
 }
 
+/**
+ * Supply-closet order (owner 2026-12-06): by shelf (section order), then position on the shelf.
+ * Returns the shelf name for a stock line (null = not on a shelf) and a sort comparator.
+ */
+export function shelfOrder(s: DbState, locationId: ID) {
+  const secs = s.sections.filter((x) => x.locationId === locationId).sort((a, b) => a.sort - b.sort)
+  const pos = new Map(secs.map((x, i) => [x.id, i]))
+  const rank = (st: Stock) => (st.sectionId != null && pos.has(st.sectionId) ? pos.get(st.sectionId)! : secs.length)
+  return {
+    hasShelves: secs.length > 0,
+    shelf: (st: Stock) => (st.sectionId != null && pos.has(st.sectionId) ? secs[pos.get(st.sectionId)!].name : null),
+    compare: (a: Stock, b: Stock) => rank(a) - rank(b) || a.sort - b.sort,
+  }
+}
+
 export interface LowStockRow {
   location: Location
   product: Product

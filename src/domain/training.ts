@@ -14,7 +14,7 @@ import { addDays, newId, todayLocal } from './util'
  * Bump when the training data changes: saved training data from an older version is replaced
  * the next time the app opens, so the owner sees the change without signing out and back in.
  */
-export const TRAINING_DATA_VERSION = 'training-2026-12-06-real-lists'
+export const TRAINING_DATA_VERSION = 'training-2026-12-06-st2-shelves'
 
 export function createTrainingData(today = todayLocal()): DbState {
   let s = createSeed(today)

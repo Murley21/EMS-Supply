@@ -169,7 +169,7 @@ export function createSeed(today = todayLocal()): DbState {
     for (const it of g.items) {
       const drug = isDrug.has(it.productId)
       const par = it.onHand || m102Spots.get(it.productId)?.spots.reduce((a, x) => a + x.par, 0) || 1
-      stock.push({ id: `st-loc-st2-${it.productId}`, locationId: 'loc-st2', productId: it.productId, sectionId: sec.id, sort: sort++, qty: drug ? 0 : it.onHand, min: 0, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count' })
+      stock.push({ id: `st-loc-st2-${it.productId}`, locationId: 'loc-st2', productId: it.productId, sectionId: sec.id, sort: sort++, qty: drug ? 0 : it.onHand, min: 0, max: par, binBarcode: '', bin: it.bin, checkMode: drug ? 'scan' : 'count' })
       if (drug) addVials('loc-st2', it.productId, it.onHand)
     }
   })

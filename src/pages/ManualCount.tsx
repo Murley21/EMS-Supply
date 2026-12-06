@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { api, useDb, useMe } from '../api/store'
 import { canManualCount } from '../domain/ops'
-import { locationById, onHand, productById } from '../domain/queries'
+import { locationById, onHand, productById, shelfOrder } from '../domain/queries'
 import type { ID } from '../domain/types'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, Modal, PageHeader } from '../ui/kit'
@@ -19,11 +19,14 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
   const [requestId] = useState(api.newRequestId)
   const [counts, setCounts] = useState<Record<ID, number>>({})
   const [confirm, setConfirm] = useState(false)
-  const lines = useMemo(() => db.stock
-    .filter((st) => st.locationId === locationId)
-    .map((st) => ({ st, p: productById(db, st.productId), qty: onHand(db, locationId, st.productId) }))
-    .filter((r) => r.p && !r.p.archived && !r.p.controlled)
-    .sort((a, b) => a.p!.name.localeCompare(b.p!.name)), [db, locationId])
+  const lines = useMemo(() => {
+    const order = shelfOrder(db, locationId) // count shelf by shelf (owner 2026-12-06)
+    return db.stock
+      .filter((st) => st.locationId === locationId)
+      .map((st) => ({ st, p: productById(db, st.productId), qty: onHand(db, locationId, st.productId), shelf: order.shelf(st) }))
+      .filter((r) => r.p && !r.p.archived && !r.p.controlled)
+      .sort((a, b) => (order.hasShelves ? order.compare(a.st, b.st) : 0) || a.p!.name.localeCompare(b.p!.name))
+  }, [db, locationId])
   if (!loc) return <Empty title="Location not found" />
   const label = closetLabel(db, loc.id)
   const back = () => goBack(`inv-${loc.id}`)
@@ -49,14 +52,16 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
       <Card className="overflow-hidden">
         {lines.length === 0 ? <Empty icon="box" title="Nothing stocked here yet" /> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {lines.map(({ p, qty }) => {
+            {lines.map(({ st, p, qty, shelf }, k) => {
               const v = value(p!.id, qty)
               const med = p!.tracking === 'individual'
-              return (
-                <li key={p!.id} className={`flex flex-wrap items-center gap-3 px-4 py-3 ${v !== qty ? 'bg-amber-50 dark:bg-amber-950/40' : ''}`}>
+              return (<Fragment key={p!.id}>
+                {lines.some((x) => x.shelf) && (k === 0 || shelf !== lines[k - 1].shelf) && <li className="bg-slate-800 px-4 py-2 font-bold text-white">{shelf ?? 'Not on a shelf'}</li>}
+                <li className={`flex flex-wrap items-center gap-3 px-4 py-3 ${v !== qty ? 'bg-amber-50 dark:bg-amber-950/40' : ''}`}>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{p!.name}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+                      {st.bin && <span className="font-semibold text-slate-700 dark:text-slate-300">Location {st.bin} ·</span>}
                       Was {qty}
                       {v !== qty && <Badge tone={v < qty ? 'red' : 'blue'}>{v > qty ? '+' : ''}{v - qty}</Badge>}
                       {med && <ExpiringSoon locationId={loc.id} productId={p!.id} />}
@@ -69,7 +74,7 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
                     <button className="grid size-11 place-items-center rounded-xl bg-slate-100 disabled:opacity-40 dark:bg-slate-800" aria-label={`More ${p!.name}`} disabled={med && v >= qty} onClick={() => set(p!.id, v + 1)}><Icon name="plus" /></button>
                   </span>
                 </li>
-              )
+              </Fragment>)
             })}
           </ul>
         )}

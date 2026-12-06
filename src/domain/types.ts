@@ -87,6 +87,8 @@ export interface Stock {
   min: number
   max: number
   binBarcode: string
+  /** Spot on the shelf from the real list (Station 2 sheet "LOCATION A" → 'A'). Display only. */
+  bin?: string
   /** How this item is verified on the daily checkoff. */
   checkMode: CheckMode // barcode label on the physical bin (bulk)
   /**
