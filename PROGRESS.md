@@ -316,6 +316,7 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Daily Checkoffs → M102 opens on the list of compartments (Cabinet A, Cabinet B … Red Bag pockets), each with "N/M checked" and an issues badge.
 - Tap a compartment to check only its supplies. "Set all to All present" there fills that compartment; "Next: …" goes to the next one. Back returns to the list.
 - Removed the "also in N other places" text.
+- **Shelf pages (2026-12-06):** Station 2 (and its Manual count) opens on the list of shelves; tap a shelf to see only its supplies, "Next: …" goes to the next shelf. Search still looks through every shelf. Manual count shows which shelves you changed or looked at.
 - **Station 2 by shelf (2026-12-06):** the Station 2 page and its Manual count now follow the cycle-count sheet: Closet 1 · Shelf 1, Shelf 2 … with each supply's spot (Location A, B …). Other closets use their own shelves the same way.
 - **Areas (2026-12-06):** M102 now opens on 4 areas — Inside, Outside, Red Bag, Monitor — each with "N/M checked · K compartments" and an issues badge. Tap an area → its compartments → a compartment's supplies. Monitor has one compartment, so it opens straight to its supplies. "Next" carries on into the next area (the button names it). Compartment names are now short ("A) Left Pocket" under Red Bag).
 - No "Set all to All present" on the compartment list — only inside a compartment. Inside a compartment, "Expiring Drugs" shows only when that compartment has an expiring drug (M102: Drug Box, for the expired Zofran).

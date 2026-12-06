@@ -78,8 +78,11 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   for the owner to adjust. A supply kept in several M102 compartments = `Stock.spots` (one checkoff line per compartment with its own
   par, `CheckoffLine.spot`; request adds compartments up; expired vials/Remove only on the drug's first compartment `holdsExpired`;
   layout editor moves the first compartment, others keep their place). Checklists list ONLY what the unit carries.
-  Supply closet page (`#inv-`) and Manual count list supplies BY SHELF in layout order with a dark shelf heading (`shelfOrder` in queries.ts;
-  A–Z only when the closet has no shelves); Station 2 = "Closet N · Shelf N" + "Location A…" from the sheet (`Stock.bin`, display only).
+  Supply closet page (`#inv-`) and Manual count go BY SHELF in layout order (`shelfOrder` in queries.ts; A–Z only when the closet has no shelves):
+  each shelf is its OWN PAGE like the MICU compartments (owner 2026-12-06) — shelf list (`ShelfButton`: N supplies, below-par/expired badges;
+  on Manual count "N changed"/"Looked at") → tap → that shelf only, "Next: <shelf>", Back → list; Manual count keeps counts across shelves;
+  search / "only below par" on the closet page shows matches from all shelves on one page under shelf headings; "Not stocked here" is its own
+  page for layout editors; Station 2 = "Closet N · Shelf N" + "Location A…" from the sheet (`Stock.bin`, display only).
   M102 checkoff (owner 2026-12-06) = 4 AREAS first: Inside / Outside / Red Bag / Monitor (`Section.area`, from `AREAS` in the build script;
   Lifepak Monitor = Monitor area; area with one compartment opens straight to its supplies; Back: compartment → area → areas). Then
   checkoff of a unit with several compartments = list of compartments (N/M checked, issues badge), tap one → a page

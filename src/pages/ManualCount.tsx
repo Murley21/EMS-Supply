@@ -5,7 +5,7 @@ import { locationById, onHand, productById, shelfOrder } from '../domain/queries
 import type { ID } from '../domain/types'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, done, Empty, Icon, Modal, PageHeader } from '../ui/kit'
-import { closetLabel } from './InventoryLocations'
+import { closetLabel, ShelfButton, shelvesOf } from './InventoryLocations'
 import { ExpiringSoon } from '../ui/ExpiringSoon'
 
 /**
@@ -19,6 +19,8 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
   const [requestId] = useState(api.newRequestId)
   const [counts, setCounts] = useState<Record<ID, number>>({})
   const [confirm, setConfirm] = useState(false)
+  const [open, setOpen] = useState<string | null | undefined>(undefined) // shelf page shown (undefined = shelf list)
+  const [seen, setSeen] = useState<Set<string | null>>(new Set())
   const lines = useMemo(() => {
     const order = shelfOrder(db, locationId) // count shelf by shelf (owner 2026-12-06)
     return db.stock
@@ -41,6 +43,13 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
   const value = (pid: ID, qty: number) => counts[pid] ?? qty
   const changed = lines.filter((r) => value(r.p!.id, r.qty) !== r.qty)
   const set = (pid: ID, n: number) => setCounts((c) => ({ ...c, [pid]: Math.max(0, n) }))
+  // Shelf pages (owner 2026-12-06): count one shelf at a time; counts are kept while moving between shelves.
+  const shelves = lines.some((r) => r.shelf) ? shelvesOf(lines) : []
+  const onShelf = shelves.length > 0 && open !== undefined
+  const shelfName = (sh: string | null) => sh ?? 'Not on a shelf'
+  const openShelf = (sh: string | null | undefined) => { setOpen(sh); if (sh !== undefined) setSeen((x) => new Set(x).add(sh)); window.scrollTo({ top: 0 }) }
+  const shown = onShelf ? lines.filter((r) => r.shelf === open) : shelves.length ? [] : lines
+  const nextShelf = onShelf ? shelves[shelves.indexOf(open as string | null) + 1] : undefined
   const save = () => {
     const ok = done(api.manualCount({ requestId, locationId: loc.id, counts: changed.map((r) => ({ productId: r.p!.id, qty: value(r.p!.id, r.qty) })) }), `Manual count saved for ${label}`)
     setConfirm(false)
@@ -48,15 +57,24 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
   }
   return (
     <div>
-      <PageHeader back={back} title={`Manual count: ${label}`} subtitle="Enter what is really on the shelf, then Save count (also when everything matches)." />
-      <Card className="overflow-hidden">
+      <PageHeader back={onShelf ? () => openShelf(undefined) : back} title={onShelf ? shelfName(open as string | null) : `Manual count: ${label}`} subtitle={onShelf ? `Manual count: ${label}` : 'Enter what is really on the shelf, then Save count (also when everything matches).'} />
+      {shelves.length > 0 && !onShelf && (
+        <ul className="space-y-2">
+          {shelves.map((sh) => {
+            const r = lines.filter((x) => x.shelf === sh)
+            const ch = r.filter((x) => value(x.p!.id, x.qty) !== x.qty).length
+            return <ShelfButton key={sh ?? ''} name={shelfName(sh)} sub={`${r.length} suppl${r.length === 1 ? 'y' : 'ies'}`} onClick={() => openShelf(sh)}
+              badge={ch > 0 ? <Badge tone="amber">{ch} changed</Badge> : seen.has(sh) ? <Badge tone="green">Looked at</Badge> : undefined} />
+          })}
+        </ul>
+      )}
+      {(onShelf || shelves.length === 0) && <Card className="overflow-hidden">
         {lines.length === 0 ? <Empty icon="box" title="Nothing stocked here yet" /> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {lines.map(({ st, p, qty, shelf }, k) => {
+            {shown.map(({ st, p, qty }) => {
               const v = value(p!.id, qty)
               const med = p!.tracking === 'individual'
               return (<Fragment key={p!.id}>
-                {lines.some((x) => x.shelf) && (k === 0 || shelf !== lines[k - 1].shelf) && <li className="bg-slate-800 px-4 py-2 font-bold text-white">{shelf ?? 'Not on a shelf'}</li>}
                 <li className={`flex flex-wrap items-center gap-3 px-4 py-3 ${v !== qty ? 'bg-amber-50 dark:bg-amber-950/40' : ''}`}>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{p!.name}</span>
@@ -78,7 +96,14 @@ export default function ManualCount({ locationId }: { locationId: ID }) {
             })}
           </ul>
         )}
-      </Card>
+      </Card>}
+      {onShelf && (
+        <div className="mt-4">
+          {nextShelf !== undefined
+            ? <Button size="lg" className="w-full" icon="chevron" onClick={() => openShelf(nextShelf)}>Next: {shelfName(nextShelf)}</Button>
+            : <Button size="lg" className="w-full" onClick={() => openShelf(undefined)}>Back to all shelves</Button>}
+        </div>
+      )}
       <div className="sticky bottom-20 z-20 mt-4 lg:bottom-4">
         <Card className="flex items-center gap-3 p-3 shadow-lg">
           <span className="flex-1 text-sm font-semibold">{changed.length === 0 ? 'Everything matches so far' : `${changed.length} ${changed.length === 1 ? 'supply' : 'supplies'} changed`}</span>

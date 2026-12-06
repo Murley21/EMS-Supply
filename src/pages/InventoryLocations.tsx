@@ -25,6 +25,25 @@ export const SECTIONS: { id: ID; label: string }[] = [
 /** Display name for a supply closet ("Main Inventory" for the Main Closet). */
 export const closetLabel = (db: DbState, id: ID | null) => SECTIONS.find((x) => x.id === id)?.label ?? (id ? locationById(db, id)?.name : undefined) ?? '—'
 
+/** One shelf on a supply closet's shelf list (owner 2026-12-06: each shelf its own page, like the MICU compartments). */
+export function ShelfButton({ name, sub, badge, onClick }: { name: string; sub: string; badge?: React.ReactNode; onClick: () => void }) {
+  return (
+    <li>
+      <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+        <span className="min-w-0 flex-1"><span className="block text-lg font-bold">{name}</span><span className="block text-sm text-slate-500">{sub}</span></span>
+        {badge}
+        <Icon name="chevron" className="size-5 text-slate-400" />
+      </button>
+    </li>
+  )
+}
+
+/** Shelves of a closet in order, from rows that carry `shelf` (null = not on a shelf). */
+export function shelvesOf<T extends { shelf: string | null }>(list: T[]): (string | null)[] {
+  return [...new Set(list.map((r) => r.shelf))]
+}
+export const NOT_HERE = '\u0000not-stocked'
+
 function rows(db: DbState, locationId: ID) {
   const station = isStationCloset(locationById(db, locationId)) // stations: par only, no reorder number
   const order = shelfOrder(db, locationId) // by shelf, in the closet's order (owner 2026-12-06); A–Z when it has no shelves
@@ -99,6 +118,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
   const [q, setQ] = useState('')
   const [onlyLow, setOnlyLow] = useState(false)
   const [detail, setDetail] = useState<Stock | null>(null)
+  const [open, setOpen] = useState<string | null | undefined>(undefined) // shelf page shown (undefined = shelf list)
   const canSetUp = useCan('layout.edit')
   const loc = locationById(db, locationId)
   if (!loc) return <Empty title="Location not found" />
@@ -106,35 +126,57 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
   const all = rows(db, locationId)
   const station = isStationCloset(loc as Location)
   const cDue = station ? countDue(db, loc.id) : null
-  const list = all.filter((r) => (!onlyLow || r.low || r.expired) && r.p.name.toLowerCase().includes(q.toLowerCase()))
-  const notHere = onlyLow ? [] : db.products.filter((p) => !p.archived && !all.some((r) => r.p.id === p.id) && p.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
+  const allNotHere = db.products.filter((p) => !p.archived && !all.some((r) => r.p.id === p.id)).sort((a, b) => a.name.localeCompare(b.name))
+  // Shelf pages (owner 2026-12-06): a closet with shelves opens on its list of shelves; tap one → only that shelf.
+  // Searching or "only below par" shows matches from every shelf on one page.
+  const shelves = all.some((r) => r.shelf) ? shelvesOf(all) : []
+  const filtering = q.trim() !== '' || onlyLow
+  const paged = shelves.length > 0 && !filtering
+  const onShelf = paged && open !== undefined
+  const shelfName = (sh: string | null) => sh ?? 'Not on a shelf'
+  const openShelf = (sh: string | null | undefined) => { setOpen(sh); window.scrollTo({ top: 0 }) }
+  const list = onShelf ? (open === NOT_HERE ? [] : all.filter((r) => r.shelf === open)) : all.filter((r) => (!onlyLow || r.low || r.expired) && r.p.name.toLowerCase().includes(q.toLowerCase()))
+  const notHere = onShelf ? (open === NOT_HERE ? allNotHere : []) : onlyLow || paged ? [] : allNotHere.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()))
+  const nextShelf = onShelf && open !== NOT_HERE ? shelves[shelves.indexOf(open as string | null) + 1] : undefined
   return (
     <div>
       <PageHeader
-        back={() => goBack('inventory')}
-        title={label}
-        subtitle={label !== loc.name ? loc.name : undefined}
-        actions={<>
+        back={() => (onShelf ? openShelf(undefined) : goBack('inventory'))}
+        title={onShelf ? (open === NOT_HERE ? 'Not stocked here' : shelfName(open as string | null)) : label}
+        subtitle={onShelf ? label : label !== loc.name ? loc.name : undefined}
+        actions={onShelf ? undefined : <>
           {canManualCount(db, me.id, loc as Location) && <Button icon="check" onClick={() => go(`count-${loc.id}`)}>Manual count</Button>}
           {canTransferFrom(db, me.id, loc as Location) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
         </>}
       />
-      <PullExpired locationId={loc.id} className="mb-3" />
-      {cDue && (
+      {!onShelf && <PullExpired locationId={loc.id} className="mb-3" />}
+      {!onShelf && cDue && (
         <Card className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-violet-50 p-4 text-violet-900 dark:bg-violet-950/50 dark:text-violet-200">
           <span><b>Manual count due</b> (scheduled {fmtDate(cDue)}). Count the closet and save, even if everything matches.</span>
           {canManualCount(db, me.id, loc as Location) && <Button icon="check" onClick={() => go(`count-${loc.id}`)}>Count now</Button>}
         </Card>
       )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {!onShelf && <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className={`${inputCls} min-w-0 flex-1`} placeholder="Search supplies…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> {station ? 'Only below par / expired' : 'Only low / expired'}</label>
-      </div>
-      <Card className="overflow-hidden">
+      </div>}
+      {paged && !onShelf && (
+        <ul className="space-y-2">
+          {shelves.map((sh) => {
+            const r = all.filter((x) => x.shelf === sh)
+            const low = r.filter((x) => x.low).length
+            const exp = r.reduce((a, x) => a + x.expired, 0)
+            return <ShelfButton key={sh ?? ''} name={shelfName(sh)} sub={`${r.length} suppl${r.length === 1 ? 'y' : 'ies'}`} onClick={() => openShelf(sh)}
+              badge={<span className="flex flex-wrap justify-end gap-1">{low > 0 && <Badge tone="amber">{low} below par</Badge>}{exp > 0 && <Badge tone="red">{exp} expired</Badge>}</span>} />
+          })}
+          {allNotHere.length > 0 && canSetUp && <ShelfButton name="Not stocked here" sub={`${allNotHere.length} supplies from the supply list — add one to this closet`} onClick={() => openShelf(NOT_HERE)} />}
+        </ul>
+      )}
+      {(!paged || onShelf) && <Card className="overflow-hidden">
         {list.length + notHere.length === 0 ? <Empty icon="box" title="Nothing matches">Clear the search or filter.</Empty> : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {list.map((r, k) => (<Fragment key={r.st.id}>
-              {list.some((x) => x.shelf) && (k === 0 || r.shelf !== list[k - 1].shelf) && <li className="bg-slate-800 px-4 py-2 font-bold text-white">{r.shelf ?? 'Not on a shelf'}</li>}
+              {!onShelf && list.some((x) => x.shelf) && (k === 0 || r.shelf !== list[k - 1].shelf) && <li className="bg-slate-800 px-4 py-2 font-bold text-white">{r.shelf ?? 'Not on a shelf'}</li>}
               <li>
                 <button onClick={() => setDetail(r.st)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <span className="min-w-0 flex-1">
@@ -155,7 +197,7 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
                 </button>
               </li>
             </Fragment>))}
-            {notHere.length > 0 && list.some((r) => r.shelf) && <li className="bg-slate-100 px-4 py-2 font-bold text-slate-500 dark:bg-slate-800">Not stocked here</li>}
+            {!onShelf && notHere.length > 0 && list.some((r) => r.shelf) && <li className="bg-slate-100 px-4 py-2 font-bold text-slate-500 dark:bg-slate-800">Not stocked here</li>}
             {notHere.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-slate-400">
                 <span className="min-w-0 flex-1">
@@ -168,7 +210,14 @@ export function LocationInventory({ locationId }: { locationId: ID }) {
             ))}
           </ul>
         )}
-      </Card>
+      </Card>}
+      {onShelf && (
+        <div className="mt-4">
+          {nextShelf !== undefined
+            ? <Button size="lg" className="w-full" icon="chevron" onClick={() => openShelf(nextShelf)}>Next: {shelfName(nextShelf)}</Button>
+            : <Button size="lg" className="w-full" onClick={() => openShelf(undefined)}>Back to all shelves</Button>}
+        </div>
+      )}
       <StockDetail stock={detail} onClose={() => setDetail(null)} />
     </div>
   )

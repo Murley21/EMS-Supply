@@ -377,6 +377,7 @@ await page.waitForTimeout(300)
 s = await db()
 check('After Mark filled the checkoff shows Done · restocked (issues cleared)', (await m101card.getByText('Done · restocked').count()) === 1)
 check('Mark filled moves the supplies and completes the M101 request', s.replenishments.find((r) => r.locationId === 'loc-m101')?.status === 'filled' && s.transactions.at(-1)?.employeeId === 'emp-medic' && s.stock.find((x) => x.locationId === 'loc-st1' && x.productId === 'prod-nc').qty === 5)
+await page.waitForTimeout(500) // let the app save before reloading
 await page.goto(url + '#transfers')
 await page.reload()
 await page.getByText('1. From').waitFor()
