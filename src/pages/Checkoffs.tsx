@@ -195,6 +195,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const [finish, setFinish] = useState(false)
   const [leave, setLeave] = useState(false)
   const [open, setOpen] = useState<number | null>(null)
+  const [area, setArea] = useState<string | null>(null)
 
   if (!loc) return <Empty title="Location not found" />
   const set = (i: number, patch: Partial<CheckoffLine>) => {
@@ -224,7 +225,23 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   }
   const left = (g: { idx: number[] }) => g.idx.filter((i) => !touched.has(i)).length
   const issuesIn = (g: { idx: number[] }) => g.idx.filter((i) => touched.has(i) && lineStatus(live[i], lineMin(db, locationId, live[i])) !== 'ok').length
-  const openGroup = (gi: number | null) => { setOpen(gi); window.scrollTo({ top: 0 }) }
+  const openGroup = (gi: number | null) => { setOpen(gi); setArea(gi === null ? null : groups[gi].area ?? null); window.scrollTo({ top: 0 }) }
+  // Areas (owner 2026-12-06): M102 → Inside / Outside / Red Bag / Monitor → compartment → supplies
+  const areas = [...new Set(groups.map((g) => g.area ?? ''))]
+  const useAreas = paged && groups.every((g) => g.area) && areas.length > 1
+  const inArea = (a: string) => groups.map((g, gi) => ({ g, gi })).filter((x) => x.g.area === a)
+  const areaIdx = (a: string) => inArea(a).flatMap((x) => x.g.idx)
+  const openArea = (a: string | null) => {
+    const list = a ? inArea(a) : []
+    if (list.length === 1) return openGroup(list[0].gi) // one compartment (Monitor): straight to its supplies
+    setOpen(null); setArea(a); window.scrollTo({ top: 0 })
+  }
+  const back = () => {
+    if (paged && open !== null) return useAreas && area && inArea(area).length > 1 ? (setOpen(null), window.scrollTo({ top: 0 })) : openGroup(null)
+    if (useAreas && area) return openArea(null)
+    return changed ? setLeave(true) : goBack('checkoffs')
+  }
+  const scope = shown && paged ? shown.idx : useAreas && area ? areaIdx(area) : null // lines on this page (null = whole unit)
   const nextOpen = (from: number) => {
     for (let k = 1; k <= groups.length; k++) {
       const gi = (from + k) % groups.length
@@ -236,15 +253,15 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   return (
     <div>
       <PageHeader
-        back={() => (paged && open !== null ? openGroup(null) : changed ? setLeave(true) : goBack('checkoffs'))}
-        title={paged && shown ? shown.name : `${loc.name} checkoff`}
-        subtitle={paged && shown ? `${loc.name} checkoff · ${open! + 1} of ${groups.length}` : `${me.name} · started ${fmtDateTime(startedAt)}`}
+        back={back}
+        title={paged && shown ? shown.name : useAreas && area ? area : `${loc.name} checkoff`}
+        subtitle={paged && shown ? `${loc.name} checkoff${shown.area ? ` · ${shown.area}` : ''}` : useAreas && area ? `${loc.name} checkoff` : `${me.name} · started ${fmtDateTime(startedAt)}`}
       />
       <div className="sticky top-[57px] z-20 -mx-4 mb-4 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur lg:-mx-8 lg:px-8 dark:border-slate-800 dark:bg-slate-950/95">
         <div className="flex items-center gap-3 text-sm font-semibold">
           {(() => {
-            const d = shown && paged ? shown.idx.length - left(shown) : doneCount
-            const t = shown && paged ? shown.idx.length : totalCount
+            const d = scope ? scope.filter((i) => touched.has(i)).length : doneCount
+            const t = scope ? scope.length : totalCount
             return <><div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"><div className="h-full bg-emerald-600 transition-all" style={{ width: `${t ? (d / t) * 100 : 100}%` }} /></div>{d}/{t} checked</>
           })()}
         </div>
@@ -254,28 +271,26 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
             <Button size="sm" variant="secondary" icon="check" className="whitespace-nowrap" onClick={() => setAll(shown.idx)}>Set all to All present</Button>
           ) : <span />}
           {/* in a compartment: only when that compartment holds an expiring drug, and only those drugs */}
-          <PullExpired locationId={locationId} kind="header" onRemoved={onRemoved} productIds={paged && shown ? shown.idx.filter((i) => holdsExpired(lines[i])).map((i) => lines[i].productId) : undefined} />
+          <PullExpired locationId={locationId} kind="header" onRemoved={onRemoved} productIds={scope ? scope.filter((i) => holdsExpired(lines[i])).map((i) => lines[i].productId) : undefined} />
         </div>
       </div>
 
       {lines.length === 0 && <Card className="mb-4"><Empty title="No supplies on this checklist">Assign supplies to {loc.name} (transfer or Edit layout), or change their check mode in Configure.</Empty></Card>}
 
-      {paged && !shown && (
+      {paged && !shown && useAreas && !area && (
         <ul className="space-y-2">
-          {groups.map((g, gi) => {
-            const n = left(g)
-            const bad = issuesIn(g)
-            return (
-              <li key={g.name}>
-                <button onClick={() => openGroup(gi)} className={`flex min-h-16 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left shadow-sm ring-1 ${n === 0 ? 'bg-emerald-50 ring-emerald-300 dark:bg-emerald-950/30 dark:ring-emerald-800' : 'bg-white ring-slate-200 dark:bg-slate-900 dark:ring-slate-800'}`}>
-                  {n === 0 ? <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Icon name="check" className="size-5" /></span> : <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-200 text-sm font-bold dark:bg-slate-700">{gi + 1}</span>}
-                  <span className="min-w-0 flex-1"><span className="block text-lg font-bold">{g.name}</span><span className="block text-sm text-slate-500">{g.idx.length - n}/{g.idx.length} checked</span></span>
-                  {bad > 0 && <Badge tone="red">{bad} issue{bad > 1 ? 's' : ''}</Badge>}
-                  <Icon name="chevron" className="size-5 text-slate-400" />
-                </button>
-              </li>
-            )
+          {areas.map((a) => {
+            const idx = areaIdx(a)
+            const n = idx.filter((i) => !touched.has(i)).length
+            return <PlaceButton key={a} big name={a} done={idx.length - n} total={idx.length} issues={issuesIn({ idx })} sub={`${inArea(a).length} compartment${inArea(a).length > 1 ? 's' : ''}`} onClick={() => openArea(a)} />
           })}
+        </ul>
+      )}
+      {paged && !shown && (!useAreas || area) && (
+        <ul className="space-y-2">
+          {groups.map((g, gi) => ({ g, gi })).filter((x) => !useAreas || x.g.area === area).map(({ g, gi }, k) => (
+            <PlaceButton key={`${g.area}-${g.name}`} n={k + 1} name={g.name} done={g.idx.length - left(g)} total={g.idx.length} issues={issuesIn(g)} onClick={() => openGroup(gi)} />
+          ))}
         </ul>
       )}
 
@@ -298,7 +313,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
             const nx = nextOpen(open!)
             return nx === null
               ? <Button variant="success" size="lg" className="w-full shadow-lg" icon="check" onClick={() => openGroup(null)}>All compartments checked — back to list</Button>
-              : <Button variant="success" size="lg" className="w-full shadow-lg" icon="chevron" onClick={() => openGroup(nx)}>Next: {groups[nx].name}</Button>
+              : <Button variant="success" size="lg" className="w-full shadow-lg" icon="chevron" onClick={() => openGroup(nx)}>Next: {groups[nx].area && groups[nx].area !== shown.area ? `${groups[nx].area} — ` : ''}{groups[nx].name}</Button>
           })()
         ) : doneCount < totalCount ? (
           <Button size="lg" className="w-full shadow-lg" icon="chevron" onClick={() => {
@@ -318,12 +333,27 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   )
 }
 
+/** One area or compartment on the checkoff list: progress, issues badge, tap to open. */
+function PlaceButton({ name, n, big, done, total, issues, sub, onClick }: { name: string; n?: number; big?: boolean; done: number; total: number; issues: number; sub?: string; onClick: () => void }) {
+  const all = done === total
+  return (
+    <li>
+      <button onClick={onClick} className={`flex w-full items-center gap-3 rounded-2xl px-4 text-left shadow-sm ring-1 ${big ? 'min-h-20 py-4' : 'min-h-16 py-3'} ${all ? 'bg-emerald-50 ring-emerald-300 dark:bg-emerald-950/30 dark:ring-emerald-800' : 'bg-white ring-slate-200 dark:bg-slate-900 dark:ring-slate-800'}`}>
+        {all ? <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Icon name="check" className="size-5" /></span> : n !== undefined ? <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-200 text-sm font-bold dark:bg-slate-700">{n}</span> : null}
+        <span className="min-w-0 flex-1"><span className={`block font-bold ${big ? 'text-xl' : 'text-lg'}`}>{name}</span><span className="block text-sm text-slate-500">{done}/{total} checked{sub ? ` · ${sub}` : ''}</span></span>
+        {issues > 0 && <Badge tone="red">{issues} issue{issues > 1 ? 's' : ''}</Badge>}
+        <Icon name="chevron" className="size-5 text-slate-400" />
+      </button>
+    </li>
+  )
+}
+
 function groupBySection(lines: CheckoffLine[]) {
-  const out: { name: string; idx: number[] }[] = []
+  const out: { name: string; area?: string; idx: number[] }[] = []
   lines.forEach((l, i) => {
     const g = out.at(-1)
-    if (g && g.name === l.sectionName) g.idx.push(i)
-    else out.push({ name: l.sectionName, idx: [i] })
+    if (g && g.name === l.sectionName && g.area === l.area) g.idx.push(i)
+    else out.push({ name: l.sectionName, area: l.area, idx: [i] })
   })
   return out
 }
@@ -460,7 +490,7 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
           <h3 className="mb-1 font-bold">Issues found ({issues.length + equipIssues.length})</h3>
           {issues.length + equipIssues.length === 0 ? <p className="text-emerald-700 dark:text-emerald-400">Everything checked OK.</p> : (
             <ul className="space-y-1 text-sm">
-              {issues.map(({ l, status }) => <li key={`${l.productId}-${l.sectionName}`} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name}{l.spot !== undefined && <span className="text-slate-500"> ({l.sectionName})</span>} <span className="text-slate-500">— found {Math.max(0, l.found)}{l.found < 0 ? `, ${-l.found} extra requested` : ''}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired or expiring, replace` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
+              {issues.map(({ l, status }) => <li key={`${l.productId}-${l.sectionName}`} className="flex justify-between gap-2"><span>{productById(db, l.productId)?.name}{l.spot !== undefined && <span className="text-slate-500"> ({l.area ? `${l.area} — ` : ''}{l.sectionName})</span>} <span className="text-slate-500">— found {Math.max(0, l.found)}{l.found < 0 ? `, ${-l.found} extra requested` : ''}{l.expiredItemIds.length ? `, ${l.expiredItemIds.length} expired or expiring, replace` : ''}{l.note && ` · ${l.note}`}</span></span><Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge></li>)}
               {equipIssues.map((e) => <li key={e.name} className="flex justify-between gap-2"><span>{e.name} <span className="text-slate-500">— {e.note}</span></span><Badge tone="red">Equipment</Badge></li>)}
             </ul>
           )}

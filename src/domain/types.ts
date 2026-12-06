@@ -41,6 +41,8 @@ export interface Section {
   locationId: ID
   name: string
   sort: number
+  /** Part of the unit the compartment is in (owner 2026-12-06: Inside / Outside / Red Bag / Monitor); groups the checkoff. */
+  area?: string
 }
 
 /** bulk = counted quantity (IV catheters). individual = every unit has its own record (medications). */
@@ -163,6 +165,8 @@ export interface CheckoffLine {
   note: string
   scannedItemIds: ID[]
   expiredItemIds: ID[]
+  /** Area of the compartment (Section.area), e.g. Inside / Outside / Red Bag / Monitor. */
+  area?: string
   /** Compartment lines (Stock.spots): 0 = the supply's first compartment. Par here is that compartment's par. */
   spot?: number
 }

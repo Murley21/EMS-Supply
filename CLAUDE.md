@@ -78,7 +78,9 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   for the owner to adjust. A supply kept in several M102 compartments = `Stock.spots` (one checkoff line per compartment with its own
   par, `CheckoffLine.spot`; request adds compartments up; expired vials/Remove only on the drug's first compartment `holdsExpired`;
   layout editor moves the first compartment, others keep their place). Checklists list ONLY what the unit carries.
-  Checkoff of a unit with several compartments (owner 2026-12-06) = list of compartments first (N/M checked, issues badge), tap one → a page
+  M102 checkoff (owner 2026-12-06) = 4 AREAS first: Inside / Outside / Red Bag / Monitor (`Section.area`, from `AREAS` in the build script;
+  Lifepak Monitor = Monitor area; area with one compartment opens straight to its supplies; Back: compartment → area → areas). Then
+  checkoff of a unit with several compartments = list of compartments (N/M checked, issues badge), tap one → a page
   with only that compartment's supplies (`open` state in CheckoffRun, Back returns to the list; "Set all to All present" ONLY inside a compartment
   (never on the list / whole truck — owner); "Expiring Drugs" inside a compartment only when that compartment holds an expiring drug
   (`PullExpired productIds`; a drug's vials belong to its first compartment); bottom button "Next: <compartment>"). No "also in N other places" text (owner: nobody cares).

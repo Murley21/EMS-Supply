@@ -21,7 +21,7 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     const cl = buildChecklist(s, 'loc-m102')
     expect(cl[0]).toMatchObject({ sectionName: 'Cabinet A', productId: 'prod-3-way-stop-cock', par: 1 })
     const c18 = cl.filter((l) => l.productId === 'prod-iv18')
-    expect(c18.map((l) => [l.sectionName, l.par])).toEqual([['Cabinet B', 5], ['New IV Tray', 3], ['Red Bag — F) Inside IV Cell', 2]])
+    expect(c18.map((l) => [l.area, l.sectionName, l.par])).toEqual([['Inside', 'Cabinet B', 5], ['Inside', 'New IV Tray', 3], ['Red Bag', 'F) Inside IV Cell', 2]])
     // on hand from the sheet: 4 + 3 + 2
     expect(onHand(s, 'loc-m102', 'prod-iv18')).toBe(9)
     expect(c18.map((l) => l.expected)).toEqual([5, 3, 1])

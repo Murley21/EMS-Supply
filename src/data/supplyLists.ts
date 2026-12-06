@@ -4,7 +4,7 @@
 export interface SupplyListProduct { id: string; name: string; part: string; upc: string; drug: boolean }
 export interface SupplyLists {
   products: SupplyListProduct[]
-  m102: { section: string; items: { productId: string; par: number; onHand: number }[] }[]
+  m102: { area: string; section: string; items: { productId: string; par: number; onHand: number }[] }[]
   station2: { section: string; items: { productId: string; onHand: number; bin: string }[] }[]
 }
 export const SUPPLY_LISTS: SupplyLists = {
@@ -1727,6 +1727,7 @@ export const SUPPLY_LISTS: SupplyLists = {
  ],
  "m102": [
   {
+   "area": "Inside",
    "section": "Cabinet A",
    "items": [
     {
@@ -1802,6 +1803,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "Cabinet B",
    "items": [
     {
@@ -1877,6 +1879,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "Cabinet D (wall)",
    "items": [
     {
@@ -1927,6 +1930,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "Drug Box",
    "items": [
     {
@@ -2022,6 +2026,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "Intubation Roll",
    "items": [
     {
@@ -2172,96 +2177,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Lifepak Monitor",
-   "items": [
-    {
-     "productId": "prod-12-lead-cables",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-4-lead-cables",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-bp-cuff-adult",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-bp-cuff-infant",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-bp-cuff-pedi",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-bp-cuff-small-adult",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-bp-cuff-xl-adult",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-defib-pads-adult",
-     "par": 2,
-     "onHand": 2
-    },
-    {
-     "productId": "prod-defib-pads-pedi",
-     "par": 2,
-     "onHand": 2
-    },
-    {
-     "productId": "prod-ekg-paper",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-electrodes",
-     "par": 2,
-     "onHand": 2
-    },
-    {
-     "productId": "prod-etco2-inline",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-etco2-nasal-cannula",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-lifepak-blood-pressure-cord",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-razors",
-     "par": 3,
-     "onHand": 3
-    },
-    {
-     "productId": "prod-reusable-pulse-ox-cable",
-     "par": 1,
-     "onHand": 1
-    },
-    {
-     "productId": "prod-reusable-pulse-ox-probe",
-     "par": 1,
-     "onHand": 1
-    }
-   ]
-  },
-  {
+   "area": "Inside",
    "section": "M102 Fridge",
    "items": [
     {
@@ -2282,6 +2198,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Above Door Inside",
    "items": [
     {
@@ -2312,6 +2229,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Cab C (under bench)",
    "items": [
     {
@@ -2327,6 +2245,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Cab E",
    "items": [
     {
@@ -2562,6 +2481,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Cab F",
    "items": [
     {
@@ -2692,6 +2612,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Cab G",
    "items": [
     {
@@ -2792,6 +2713,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Cab I",
    "items": [
     {
@@ -2812,6 +2734,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Cab J",
    "items": [
     {
@@ -2822,6 +2745,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New Cabinet H",
    "items": [
     {
@@ -2842,6 +2766,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "New IV Tray",
    "items": [
     {
@@ -2952,6 +2877,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "Officer work bench",
    "items": [
     {
@@ -2972,6 +2898,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "Slide Out Drawer",
    "items": [
     {
@@ -2982,6 +2909,7 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
+   "area": "Inside",
    "section": "Work Table",
    "items": [
     {
@@ -3072,7 +3000,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Outside — Compartment (Rear)",
+   "area": "Outside",
+   "section": "Compartment (Rear)",
    "items": [
     {
      "productId": "prod-long-spine-board-backboard",
@@ -3087,7 +3016,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Outside — Driver 1",
+   "area": "Outside",
+   "section": "Driver 1",
    "items": [
     {
      "productId": "prod-flares",
@@ -3127,7 +3057,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Outside — Driver 2",
+   "area": "Outside",
+   "section": "Driver 2",
    "items": [
     {
      "productId": "prod-stair-chair",
@@ -3152,7 +3083,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Outside — Officer 1",
+   "area": "Outside",
+   "section": "Officer 1",
    "items": [
     {
      "productId": "prod-lp-15",
@@ -3172,7 +3104,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — A) Left Pocket",
+   "area": "Red Bag",
+   "section": "A) Left Pocket",
    "items": [
     {
      "productId": "prod-band-aids",
@@ -3222,7 +3155,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — B) Right Pocket",
+   "area": "Red Bag",
+   "section": "B) Right Pocket",
    "items": [
     {
      "productId": "prod-4-x-4-s",
@@ -3277,7 +3211,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — C) Top Zipper",
+   "area": "Red Bag",
+   "section": "C) Top Zipper",
    "items": [
     {
      "productId": "prod-bvm-infant",
@@ -3347,7 +3282,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — D) Inside Lid",
+   "area": "Red Bag",
+   "section": "D) Inside Lid",
    "items": [
     {
      "productId": "prod-burn-sheet",
@@ -3392,7 +3328,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — E) Inside Main",
+   "area": "Red Bag",
+   "section": "E) Inside Main",
    "items": [
     {
      "productId": "prod-iv-cell",
@@ -3412,7 +3349,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — F) Inside IV Cell",
+   "area": "Red Bag",
+   "section": "F) Inside IV Cell",
    "items": [
     {
      "productId": "prod-ez-io-25mm",
@@ -3487,7 +3425,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — G) Inside Medicine Cell",
+   "area": "Red Bag",
+   "section": "G) Inside Medicine Cell",
    "items": [
     {
      "productId": "prod-23g-1-5inch-im-needle",
@@ -3662,7 +3601,8 @@ export const SUPPLY_LISTS: SupplyLists = {
    ]
   },
   {
-   "section": "Red Bag — H) Inside Universal Cell",
+   "area": "Red Bag",
+   "section": "H) Inside Universal Cell",
    "items": [
     {
      "productId": "prod-etco2-nasal-cannula",
@@ -3686,6 +3626,97 @@ export const SUPPLY_LISTS: SupplyLists = {
     },
     {
      "productId": "prod-nebulizer-with-mask-adult",
+     "par": 1,
+     "onHand": 1
+    }
+   ]
+  },
+  {
+   "area": "Monitor",
+   "section": "Lifepak Monitor",
+   "items": [
+    {
+     "productId": "prod-12-lead-cables",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-4-lead-cables",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-bp-cuff-adult",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-bp-cuff-infant",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-bp-cuff-pedi",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-bp-cuff-small-adult",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-bp-cuff-xl-adult",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-defib-pads-adult",
+     "par": 2,
+     "onHand": 2
+    },
+    {
+     "productId": "prod-defib-pads-pedi",
+     "par": 2,
+     "onHand": 2
+    },
+    {
+     "productId": "prod-ekg-paper",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-electrodes",
+     "par": 2,
+     "onHand": 2
+    },
+    {
+     "productId": "prod-etco2-inline",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-etco2-nasal-cannula",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-lifepak-blood-pressure-cord",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-razors",
+     "par": 3,
+     "onHand": 3
+    },
+    {
+     "productId": "prod-reusable-pulse-ox-cable",
+     "par": 1,
+     "onHand": 1
+    },
+    {
+     "productId": "prod-reusable-pulse-ox-probe",
      "par": 1,
      "onHand": 1
     }

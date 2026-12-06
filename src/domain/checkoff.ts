@@ -12,12 +12,13 @@ export function buildChecklist(s: DbState, locationId: ID): CheckoffLine[] {
   const groups = [
     ...lay.sections.map((g) => ({
       name: g.section.name,
+      area: g.section.area,
       rows: [
         ...g.stock.filter((st) => !spotsOf(st).length).map((st) => ({ st, sort: st.sort, spot: undefined as number | undefined })),
         ...stockAt(s, locationId).flatMap((st) => spotsOf(st).map((x, i) => ({ x, i, st })).filter((r) => r.x.sectionId === g.section.id).map((r) => ({ st: r.st, sort: r.x.sort, spot: r.i as number | undefined }))),
       ].sort((a, b) => a.sort - b.sort),
     })),
-    { name: 'Not assigned to a section', rows: lay.unassigned.filter((st) => !spotsOf(st).length).map((st) => ({ st, sort: st.sort, spot: undefined as number | undefined })) },
+    { name: 'Not assigned to a section', area: undefined as string | undefined, rows: lay.unassigned.filter((st) => !spotsOf(st).length).map((st) => ({ st, sort: st.sort, spot: undefined as number | undefined })) },
   ]
   const lines: CheckoffLine[] = []
   for (const g of groups) {
@@ -34,12 +35,13 @@ export function buildChecklist(s: DbState, locationId: ID): CheckoffLine[] {
           expected = i === spots.length - 1 ? left : Math.min(left, spots[i].par)
           left -= expected
         }
-        lines.push({ productId: p.id, sectionName: g.name, mode, expected, par: spots[spot].par, found: 0, status: 'ok', damaged: false, note: '', scannedItemIds: [], expiredItemIds: [], spot })
+        lines.push({ productId: p.id, sectionName: g.name, ...(g.area ? { area: g.area } : {}), mode, expected, par: spots[spot].par, found: 0, status: 'ok', damaged: false, note: '', scannedItemIds: [], expiredItemIds: [], spot })
         continue
       }
       lines.push({
         productId: p.id,
         sectionName: g.name,
+        ...(g.area ? { area: g.area } : {}),
         mode,
         expected: onHand(s, locationId, p.id),
         par: st.max || st.min,

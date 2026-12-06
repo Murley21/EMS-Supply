@@ -143,7 +143,7 @@ export function createSeed(today = todayLocal()): DbState {
   // M102: compartments in the order of the owner's list; a supply kept in several compartments has one spot per compartment
   const m102Spots = new Map<ID, { spots: StockSpot[]; onHand: number }>()
   L.m102.forEach((g, gi) => {
-    const sec: Section = { id: `sec-m102-${gi}`, locationId: 'loc-m102', name: g.section, sort: gi }
+    const sec: Section = { id: `sec-m102-${gi}`, locationId: 'loc-m102', name: g.section, sort: gi, area: g.area }
     sections.push(sec)
     for (const it of g.items) {
       const e = m102Spots.get(it.productId) ?? { spots: [], onHand: 0 }
