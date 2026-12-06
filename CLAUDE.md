@@ -56,6 +56,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
   Administration (owner 2026-12-06) = ONLY a list of buttons, each option its own page with Back: Rooms / Units (`#units`), Scheduled restock
   (`#admin-restock`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.
+  EDIT LAYOUT (owner 2026-12-06; `pages/LayoutEditor.tsx`, `#layout-<id>`; also "Edit room layout" / "Edit MICU layout" buttons in Rooms / Units):
+  organized like the checkoff — MICU with areas: areas → cabinets → supplies; room: shelves → supplies. Drag ⠿ to order supplies within a
+  cabinet/shelf and to order cabinets/shelves (within an area); "Move" sends a supply to another cabinet/shelf (grouped by area, ones already
+  holding it greyed); Add cabinet/shelf adds to the open area; rename / delete (when empty) on the cabinet page; draft until Save layout.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Daily Checkoffs = MICU cards only (no tabs,
   no supply-closet toggle, no history list); each MICU's open request shows ON ITS CARD (`UnitRequest`);
@@ -79,7 +83,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   lots/dates and fictional in-house vial barcodes (`fakeUpc`, prefix 2); Station 2 par = sheet's on-hand (or M102 par when 0) — a guess
   for the owner to adjust. A supply kept in several M102 compartments = `Stock.spots` (one checkoff line per compartment with its own
   par, `CheckoffLine.spot`; request adds compartments up; expired vials/Remove only on the drug's first compartment `holdsExpired`;
-  layout editor moves the first compartment, others keep their place). Checklists list ONLY what the unit carries.
+  layout editor shows EVERY compartment entry of a supply and can move/reorder each (`LayoutDraft.spots`; a supply can't be in one compartment twice). Checklists list ONLY what the unit carries.
   Supply closet page (`#inv-`) and Manual count go BY SHELF in layout order (`shelfOrder` in queries.ts; A–Z only when the closet has no shelves):
   each shelf is its OWN PAGE like the MICU compartments (owner 2026-12-06) — shelf list (`ShelfButton`: N supplies, below-par/expired badges;
   on Manual count "N changed"/"Looked at") → tap → that shelf only, "Next: <shelf>", Back → list; Manual count keeps counts across shelves;

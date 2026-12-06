@@ -105,18 +105,18 @@ all = true
 for (const n of names) all &&= (await page.getByText(n, { exact: false }).count()) > 0
 check('2. Five test supplies visible', all)
 
-// 3-5. Main Closet: create Cabinet A and Drawer B
+// 3-5. Main Closet: create Cabinet A and Drawer B (a room's layout = shelves; each its own page)
 await page.goto(url.split('#')[0] + '#loc-loc-main')
 await page.getByRole('button', { name: 'Edit layout' }).click()
 for (const s of ['Cabinet A', 'Drawer B']) {
-  await page.getByRole('button', { name: 'Add Section' }).click()
-  await page.getByPlaceholder('e.g. Cabinet A').fill(s)
+  await page.getByRole('button', { name: 'Add shelf' }).click()
+  await page.getByLabel('New section name').fill(s)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
 }
-check('3-5. Sections Cabinet A and Drawer B created', (await page.locator('input[aria-label="Section name"]').count()) === 2)
+const row = (name) => page.locator('main button').filter({ has: page.locator('.font-bold', { hasText: new RegExp(`^${name}$`) }) })
+check('3-5. Shelves Cabinet A and Drawer B created', (await row('Cabinet A').count()) === 1 && (await row('Drawer B').count()) === 1)
 
-async function drag(handleLabel, target) {
-  const h = page.getByRole('button', { name: handleLabel })
+async function drag(h, target) {
   const a = await h.boundingBox()
   const b = await target.boundingBox()
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
@@ -127,30 +127,50 @@ async function drag(handleLabel, target) {
   await page.mouse.up()
   await page.waitForTimeout(250)
 }
-const section = (name) => page.locator('div.rounded-2xl', { has: page.locator(`input[aria-label="Section name"][value="${name}"]`) }).last()
+const back = () => page.getByRole('button', { name: 'Back', exact: true }).click()
+const listHere = async () => page.locator('main li span.truncate.font-semibold').allTextContents()
+async function moveTo(product, shelf) {
+  await page.getByRole('button', { name: `Move ${product}` }).click()
+  await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${shelf}`) }).click()
+}
 
-// 6. drag supplies between sections
-await drag('Drag 16g IV catheter', section('Cabinet A').locator('div.p-2'))
-await drag('Drag Adult nasal cannula', section('Cabinet A').locator('div.p-2'))
-await drag('Drag 18g IV catheter', section('Drawer B').locator('div.p-2'))
-await drag('Drag Zofran (ondansetron) 4 mg/2 mL', section('Drawer B').locator('div.p-2'))
-const listIn = async (name) => (await section(name).locator('span.truncate.font-semibold').allTextContents())
-let A = await listIn('Cabinet A'), B = await listIn('Drawer B')
-check('6. Drag supplies between sections', A.includes('16g IV catheter') && A.includes('Adult nasal cannula') && B.includes('18g IV catheter'), JSON.stringify({ A, B }))
+// 6. send supplies to a shelf with Move
+await row('Not assigned').click()
+await moveTo('16g IV catheter', 'Cabinet A')
+await moveTo('Adult nasal cannula', 'Cabinet A')
+await moveTo('18g IV catheter', 'Drawer B')
+await moveTo('Zofran (ondansetron) 4 mg/2 mL', 'Drawer B')
+await back()
+await row('Cabinet A').click()
+let A = await listHere()
+await back()
+await row('Drawer B').click()
+const B = await listHere()
+await back()
+check('6. Move supplies to another shelf', A.includes('16g IV catheter') && A.includes('Adult nasal cannula') && B.includes('18g IV catheter') && B.includes('Zofran (ondansetron) 4 mg/2 mL'), JSON.stringify({ A, B }))
 
-// 7. reorder within section: move whichever is second to the top
+// 7. drag to reorder within a shelf: move the second to the top
+await row('Cabinet A').click()
 const second = A[1]
-await drag(`Drag ${second}`, section('Cabinet A').getByRole('button', { name: `Drag ${A[0]}` }))
-const A2 = await listIn('Cabinet A')
-check('7. Rearrange supplies within a section', A2[0] === second, JSON.stringify(A2))
+const handles = page.locator('main li [aria-label="Drag to reorder"]')
+await drag(handles.nth(1), handles.nth(0))
+const A2 = await listHere()
+check('7. Drag supplies into order on a shelf', A2[0] === second, JSON.stringify(A2))
 await page.screenshot({ path: `${shots}/02-layout-editor.png`, fullPage: true })
+// drag shelves into order too
+await back()
+await drag(page.locator('main [aria-label="Drag to reorder"]').nth(1), page.locator('main [aria-label="Drag to reorder"]').nth(0))
+const shelfOrder = await page.locator('main ul .text-lg.font-bold').allTextContents()
+check('7b. Drag shelves into order', shelfOrder[0] === 'Drawer B' && shelfOrder[1] === 'Cabinet A', shelfOrder.join(','))
+await page.screenshot({ path: `${shots}/02b-layout-shelves.png` })
 
 // 8. save, reopen
 await page.getByRole('button', { name: 'Save layout' }).click()
 await page.reload()
 await page.getByRole('button', { name: 'Edit layout' }).click()
-const A3 = await listIn('Cabinet A')
-check('8. Layout saved and reopened', JSON.stringify(A3) === JSON.stringify(A2), JSON.stringify(A3))
+await row('Cabinet A').click()
+const A3 = await listHere()
+check('8. Layout saved and reopened', JSON.stringify(A3) === JSON.stringify(A2) && (await page.locator('main ul .text-lg.font-bold').count()) === 0, JSON.stringify(A3))
 await page.getByRole('button', { name: 'Cancel' }).click()
 
 // 9. assign barcode to 16g bin (simulated)

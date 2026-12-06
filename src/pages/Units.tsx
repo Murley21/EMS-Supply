@@ -10,6 +10,7 @@ type Edit = { id?: string; name: string; kind: Location['kind']; restricted: boo
 export default function UnitsPage() {
   const db = useDb()
   const canEdit = useCan('locations.manage')
+  const canLayout = useCan('layout.edit')
   const [edit, setEdit] = useState<Edit | null>(null)
   const all = [...db.locations].sort((a, b) => a.sort - b.sort).filter((l) => !l.archived)
   const groups: { kind: Location['kind']; title: string; add: string; icon: string }[] = [
@@ -41,6 +42,7 @@ export default function UnitsPage() {
                   <span className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => go(l.kind === 'closet' ? `inv-${l.id}` : `loc-${l.id}`)}>{l.kind === 'closet' ? 'Supplies' : 'Shelf layout'}</Button>
                     {canEdit && <Button size="sm" icon="edit" onClick={() => setEdit({ id: l.id, name: l.name, kind: l.kind, restricted: l.restricted })}>Edit</Button>}
+                    {canLayout && <Button size="sm" icon="grip" onClick={() => go(`layout-${l.id}`)}>{l.kind === 'closet' ? 'Edit room layout' : 'Edit MICU layout'}</Button>}
                   </span>
                 </li>
               ))}

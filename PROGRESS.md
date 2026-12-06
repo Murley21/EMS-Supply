@@ -323,3 +323,10 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 
 ## Administration uncluttered (2026-12-06) ✅
 - Administration is now just a list of buttons: Rooms / Units, Scheduled restock, Supply list, Employees & roles, Audit log, Data storage. Each opens its own page; Back returns to Administration. Nothing was removed.
+
+## Edit layout: drag and drop + Move (2026-12-06) ✅
+- Rooms / Units has "Edit room layout" / "Edit MICU layout" buttons (also Edit layout on a location page).
+- The editor is organized like the checkoffs: M102 → Inside / Outside / Red Bag / Monitor → cabinet → supplies; Station rooms → shelves → supplies.
+- Drag ⠿ to put supplies in order inside a cabinet/shelf, or to put the cabinets/shelves themselves in order.
+- "Move" sends a supply to a different cabinet/shelf (cabinets that already hold it are greyed out). A supply kept in several compartments (18G in Cabinet B, IV tray, Red Bag) can have each compartment moved on its own.
+- Nothing changes until Save layout; Undo and Cancel work as before. Checkoffs follow the saved order.

@@ -225,7 +225,7 @@ check('New MICU can be added', s.locations.some((l) => l.name === 'M104' && l.ki
 
 // ---------------------------------------------------------------- Copy layout: MICUs only
 await page.goto(url + '#layout-loc-main')
-await page.getByRole('button', { name: 'Add Section' }).waitFor()
+await page.getByRole('button', { name: 'Add shelf' }).waitFor()
 check('No "Copy layout from" on a supply closet', (await page.getByRole('button', { name: /Copy layout from/ }).count()) === 0)
 await page.goto(url + '#layout-loc-m102')
 await page.getByRole('button', { name: /Copy layout from/ }).click()

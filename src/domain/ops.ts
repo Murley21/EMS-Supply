@@ -325,9 +325,14 @@ export function pullExpired(prev: DbState, inp: { requestId: ID; employeeId: ID;
 // ---------------------------------------------------------------- layout
 
 export interface LayoutDraft {
-  sections: { id: ID; name: string }[] // in order
+  sections: { id: ID; name: string; area?: string }[] // in order; area = MICU area (Inside / Outside / Red Bag / Monitor)
   /** every product slot at this location, in order; sectionId null = unassigned */
   slots: { stockId: ID | null; productId: ID; sectionId: ID | null }[]
+  /**
+   * A supply's OTHER compartments (Stock.spots[1..], M102), placed by the editor like any supply (owner 2026-12-06).
+   * sort = position in the same running order as slots. Left out = they keep their place.
+   */
+  spots?: { productId: ID; spot: number; sectionId: ID; sort: number }[]
 }
 
 /**
@@ -347,15 +352,15 @@ export function saveLayout(prev: DbState, employeeId: ID, locationId: ID, draft:
   // Sections removed from the draft must be empty
   const keep = new Set(draft.sections.map((x) => x.id))
   const draftSec = new Set(draft.slots.map((x) => x.sectionId))
-  const spotSec = new Set(s.stock.filter((x) => x.locationId === loc.id).flatMap((x) => (x.spots ?? []).slice(1).map((sp) => sp.sectionId)))
+  const spotSec = new Set(draft.spots ? draft.spots.map((x) => x.sectionId) : s.stock.filter((x) => x.locationId === loc.id).flatMap((x) => (x.spots ?? []).slice(1).map((sp) => sp.sectionId)))
   for (const old of s.sections.filter((x) => x.locationId === loc.id && !keep.has(x.id))) {
     if (draftSec.has(old.id) || spotSec.has(old.id)) throw new OpError(`Section "${old.name}" still has supplies.`)
   }
   s.sections = s.sections.filter((x) => x.locationId !== loc.id || keep.has(x.id))
   draft.sections.forEach((d, i) => {
     const ex = s.sections.find((x) => x.id === d.id)
-    if (ex) Object.assign(ex, { name: d.name.trim(), sort: i })
-    else s.sections.push({ id: d.id, locationId: loc.id, name: d.name.trim(), sort: i })
+    if (ex) Object.assign(ex, { name: d.name.trim(), sort: i }, d.area ? { area: d.area } : {})
+    else s.sections.push({ id: d.id, locationId: loc.id, name: d.name.trim(), sort: i, ...(d.area ? { area: d.area } : {}) })
   })
 
   // Existing stock rows must all still be present (layout can't delete inventory)
@@ -377,8 +382,18 @@ export function saveLayout(prev: DbState, employeeId: ID, locationId: ID, draft:
     st.sort = i
     if (st.spots?.length && d.sectionId) Object.assign(st.spots[0], { sectionId: d.sectionId, sort: i }) // the editor shows a supply's first compartment
   })
-  // other compartments keep their place: right after the supply that was above them
-  for (const rows of before.values()) {
+  if (draft.spots) {
+    for (const d of draft.spots) {
+      const st = existing.find((x) => x.productId === d.productId)
+      if (!st?.spots || d.spot < 1 || d.spot >= st.spots.length) throw new OpError('Layout is out of date — reopen the editor.')
+      if (!keep.has(d.sectionId)) throw new OpError('Supply placed in an unknown section.')
+      Object.assign(st.spots[d.spot], { sectionId: d.sectionId, sort: d.sort })
+    }
+    for (const st of existing) {
+      if (st.spots && new Set(st.spots.map((x) => x.sectionId)).size !== st.spots.length) throw new OpError(`${s.products.find((p) => p.id === st.productId)?.name ?? 'A supply'} is in the same compartment twice.`)
+    }
+  } else for (const rows of before.values()) {
+    // other compartments keep their place: right after the supply that was above them
     let last = -1
     let k = 0
     for (const r of rows) {

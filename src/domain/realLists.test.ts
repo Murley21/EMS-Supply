@@ -66,4 +66,21 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(after).toEqual(before)
     expect(() => saveLayout(s, 'emp-admin', 'loc-m102', { sections: secs.filter((x) => x.name !== 'New IV Tray').map((x) => ({ id: x.id, name: x.name })), slots: stock.map((x) => ({ stockId: x.id, productId: x.productId, sectionId: x.sectionId })) })).toThrow(/still has supplies/)
   })
+
+  it("the editor can move one of a supply's other compartments; never twice into the same compartment", () => {
+    const s = createSeed()
+    const secs = s.sections.filter((x) => x.locationId === 'loc-m102').sort((a, b) => a.sort - b.sort)
+    const stock = s.stock.filter((x) => x.locationId === 'loc-m102').sort((a, b) => a.sort - b.sort)
+    const sec = (n: string) => secs.find((x) => x.name === n)!.id
+    const iv18 = stock.find((x) => x.productId === 'prod-iv18')!
+    const red = iv18.spots!.findIndex((x) => x.sectionId === sec('F) Inside IV Cell'))
+    const base = { sections: secs.map((x) => ({ id: x.id, name: x.name })), slots: stock.map((x) => ({ stockId: x.id, productId: x.productId, sectionId: x.sectionId })) }
+    const t = saveLayout(s, 'emp-admin', 'loc-m102', { ...base, spots: [{ productId: 'prod-iv18', spot: red, sectionId: sec('Cabinet A'), sort: -1 }] })
+    const lines = buildChecklist(t, 'loc-m102').filter((l) => l.productId === 'prod-iv18').map((l) => l.sectionName)
+    expect(lines).toContain('Cabinet A')
+    expect(lines).not.toContain('F) Inside IV Cell')
+    expect(buildChecklist(t, 'loc-m102').find((l) => l.sectionName === 'Cabinet A')?.productId).toBe('prod-iv18') // sort -1 = top
+    expect(t.sections.filter((x) => x.locationId === 'loc-m102').every((x) => x.area)).toBe(true)
+    expect(() => saveLayout(s, 'emp-admin', 'loc-m102', { ...base, spots: [{ productId: 'prod-iv18', spot: red, sectionId: sec('Cabinet B'), sort: 1 }] })).toThrow(/same compartment twice/)
+  })
 })
