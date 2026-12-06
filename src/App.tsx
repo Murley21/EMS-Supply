@@ -59,6 +59,7 @@ function Page({ route }: { route: string }) {
   if (route.startsWith('count-')) return <ManualCount locationId={route.slice(6)} />
   if (route.startsWith('inv-')) return <LocationInventory locationId={route.slice(4)} />
   if (route === 'narcotics' || route.startsWith('narc-')) return <NarcoticsPage route={route} />
+  if (route.startsWith('admin-')) return <AdminPage route={route} />
   if (route === 'checkoffs' || route.startsWith('checkoff-')) return <CheckoffsPage route={route} />
   switch (route) {
     case 'inventory':
@@ -92,7 +93,7 @@ export default function App() {
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' || route.startsWith('admin-') ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
 
   const navList = (onClick?: () => void) => (
     <>

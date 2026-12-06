@@ -54,6 +54,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   loaded in the background → `setNdcLookup`): match ONLY on exact `drugKey` (ingredient + per-mL concentration + container size) = `Product.fdaKey`,
   never ingredient alone; FDA data shown as "check against the label";
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
+  Administration (owner 2026-12-06) = ONLY a list of buttons, each option its own page with Back: Rooms / Units (`#units`), Scheduled restock
+  (`#admin-restock`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Daily Checkoffs = MICU cards only (no tabs,
   no supply-closet toggle, no history list); each MICU's open request shows ON ITS CARD (`UnitRequest`);

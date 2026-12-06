@@ -320,3 +320,6 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - **Station 2 by shelf (2026-12-06):** the Station 2 page and its Manual count now follow the cycle-count sheet: Closet 1 · Shelf 1, Shelf 2 … with each supply's spot (Location A, B …). Other closets use their own shelves the same way.
 - **Areas (2026-12-06):** M102 now opens on 4 areas — Inside, Outside, Red Bag, Monitor — each with "N/M checked · K compartments" and an issues badge. Tap an area → its compartments → a compartment's supplies. Monitor has one compartment, so it opens straight to its supplies. "Next" carries on into the next area (the button names it). Compartment names are now short ("A) Left Pocket" under Red Bag).
 - No "Set all to All present" on the compartment list — only inside a compartment. Inside a compartment, "Expiring Drugs" shows only when that compartment has an expiring drug (M102: Drug Box, for the expired Zofran).
+
+## Administration uncluttered (2026-12-06) ✅
+- Administration is now just a list of buttons: Rooms / Units, Scheduled restock, Supply list, Employees & roles, Audit log, Data storage. Each opens its own page; Back returns to Administration. Nothing was removed.

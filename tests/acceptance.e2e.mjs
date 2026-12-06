@@ -98,7 +98,7 @@ await page.getByRole('button', { name: 'Close' }).click()
 await page.goto(url.split('#')[0] + '#inventory')
 check('No Product catalog button on Inventory', (await page.getByRole('button', { name: 'Product catalog' }).count()) === 0)
 await page.goto(url.split('#')[0] + '#admin')
-await page.getByRole('button', { name: 'Open Supply list' }).click()
+await page.getByRole('button', { name: /^Supply list/ }).click()
 await page.getByRole('heading', { name: 'Supply list' }).waitFor()
 const names = ['16g IV catheter', '18g IV catheter', 'Adult nasal cannula', 'Zofran', 'Epinephrine']
 all = true
