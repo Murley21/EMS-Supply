@@ -419,3 +419,7 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Scanning a drug that isn't listed in the open compartment → "Go to <compartment>" (switches there and opens the drug) or "It's here — add it".
 - Keyboard: opens when Scan vials is tapped and goes straight to the Month box on each scan (iPhone only allows the keyboard after a tap — not yet tried on a real iPhone).
 - Camera lens buttons removed (the best lens is still picked by itself).
+
+## New look: MurleyTrac (2026-12-07) ✅
+- Owner: "Can we make the app just look cooler. Call it MurleyTrac for right now. Put some cool fire/EMS graphics on it."
+- New name and badge (Maltese cross with a heartbeat), red/yellow chevron striping, dark sidebar, night-scene sign-in screen and a Dashboard banner with a medic unit (light bar flashes). Nothing else changed.

@@ -22,3 +22,9 @@ body { overflow-x: clip; }
   .print-area, .print-area * { visibility: visible; }
   .print-area { position: absolute; left: 0; top: 0; width: 100%; }
 }
+
+/* MurleyTrac light bar (ui/Brand.tsx NightScene): red lights alternate */
+@keyframes mt-flash { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0.1 } }
+.mt-flash { animation: mt-flash 0.9s infinite; }
+.mt-flash2 { animation: mt-flash 0.9s infinite 0.45s; }
+@media (prefers-reduced-motion: reduce) { .mt-flash, .mt-flash2 { animation: none; } }

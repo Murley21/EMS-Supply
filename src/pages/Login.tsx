@@ -3,6 +3,7 @@ import { api, useDb } from '../api/store'
 import { DEMO_PINS } from '../domain/pin'
 import { ROLE_LABELS } from '../domain/types'
 import { Button, Field, inputCls } from '../ui/kit'
+import { APP_NAME, Badge, Chevrons, NightScene, Wordmark } from '../ui/Brand'
 
 /**
  * Individual sign-in (owner 2026-12-06): pick your name, enter your 4-digit PIN.
@@ -17,12 +18,15 @@ export default function LoginScreen() {
   const [err, setErr] = useState('')
   const people = LOGIN_PEOPLE.map((id) => db.employees.find((e) => e.id === id)).filter((e) => !!e && e.active)
   return (
-    <div className="grid min-h-dvh place-items-center bg-slate-50 p-4 dark:bg-slate-950">
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <span className="grid size-16 place-items-center rounded-2xl bg-red-700 text-4xl font-black text-white">+</span>
-          <h1 className="text-2xl font-bold">EMS-Supply</h1>
-          <p className="text-sm text-slate-500">Sign in</p>
+    <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#0b0d14] p-4">
+      <NightScene className="absolute inset-0 h-full w-full" />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/20 dark:bg-slate-900">
+        <Chevrons className="h-2" />
+        <div className="p-6">
+        <div className="mb-6 flex flex-col items-center gap-2 text-center">
+          <Badge className="size-20" />
+          <h1 aria-label={APP_NAME} className="text-3xl"><Wordmark /></h1>
+          <p className="text-sm text-slate-500">Supply · drugs · checkoffs — sign in</p>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); setErr(api.signIn(choice, pin) ?? '') }} className="space-y-4">
           <Field label="Your name">
@@ -44,6 +48,7 @@ export default function LoginScreen() {
           </ul>
         </details>
         <p className="mt-4 text-center text-xs text-slate-400">Demo sign-in — not real security. Fictional demonstration data only.<br />Training mode: signing in resets all numbers to fresh training data.</p>
+        </div>
       </div>
     </div>
   )

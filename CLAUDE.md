@@ -1,6 +1,6 @@
 # CLAUDE.md — project instructions
 
-**EMS-Supply** — EMS inventory & operations platform (long-term goal: compete with Operative IQ).
+**MurleyTrac** (display name since 2026-12-07, owner: "Call it MurleyTrac for right now"; repo/storage keys still EMS-Supply / ems-inventory) — EMS inventory & operations platform (long-term goal: compete with Operative IQ).
 Owner: a firefighter/paramedic with deep EMS knowledge and limited programming
 experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromebook.
 
@@ -89,6 +89,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   organized like the checkoff — MICU with areas: areas → cabinets → supplies; room: shelves → supplies. Drag ⠿ to order supplies within a
   cabinet/shelf and to order cabinets/shelves (within an area); "Move" sends a supply to another cabinet/shelf (grouped by area, ones already
   holding it greyed); Add cabinet/shelf adds to the open area; rename / delete (when empty) on the cabinet page; draft until Save layout.
+- LOOK (owner 2026-12-07 "make the app just look cooler … fire/EMS graphics"): `ui/Brand.tsx` — Maltese-cross badge with heartbeat (`Badge`), `Wordmark` (Murley + red Trac), red/yellow apparatus `Chevrons` (sidebar, under the top bar), `NightScene` (skyline + medic unit with flashing light bar; login background + Dashboard banner). Dark charcoal sidebar/drawer. No Star of Life (protected mark), no images/web fonts.
 - UI theme (owner): keep pages uncluttered — split busy pages into tabs with `ui/Tabs.tsx`
   (`Tabs` + `useTab`), e.g. Inventory | Supply requests. Daily Checkoffs = MICU cards only (no tabs,
   no supply-closet toggle, no history list); each MICU's open request shows ON ITS CARD (`UnitRequest`);

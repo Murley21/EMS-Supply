@@ -19,6 +19,7 @@ import CheckoffsPage from './pages/Checkoffs'
 import { DrugAudit } from './pages/DrugAudit'
 import ManualCount from './pages/ManualCount'
 import UnitsPage from './pages/Units'
+import { Badge, Chevrons, Wordmark } from './ui/Brand'
 import LoginScreen from './pages/Login'
 import NarcoticsPage from './pages/Narcotics'
 
@@ -110,21 +111,21 @@ export default function App() {
       href={`#${n.route}`}
       onClick={onClick}
       className={`flex min-h-11 items-center gap-3 rounded-xl px-3 font-semibold ${n.sub ? 'ml-6 text-sm' : ''} ${
-        section === n.route ? 'bg-red-700 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+        section === n.route ? 'bg-red-700 text-white shadow-[inset_3px_0_0_#f2b705]' : 'text-slate-300 hover:bg-white/10'
       }`}
     >
       <Icon name={n.icon} className={n.sub ? 'size-4' : 'size-5'} />
       <span className="flex-1">{n.label}</span>
-      {n.soon && <span className={`text-[10px] font-bold uppercase ${section === n.route ? 'text-red-100' : 'text-slate-400'}`}>Soon</span>}
+      {n.soon && <span className={`text-[10px] font-bold uppercase ${section === n.route ? 'text-red-100' : 'text-slate-500'}`}>Soon</span>}
     </a>
   )
 
   const userBox = (
-    <div className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
-      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500"><Icon name="user" className="size-3.5" /> Signed in as</span>
+    <div className="rounded-xl bg-white/5 p-2.5 ring-1 ring-white/10">
+      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-400"><Icon name="user" className="size-3.5" /> Signed in as</span>
       <div className="mt-0.5 flex items-center justify-between gap-2">
-        <span className="min-w-0"><span className="block truncate font-semibold">{me.name}</span><span className="block text-xs text-slate-500">{ROLE_LABELS[me.role]}</span></span>
-        <button onClick={() => { setMenu(false); api.signOut() }} className="rounded-lg px-2 py-1 text-sm font-semibold text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950">Sign out</button>
+        <span className="min-w-0"><span className="block truncate font-semibold text-white">{me.name}</span><span className="block text-xs text-slate-400">{ROLE_LABELS[me.role]}</span></span>
+        <button onClick={() => { setMenu(false); api.signOut() }} className="rounded-lg px-2 py-1 text-sm font-semibold text-red-400 hover:bg-white/10">Sign out</button>
       </div>
     </div>
   )
@@ -135,14 +136,16 @@ export default function App() {
     <div className="min-h-dvh lg:pl-64">
       <Toaster />
       {/* Sidebar (desktop) */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-1 border-r border-slate-200 bg-white p-3 lg:flex dark:border-slate-800 dark:bg-slate-900">
-        <Brand dept={db.department.name} />
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-1 bg-[#14161b] p-3 text-slate-200 lg:flex">
+        <Brand dept={db.department.name} onDark />
+        <Chevrons className="my-2 h-1.5 rounded-full" />
         <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto">{navList()}</nav>
         {userBox}
       </aside>
 
       {/* Top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+      <header className="sticky top-0 z-30 flex items-center gap-2 bg-white/90 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur dark:bg-slate-900/90">
+        <Chevrons className="absolute inset-x-0 bottom-0 h-1" />
         <button className="rounded-lg p-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><Icon name="menu" className="size-6" /></button>
         <div className="lg:hidden"><Brand dept={db.department.name} compact /></div>
         <div className="flex-1" />
@@ -161,8 +164,9 @@ export default function App() {
       {/* Mobile drawer */}
       {menu && (
         <div className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden" onClick={() => setMenu(false)}>
-          <div className="flex h-full w-72 flex-col gap-1 bg-white p-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
-            <Brand dept={db.department.name} />
+          <div className="flex h-full w-72 flex-col gap-1 bg-[#14161b] p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-slate-200" onClick={(e) => e.stopPropagation()}>
+            <Brand dept={db.department.name} onDark />
+            <Chevrons className="my-2 h-1.5 rounded-full" />
             <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto">{navList(() => setMenu(false))}</nav>
             {userBox}
           </div>
@@ -194,15 +198,13 @@ export default function App() {
   )
 }
 
-function Brand({ dept, compact }: { dept: string; compact?: boolean }) {
+function Brand({ dept, compact, onDark }: { dept: string; compact?: boolean; onDark?: boolean }) {
   return (
     <a href="#dashboard" className="flex items-center gap-2.5 px-1 py-1">
-      <span className="grid size-9 place-items-center rounded-xl bg-red-700 text-white">
-        <svg viewBox="0 0 24 24" className="size-5" fill="currentColor"><path d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z" /></svg>
-      </span>
+      <Badge className={compact ? 'size-9' : 'size-11'} />
       <span className="leading-tight">
-        <span className="block font-extrabold">EMS-Supply</span>
-        {!compact && <span className="block text-xs text-slate-500">{dept}</span>}
+        <Wordmark className={`block ${compact ? 'text-lg' : 'text-xl'} ${onDark ? 'text-white' : ''}`} />
+        {!compact && <span className={`block text-xs ${onDark ? 'text-slate-400' : 'text-slate-500'}`}>{dept}</span>}
       </span>
     </a>
   )
