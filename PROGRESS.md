@@ -403,3 +403,7 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner: "write something so my camera knows which lens to use. If there are things in the background it's focusing on that instead of the vials".
 - Live camera now switches by itself to the lens that can focus closest (iPhone Pro: "Triple" — switches to macro by itself; other iPhones: "Dual Wide"). Lens buttons and Zoom buttons under the picture; the lens you pick is remembered.
 - Not yet tried on a real iPhone (tested with a pretend iPhone camera). Live camera works on the GitHub test page, not inside the Claude app.
+
+## Drug audit round 2 (2026-12-07) ✅
+- Owner: organize by location (only locations with medications); scanning a drug pops up all of that drug in its compartment; "Set all" then edit single vials.
+- Audit page now goes Inside → Cabinet A → its drugs, etc. (only compartments with drugs). Scanning a vial pops up every vial of that drug in that compartment: type the date → "Set all N to <date>" → Edit the odd one (e.g. 4 × 3/27 + 1 × 5/27) → Save. "Edit dates" on a drug reopens it.

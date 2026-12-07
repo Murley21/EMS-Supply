@@ -60,8 +60,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   MONTHLY DRUG EXPIRATION AUDIT (owner 2026-12-07; `domain/drugAudit.ts`, `pages/DrugAudit.tsx` `#drugaudit-<id>`, admin page `#admin-drug-audit`):
   OWNER CHANGE 2026-12-07 "I meant last day of the month": due the LAST DAY OF EVERY MONTH (`endOfMonthOf`); admin = on/off only (`start` =
   first due month-end, set when turned on; earlier months never count); may be done up to 7 days early (`EARLY_DAYS`); missed → OVERDUE until the 7 days before the next; only the current month counts (no pile-up); MICU card on Daily Checkoffs shows due / OVERDUE / done + "Start drug audit"
-  (within 7 days or overdue); before that a small ghost "Try drug audit now (early — doesn't count for <due>)" button (owner: "add a button so I can test it now"; saves vial dates, doesn't count). Audit: scan each vial (Scanner, keepOpen) → pop-up types the label date (2D date = no typing) → pop-up button
-  "Set all N <drug>" or row button "Set all N other <drug> to <date>" (owner: "scan one and then say set to all"); nothing saved until
+  (within 7 days or overdue); before that a small ghost "Try drug audit now (early — doesn't count for <due>)" button (owner: "add a button so I can test it now"; saves vial dates, doesn't count). Audit page (owner 2026-12-07 round 2) is BY COMPARTMENT in layout order (area heading, compartment card; only compartments
+  holding drugs; a drug's vials = its first compartment). Scan a vial → pop-up `GroupDates` lists EVERY vial of that drug in its compartment
+  (scanned one first, 2D date pre-filled): type the scanned vial's date → "Set all N <drug> to <date>" → "Edit" any vial with another date
+  (owner: "4 3/27's and 1 5/27 — set all and then edit one") → Save; vials left blank stay unchecked; row "Edit dates" reopens it; nothing saved until
   "Finish audit" (`completeDrugAudit`: dates replace the records, unscanned vials keep their date, record in `s.drugAudits`); finish screen
   offers Remove expiring drugs. Setting + finished audits survive the training reset (`keepDrugAudit`).
   RECEIVING (owner 2026-12-07) = ONLY from the supplier (Bound Tree Medical, `SUPPLIER` in queries.ts — just a name, NO Bound Tree integration) into the Main Closet (`receivingLocation`: the restricted closet); no location picker; `receive` in ops refuses any other location; everything else moves by transfer;

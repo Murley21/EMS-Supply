@@ -51,8 +51,8 @@ E1. Inventory → Main Inventory: Zofran shows one yellow date × 15 (its lot 10
 ### Monthly drug expiration audit
 1. Administration → Drug expiration audit: ON (due the last day of every month). (Uncheck + Save turns it off: the MICU cards no longer show it.)
 2. Daily Checkoffs: M102 card says "Monthly drug audit due <last day of month>". In the last 7 days of the month it adds "(in N days)" and a Start drug audit button.
-3. Scan vials → scan one Adenosine → type month/year → tap "Set all N Adenosine": every Adenosine shows N/N ✓ with that date.
-4. Scan another drug → Save vial → on its row tap "Set all N other … to …".
+3. The page is grouped by area and compartment (only compartments with drugs).
+4. Scan vials → scan one Adenosine → a pop-up lists every Adenosine in that compartment. Type 03/27 → "Set all N Adenosine to Mar 31, 2027" → Edit on the last vial → type 05/27 → Done → Save. The row shows "N−1 × Exp Mar 31, 2027" and "1 × Exp May 31, 2027".
 5. Finish audit → (asked if some weren't scanned) → done screen. The M102 card shows "Drug audit done … next due …".
 
 ### Expiring Drugs

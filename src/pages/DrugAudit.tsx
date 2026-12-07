@@ -3,15 +3,15 @@ import { api, useCan, useDb } from '../api/store'
 import { drugAuditStatus, type DrugAuditCheck } from '../domain/drugAudit'
 import { needsReplacing } from '../domain/checkoff'
 import { expiredToPull } from '../domain/ops'
-import { itemsAt, locationById, productById } from '../domain/queries'
+import { itemsAt, layoutOf, locationById, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { ID, Item } from '../domain/types'
 import { fmtDate } from '../domain/util'
 import { go, goBack } from '../router'
-import { Badge, Button, Card, ConfirmDialog, Empty, PageHeader, toast } from '../ui/kit'
+import { Badge, Button, Card, ConfirmDialog, Empty, Modal, PageHeader, toast } from '../ui/kit'
 import { simSamples } from '../ui/samples'
 import { Scanner } from '../ui/Scanner'
-import { VialDateModal } from '../ui/VialDate'
+import { ExpiryInput } from '../ui/VialDate'
 import { PullExpired } from './PullExpired'
 
 /**
@@ -19,15 +19,18 @@ import { PullExpired } from './PullExpired'
  * barcode scanner and type the date on its label (2D codes with a date need no typing). "Set all" gives every
  * other vial of that drug on the unit the same date (e.g. 5 Adenosine with one expiration: scan one, set all).
  * Nothing is saved until "Finish audit"; then the dates read replace the records.
+ * Owner 2026-12-07 (2nd round): organized BY COMPARTMENT (only compartments holding drugs); scanning a vial pops up
+ * EVERY vial of that drug in its compartment, with "Set all to <date>" and then each vial's date editable
+ * ("if there are 4 3/27's and 1 5/27 you can set all and then edit one").
  */
+type Check = { expiration: string; setAll?: boolean }
 export function DrugAudit({ locationId }: { locationId: ID }) {
   const db = useDb()
   const allowed = useCan('checkoff.perform')
   const loc = locationById(db, locationId)
-  const [checks, setChecks] = useState<Record<ID, { expiration: string; setAll?: boolean }>>({})
+  const [checks, setChecks] = useState<Record<ID, Check>>({})
   const [scanOpen, setScanOpen] = useState(false)
-  const [ask, setAsk] = useState<{ itemId: ID; productId: ID } | null>(null)
-  const [lastDrug, setLastDrug] = useState<ID | null>(null)
+  const [ask, setAsk] = useState<{ productId: ID; scannedId: ID; scannedExp?: string } | null>(null)
   const [finishAsk, setFinishAsk] = useState(false)
   const [discardAsk, setDiscardAsk] = useState(false)
   const [finished, setFinished] = useState<{ checked: number; vials: number; expired: number } | null>(null)
@@ -36,36 +39,21 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   if (!allowed) return <Empty icon="lock" title="Not allowed">Drug audits are done by people who do checkoffs.</Empty>
 
   const vials = itemsAt(db, locationId).filter((i) => productById(db, i.productId)?.tracking === 'individual')
-  const drugs = [...new Set(vials.map((v) => v.productId))]
-    .map((id) => ({ id, name: productById(db, id)?.name ?? '?', vials: vials.filter((v) => v.productId === id) }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const vialsOf = (productId: ID) => vials.filter((v) => v.productId === productId)
+  // Compartments in layout order, only those holding drugs (a drug's vials belong to its first compartment)
+  const lay = layoutOf(db, locationId)
+  const placed = new Set<ID>()
+  const groups: { id: string; area?: string; name: string; drugs: ID[] }[] = []
+  for (const { section, stock } of lay.sections) {
+    const ds = stock.map((st) => st.productId).filter((pid) => !placed.has(pid) && vialsOf(pid).length)
+    ds.forEach((pid) => placed.add(pid))
+    if (ds.length) groups.push({ id: section.id, area: section.area, name: section.name, drugs: ds })
+  }
+  const rest = [...new Set(vials.map((v) => v.productId))].filter((pid) => !placed.has(pid))
+  if (rest.length) groups.push({ id: 'other', name: lay.sections.length ? 'Not in a compartment' : 'Drugs', drugs: rest.sort((a, b) => (productById(db, a)?.name ?? '').localeCompare(productById(db, b)?.name ?? '')) })
+  const whereOf = (productId: ID) => { const g = groups.find((x) => x.drugs.includes(productId)); return g ? [g.area, g.name].filter(Boolean).join(' · ') : '' }
   const checkedCount = vials.filter((v) => checks[v.id]).length
   const status = drugAuditStatus(db, locationId)
-  const lastDateOf = (productId: ID) => { const v = [...vials].reverse().find((x) => x.productId === productId && checks[x.id] && !checks[x.id].setAll); return v ? checks[v.id].expiration : undefined }
-  const left = (productId: ID) => vials.filter((v) => v.productId === productId && !checks[v.id])
-
-  const record = (itemId: ID, productId: ID, expiration: string) => {
-    setChecks((c) => ({ ...c, [itemId]: { expiration } }))
-    setLastDrug(productId)
-    const p = productById(db, productId)
-    const n = left(productId).length - 1
-    const msg = `${p?.name} · Exp ${fmtDate(expiration)}${n > 0 ? ` — ${n} more ${p?.name} to check` : ''}`
-    toast(needsReplacing(expiration) ? `${msg} — EXPIRED / EXPIRING` : msg, needsReplacing(expiration) ? 'err' : 'ok')
-  }
-  /** Give every not-yet-checked vial of this drug the same date (owner: "scan one and then say set to all"). */
-  const setAll = (productId: ID, expiration: string, scannedId?: ID) => {
-    const rest = left(productId).filter((v) => v.id !== scannedId)
-    setChecks((c) => {
-      const n = { ...c }
-      if (scannedId) n[scannedId] = { expiration }
-      for (const v of rest) if (!n[v.id]) n[v.id] = { expiration, setAll: true }
-      return n
-    })
-    setLastDrug(productId)
-    const name = productById(db, productId)?.name
-    const msg = `All ${name} set to Exp ${fmtDate(expiration)} (${rest.length + (scannedId ? 1 : 0)} vial${rest.length + (scannedId ? 1 : 0) === 1 ? '' : 's'})`
-    toast(needsReplacing(expiration) ? `${msg} — EXPIRED / EXPIRING` : msg, needsReplacing(expiration) ? 'err' : 'ok')
-  }
 
   const onScan = (code: string) => {
     const r = resolveScan(db, code, locationId)
@@ -73,19 +61,27 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
     let productId: ID
     if (r.kind === 'item') {
       if (r.item.locationId !== locationId || r.item.status !== 'in_stock') return toast(`${r.item.uid} is not on ${loc.name}.`, 'err')
-      if (checks[r.item.id]) return toast(`${r.product.name} ${r.item.uid} was already checked.`, 'warn')
       vial = r.item
       productId = r.product.id
     } else if (r.kind === 'individual-product') {
       productId = r.product.id
-      if (!vials.some((v) => v.productId === productId)) return toast(`The app has no ${r.product.name} on ${loc.name}.`, 'err')
-      vial = left(productId)[0]
-      if (!vial) return toast(`Every ${r.product.name} on ${loc.name} is already checked. If there are more on the unit, fix the count with a checkoff.`, 'warn')
+      if (!vialsOf(productId).length) return toast(`The app has no ${r.product.name} on ${loc.name}.`, 'err')
+      vial = vialsOf(productId).find((v) => !checks[v.id]) ?? vialsOf(productId)[0]
     } else if (r.kind === 'bulk') return toast(`${r.product.name} is not a drug — only drug vials are audited.`, 'err')
     else return toast(`Barcode ${code} is not a drug the app knows. Link it in Receiving first.`, 'err')
-    if (r.kind === 'individual-product' && r.gs1?.expiration) return record(vial.id, productId, r.gs1.expiration)
     setScanOpen(false)
-    setAsk({ itemId: vial.id, productId })
+    setAsk({ productId, scannedId: vial.id, scannedExp: r.kind === 'individual-product' ? r.gs1?.expiration : undefined })
+  }
+  const saveGroup = (productId: ID, rows: Record<ID, Check>) => {
+    setChecks((c) => {
+      const n = { ...c }
+      for (const v of vialsOf(productId)) { if (rows[v.id]?.expiration) n[v.id] = rows[v.id]; else delete n[v.id] }
+      return n
+    })
+    const p = productById(db, productId)
+    const dated = Object.values(rows).filter((x) => x.expiration)
+    const bad = dated.filter((x) => needsReplacing(x.expiration)).length
+    toast(`${p?.name}: ${dated.length} of ${vialsOf(productId).length} dated${bad ? ` — ${bad} EXPIRED / EXPIRING` : ''}`, bad ? 'err' : 'ok')
   }
 
   const finish = () => {
@@ -113,61 +109,55 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
     )
   }
 
-  const last = lastDrug ? { id: lastDrug, name: productById(db, lastDrug)?.name, date: lastDateOf(lastDrug), rest: left(lastDrug).length } : null
-  const setAllButton = last?.date && last.rest > 0 && (
-    <Button variant="primary" className="w-full" onClick={() => setAll(last.id, last.date!)}>Set all {last.rest} other {last.name} to {fmtDate(last.date)}</Button>
-  )
-  const askP = ask ? productById(db, ask.productId) : null
-  const askRest = ask ? left(ask.productId).filter((v) => v.id !== ask.itemId).length : 0
-
   return (
     <div className="space-y-4 pb-24">
       <PageHeader back={() => (checkedCount ? setDiscardAsk(true) : goBack('checkoffs'))} title={`${loc.name} drug expiration audit`}
-        subtitle={`Scan each drug vial and type the date on its label. Same date on every vial of a drug? Scan one, then "Set all".${status ? ` Due ${fmtDate(status.due)}.` : ''}`} />
+        subtitle={`Scan a vial: all of that drug in its compartment pop up. Type the date, "Set all", then fix any vial with a different date.${status ? ` Due ${fmtDate(status.due)}.` : ''}`} />
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <div className="flex-1"><div className="num text-2xl font-bold">{checkedCount} / {vials.length}</div><div className="text-sm text-slate-500">vials checked</div></div>
         <Button variant="primary" size="lg" icon="scan" onClick={() => setScanOpen(true)}>Scan vials</Button>
       </Card>
-      {setAllButton}
-      {drugs.length === 0 ? <Empty icon="box" title="No drugs on this unit in the app" /> : (
-        <Card>
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {drugs.map((d) => {
-              const done = d.vials.filter((v) => checks[v.id])
-              const dates = new Map<string, number>()
-              for (const v of done) dates.set(checks[v.id].expiration, (dates.get(checks[v.id].expiration) ?? 0) + 1)
-              const date = lastDateOf(d.id)
-              return (
-                <li key={d.id} className="px-4 py-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <b>{d.name}</b>
-                    {done.length === d.vials.length ? <Badge tone="green">{done.length}/{d.vials.length} ✓</Badge> : <Badge tone={done.length ? 'amber' : 'slate'}>{done.length}/{d.vials.length}</Badge>}
-                  </div>
-                  {[...dates].sort().map(([dt, n]) => (
-                    <div key={dt} className={`text-sm ${needsReplacing(dt) ? 'font-bold text-red-700 dark:text-red-400' : 'text-slate-500'}`}>{n} × Exp {fmtDate(dt)}{needsReplacing(dt) && ' — EXPIRED / EXPIRING'}</div>
-                  ))}
-                  {date && done.length < d.vials.length && (
-                    <Button size="sm" className="mt-1" onClick={() => setAll(d.id, date)}>Set all {d.vials.length - done.length} other {d.name} to {fmtDate(date)}</Button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </Card>
-      )}
+      {groups.length === 0 ? <Empty icon="box" title="No drugs on this unit in the app" /> : groups.map((g, gi) => (
+        <section key={g.id}>
+          {g.area && g.area !== groups[gi - 1]?.area && <h2 className="mb-1 mt-2 text-lg font-bold">{g.area}</h2>}
+          <Card>
+            <div className="border-b border-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-300">{g.name}</div>
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {g.drugs.map((pid) => {
+                const vs = vialsOf(pid)
+                const done = vs.filter((v) => checks[v.id])
+                const dates = new Map<string, number>()
+                for (const v of done) dates.set(checks[v.id].expiration, (dates.get(checks[v.id].expiration) ?? 0) + 1)
+                return (
+                  <li key={pid} className="flex items-start justify-between gap-2 px-4 py-3">
+                    <div className="min-w-0">
+                      <b>{productById(db, pid)?.name}</b>
+                      {[...dates].sort().map(([dt, n]) => (
+                        <div key={dt} className={`text-sm ${needsReplacing(dt) ? 'font-bold text-red-700 dark:text-red-400' : 'text-slate-500'}`}>{n} × Exp {fmtDate(dt)}{needsReplacing(dt) && ' — EXPIRED / EXPIRING'}</div>
+                      ))}
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {done.length === vs.length ? <Badge tone="green">{done.length}/{vs.length} ✓</Badge> : <Badge tone={done.length ? 'amber' : 'slate'}>{done.length}/{vs.length}</Badge>}
+                      {done.length > 0 && <Button size="sm" variant="ghost" onClick={() => setAsk({ productId: pid, scannedId: vs[0].id })}>Edit dates</Button>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
+        </section>
+      ))}
       <div className="fixed inset-x-0 bottom-16 z-20 px-4 sm:bottom-4 lg:left-64">
         <Button variant="success" size="lg" className="w-full shadow-lg" disabled={!checkedCount} onClick={() => (checkedCount < vials.length ? setFinishAsk(true) : finish())}>Finish audit ({checkedCount} of {vials.length} checked)</Button>
       </div>
 
       <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title={`Drug audit · ${loc.name}`} samples={simSamples(db, locationId)} onScan={onScan}
-        status={<div className="space-y-2"><div className="text-sm font-semibold">{checkedCount} of {vials.length} vials checked</div>{setAllButton}</div>} />
+        status={<div className="text-sm font-semibold">{checkedCount} of {vials.length} vials checked</div>} />
 
-      {ask && askP && (
-        <VialDateModal title={askP.name} hideLot initial={{ lot: '', expiration: '' }} last={lastDateOf(ask.productId)} saveLabel="Save vial"
-          note="Type the expiration printed on this vial's label."
-          allLabel={askRest > 0 ? `Set all ${askRest + 1} ${askP.name}` : undefined}
-          onSaveAll={(c) => { const a = ask; setAsk(null); setAll(a.productId, c.expiration, a.itemId); setScanOpen(true) }}
-          onSave={(c) => { const a = ask; setAsk(null); record(a.itemId, a.productId, c.expiration); setScanOpen(true) }}
+      {ask && (
+        <GroupDates name={productById(db, ask.productId)?.name ?? ''} where={whereOf(ask.productId)} vials={vialsOf(ask.productId)} scannedId={ask.scannedId}
+          scannedExp={ask.scannedExp} current={checks}
+          onSave={(rows) => { saveGroup(ask.productId, rows); setAsk(null); setScanOpen(true) }}
           onClose={() => { setAsk(null); setScanOpen(true) }} />
       )}
 
@@ -177,5 +167,66 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
       <ConfirmDialog open={discardAsk} onClose={() => setDiscardAsk(false)} title="Leave the drug audit?" danger confirmLabel="Leave without saving"
         body="The vials you scanned are not saved until you tap Finish audit." onConfirm={() => goBack('checkoffs')} />
     </div>
+  )
+}
+
+/**
+ * Pop-up after scanning a drug (owner 2026-12-07): every vial of that drug in its compartment. Type the scanned
+ * vial's date → "Set all N to <date>" → tap Edit on any vial with a different date. Vials left without a date stay unchecked.
+ */
+function GroupDates({ name, where, vials, scannedId, scannedExp, current, onSave, onClose }: {
+  name: string
+  where: string
+  vials: Item[]
+  scannedId: ID
+  scannedExp?: string
+  current: Record<ID, Check>
+  onSave: (rows: Record<ID, Check>) => void
+  onClose: () => void
+}) {
+  const order = [...vials.filter((v) => v.id === scannedId), ...vials.filter((v) => v.id !== scannedId)]
+  const [rows, setRows] = useState<Record<ID, Check>>(() => {
+    const r: Record<ID, Check> = {}
+    for (const v of vials) if (current[v.id]) r[v.id] = current[v.id]
+    if (scannedExp) r[scannedId] = { expiration: scannedExp }
+    return r
+  })
+  const [editing, setEditing] = useState<ID | null>(rows[scannedId]?.expiration ? null : scannedId)
+  const [ver, setVer] = useState(0) // remount a date field after "Set all"
+  const first = rows[scannedId]?.expiration ?? ''
+  const setOne = (id: ID, expiration: string) => setRows((r) => ({ ...r, [id]: { expiration } }))
+  const setAll = () => {
+    setRows(() => { const r: Record<ID, Check> = {}; for (const v of vials) r[v.id] = v.id === scannedId ? { expiration: first } : { expiration: first, setAll: true }; return r })
+    setEditing(null)
+    setVer(ver + 1)
+  }
+  const dated = vials.filter((v) => rows[v.id]?.expiration).length
+  return (
+    <Modal center open onClose={onClose} title={<span>{name}{where && <span className="block text-sm font-normal text-slate-500">{where} · {vials.length} vial{vials.length === 1 ? '' : 's'}</span>}</span>}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" size="lg" disabled={!dated} onClick={() => onSave(rows)}>Save ({dated} of {vials.length} dated)</Button></>}>
+      <div className="space-y-3">
+        {vials.length > 1 && (
+          <Button variant="primary" className="w-full" disabled={!first} onClick={setAll}>{first ? `Set all ${vials.length} ${name} to ${fmtDate(first)}` : `Type the scanned vial's date, then "Set all"`}</Button>
+        )}
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+          {order.map((v, i) => {
+            const exp = rows[v.id]?.expiration ?? ''
+            const open = editing === v.id
+            return (
+              <li key={v.id} className="px-3 py-2" data-vial={i + 1}>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold">Vial {i + 1}{v.id === scannedId && <span className="font-normal text-slate-500"> · scanned</span>}</div>
+                    <div className={`text-sm ${exp && needsReplacing(exp) ? 'font-bold text-red-700 dark:text-red-400' : 'text-slate-500'}`}>{exp ? <>Exp {fmtDate(exp)}{needsReplacing(exp) && ' — EXPIRED / EXPIRING'}</> : 'No date yet'}</div>
+                  </div>
+                  <Button size="sm" variant={open ? 'primary' : 'secondary'} aria-label={`${open ? 'Done' : 'Edit'} vial ${i + 1}`} onClick={() => setEditing(open ? null : v.id)}>{open ? 'Done' : 'Edit'}</Button>
+                </div>
+                {open && <div className="mt-2"><ExpiryInput key={`${v.id}-${ver}`} autoFocus value={exp} onChange={(e) => setOne(v.id, e)} /></div>}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </Modal>
   )
 }
