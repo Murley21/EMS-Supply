@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildChecklist, needsReplacing, lineMin, lineStatus, suggestedQty } from './checkoff'
-import { completeCheckoff, saveLayout, setPars } from './ops'
+import { completeCheckoff, receive, saveLayout, setPars } from './ops'
 import { expiringSoon, onHand, itemsAt } from './queries'
 import { createSeed } from './seed'
 import { createTrainingData, keepLinkedBarcodes, keepVials } from './training'
@@ -59,6 +59,10 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     // vials with no date are listed last and never count as expired / expiring
     expect(needsReplacing('')).toBe(false)
     expect(expiringSoon(fresh, 'loc-st2', 'prod-zofran-odt').every((x) => x.date)).toBe(true)
+    // Receiving only goes into the Main Closet (owner 2026-12-07)
+    const rec = (locationId: string) => receive(fresh, { requestId: 'r-' + locationId, employeeId: 'emp-admin', locationId, reference: '', bulk: [], units: [{ productId: 'prod-zofran', count: 1, lot: '', expiration: '2027-04-30', serial: '', manufacturerBarcode: '' }], placements: {} })
+    expect(() => rec('loc-st2')).toThrow(/Main Closet only/)
+    expect(rec('loc-main').transactions.at(-1)!.reason).toContain('Bound Tree Medical')
     // data from an older version (practice vials) is not carried over
     const older = { ...old, migrations: [] }
     expect(keepVials(createTrainingData(), older).items.length).toBe(createTrainingData().items.length)

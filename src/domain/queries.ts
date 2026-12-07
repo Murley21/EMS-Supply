@@ -197,3 +197,9 @@ export function matchLot(groups: LotGroup[], gs1: { lot?: string; expiration?: s
   }
   return { group: groups[0], ambiguous: groups.length > 1, notFound: groups.length === 0 }
 }
+
+/** Owner 2026-12-07: Receiving is ONLY from the supplier (Bound Tree Medical) into the Main Closet. Everything else moves by transfer. */
+export const SUPPLIER = 'Bound Tree Medical'
+export function receivingLocation(s: DbState) {
+  return s.locations.find((l) => !l.archived && l.kind === 'closet' && l.restricted) ?? s.locations.find((l) => l.id === 'loc-main')
+}

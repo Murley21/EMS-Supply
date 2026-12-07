@@ -56,6 +56,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   as that supply; form / strength / container rules only where two supplies share an ingredient (Epi 1:10000 = 0.1 mg/mL, Epi 1:1000 = 1 mg/mL not
   1 mL vial / auto-injector, Epi 1:1 vial = 1 mg/mL 1 mL vial, Zofran inj vs ODT, Dextrose 10% only 100 mg/mL); single-ingredient only; no vial may
   match two supplies (`fdaMatch.test.ts` checks the whole FDA list). Oral Glucose and Tetracaine are not in the FDA list; FDA data shown as "check against the label";
+  RECEIVING (owner 2026-12-07) = ONLY from the supplier (Bound Tree Medical, `SUPPLIER` in queries.ts — just a name, NO Bound Tree integration) into the Main Closet (`receivingLocation`: the restricted closet); no location picker; `receive` in ops refuses any other location; everything else moves by transfer;
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
   Administration (owner 2026-12-06) = ONLY a list of buttons, each option its own page with Back: Rooms / Units (`#units`), Scheduled restock
   (`#admin-restock`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ExpiryInput } from '../ui/VialDate'
 import { api, useCan, useDb } from '../api/store'
 import type { Gs1Data } from '../domain/gs1'
-import { activeLocations, locationById, productById } from '../domain/queries'
+import { locationById, productById, receivingLocation, SUPPLIER } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import { describeDrug, drugKey, type FdaDrug } from '../domain/ndc'
 import type { ID, Item, Product } from '../domain/types'
@@ -34,8 +34,8 @@ export default function ReceivingPage() {
   const db = useDb()
   const allowed = useCan('inventory.receive')
   const canCatalog = useCan('catalog.edit')
-  const locs = activeLocations(db)
-  const [locationId, setLocationId] = useState(() => locs.find((l) => l.id === 'loc-main')?.id ?? locs[0]?.id)
+  // Owner 2026-12-07: only from the supplier into the Main Closet — everything else is a transfer
+  const locationId = receivingLocation(db)?.id ?? 'loc-main'
   const [reference, setReference] = useState('')
   const [bulk, setBulk] = useState<Record<ID, number>>({})
   const [batches, setBatches] = useState<Batch[]>([])
@@ -147,15 +147,11 @@ export default function ReceivingPage() {
 
   return (
     <div>
-      <PageHeader title="Receiving" subtitle="Scan the manufacturer barcode on incoming products and enter a quantity. Medications also need their lot and expiration (2D barcodes fill these in automatically)." />
+      <PageHeader title="Receiving" subtitle={`Shipments from ${SUPPLIER} into the ${loc?.name ?? "Main Closet"}. Scan each product and enter how many; drugs also need the expiration on the label.`} />
 
       <Card className="mb-4 p-4">
-        <div className="mb-2 font-bold">Receiving into</div>
-        <div className="flex flex-wrap gap-2">
-          {locs.map((l) => (
-            <button key={l.id} disabled={total > 0 && l.id !== locationId} onClick={() => { setLocationId(l.id); setPlacements({}) }} className={`min-h-11 rounded-xl px-4 font-semibold ring-1 disabled:opacity-30 ${l.id === locationId ? 'bg-red-700 text-white ring-red-700' : 'ring-slate-300 dark:ring-slate-600'}`}>{l.name}</button>
-          ))}
-        </div>
+        <div className="text-lg font-bold">{SUPPLIER} <span className="text-slate-400">→</span> {loc?.name}</div>
+        <p className="text-sm text-slate-500">Shipments from the supplier go into the {loc?.name}. To move supplies anywhere else, use a transfer.</p>
         <div className="mt-3 max-w-sm"><Field label="Packing slip / invoice # (optional)"><input className={inputCls} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. BT-448812" /></Field></div>
       </Card>
 

@@ -374,3 +374,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Station 2 drugs = the cycle-count sheet's counts again, as real vials with **expiration "not entered yet"** (the sheet has no dates) — no made-up lots or dates.
 - When a vial is scanned in a transfer and its label date typed, that date is saved on one of these vials. Vials without a date never show as expired / expiring.
 - Signing in again keeps the vials as they are (with the dates entered). M102 drugs still start at 0 (question for the owner: use the M102 PDF's on-hand too?).
+
+## Receiving = Bound Tree → Main Closet only (2026-12-07) ✅
+- Owner: "Receiving should ONLY be from the supplier (Bound Tree Medical) to the main closet. Everything else is done by a transfer."
+- Receiving page shows "Bound Tree Medical → Main Closet"; the choice of other places is gone, and the app refuses receiving anywhere else.
+- Each receipt is recorded as "From Bound Tree Medical" (+ packing slip #). This is only a name — there is NO connection to Bound Tree's systems.

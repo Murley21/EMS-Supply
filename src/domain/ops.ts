@@ -11,7 +11,7 @@ import { createSeed, DEFAULT_AMBULANCE_EQUIPMENT, defaultCheckMode } from './see
 import { foundBySupply, lineMin, lineStatus, needsReplacing } from './checkoff'
 import type { CheckMode, CheckoffLine, DbState, Employee, ID, Location, Product, Stock, Transaction, TxLine } from './types'
 import { newId, newItemUid } from './util'
-import { availableAt, heldAt, heldItemIds } from './queries'
+import { availableAt, heldAt, heldItemIds, receivingLocation, SUPPLIER } from './queries'
 
 export class OpError extends Error {}
 
@@ -569,6 +569,7 @@ export function receive(prev: DbState, inp: ReceiveInput): DbState {
   actor(s, inp.employeeId, 'inventory.receive')
   if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('This shipment was already received.')
   const loc = activeLoc(s, inp.locationId)
+  if (loc.id !== receivingLocation(s)?.id) throw new OpError(`Receiving goes into the ${receivingLocation(s)?.name ?? 'Main Closet'} only. Use a transfer to move supplies anywhere else.`)
   if (!inp.bulk.length && !inp.units.length) throw new OpError('Nothing to receive.')
 
   const bulk = new Map<ID, number>()
@@ -626,7 +627,7 @@ export function receive(prev: DbState, inp: ReceiveInput): DbState {
     }
   }
   for (const [productId, ids] of byProduct) lines.push({ productId, qty: ids.length, itemIds: ids })
-  s.transactions.push({ id: newId(), requestId: inp.requestId, type: 'receive', at: now, employeeId: inp.employeeId, fromLocationId: null, toLocationId: loc.id, lines, reason: inp.reference.trim() ? `Ref ${inp.reference.trim()}` : '' })
+  s.transactions.push({ id: newId(), requestId: inp.requestId, type: 'receive', at: now, employeeId: inp.employeeId, fromLocationId: null, toLocationId: loc.id, lines, reason: `From ${SUPPLIER}${inp.reference.trim() ? ` · Ref ${inp.reference.trim()}` : ''}` })
   return s
 }
 
