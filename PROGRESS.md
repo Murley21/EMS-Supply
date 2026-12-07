@@ -433,3 +433,9 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner: "We also need a confirmation pop up for this. I accidentally gave glucose an Afrin barcode."
 - Picking a drug for a barcode now asks "Save this barcode to <drug>?" first.
 - Scanning a barcode saved to the wrong drug: the drug's pop-up has "Not <drug>? This barcode was saved to the wrong drug" → Remove barcode → pick the right drug.
+
+## Drug audit: keyboard, speed, spacing, "Scan medication" (2026-12-07) ✅
+- Keyboard: tapping buttons while scanning no longer takes the keyboard away; it comes back after any tap.
+- Speed: the camera stops reading barcodes while a pop-up is open (that work was slowing the phone).
+- A tap just outside a pop-up no longer closes it; Edit / Done buttons are bigger and further apart.
+- "Scan vials" → "Scan medication"; counts say "meds".

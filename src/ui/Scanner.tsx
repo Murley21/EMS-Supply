@@ -51,6 +51,8 @@ export function Scanner({
   allowGenerate,
   keepOpen,
   status,
+  paused,
+  stay,
 }: {
   open: boolean
   onClose: () => void
@@ -60,6 +62,10 @@ export function Scanner({
   allowGenerate?: boolean // assign mode: offer "generate a test barcode"
   keepOpen?: boolean // stay open for repeated scans (transfers)
   status?: ReactNode // live progress shown inside the scanner (e.g. vials left)
+  /** a pop-up is open over the scanner: camera keeps running but stops reading (reading frames is heavy — made the phone slow, owner 2026-12-07) */
+  paused?: boolean
+  /** a tap outside doesn't close the scanner */
+  stay?: boolean
 }) {
   const camOk = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   const [mode, setModeState] = useState<Mode>(camFirst ? 'camera' : lastMode)
@@ -89,6 +95,8 @@ export function Scanner({
   }
   const emitRef = useRef(emit)
   emitRef.current = emit
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
 
   useEffect(() => {
     if (open) {
@@ -140,14 +148,14 @@ export function Scanner({
         let timer = 0
         const tick = async () => {
           if (cancelled) return
-          if (v.videoWidth) {
+          if (v.videoWidth && !pausedRef.current && !document.hidden) {
             canvas.width = v.videoWidth
             canvas.height = v.videoHeight
             ctx.drawImage(v, 0, 0)
             const code = await readBarcode(ctx.getImageData(0, 0, canvas.width, canvas.height)).catch(() => null)
             if (code && !cancelled) emitRef.current(code, 'camera')
           }
-          if (!cancelled) timer = window.setTimeout(tick, 120)
+          if (!cancelled) timer = window.setTimeout(tick, pausedRef.current ? 300 : 150)
         }
         void tick()
         stop = () => { window.clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); v.srcObject = null; trackRef.current = null }
@@ -202,7 +210,7 @@ export function Scanner({
   ]
 
   return (
-    <Modal open={open} onClose={onClose} title={title}>
+    <Modal open={open} onClose={onClose} title={title} stay={stay}>
       {status && <div className="mb-3">{status}</div>}
       <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
         {tabs.map(([m, icon, label]) => (

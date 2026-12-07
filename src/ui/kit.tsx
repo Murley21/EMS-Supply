@@ -141,7 +141,8 @@ export const inputCls =
   'w-full min-h-11 rounded-xl border-0 bg-white px-3 text-base ring-1 ring-slate-300 focus:ring-2 focus:ring-red-600 outline-none dark:bg-slate-800 dark:ring-slate-600'
 
 // ---------------------------------------------------------------- modal
-export function Modal({ open, onClose, title, children, footer, wide, center }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; center?: boolean }) {
+/** `stay`: a tap outside does NOT close it (pop-ups where a stray tap would lose what was typed — owner 2026-12-07 drug audit). */
+export function Modal({ open, onClose, title, children, footer, wide, center, stay }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; center?: boolean; stay?: boolean }) {
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -151,7 +152,7 @@ export function Modal({ open, onClose, title, children, footer, wide, center }: 
   if (!open) return null
   // Portal to <body>: a parent with a blur / transform (e.g. a sticky header) would otherwise trap the overlay.
   return createPortal(
-    <div className={`fixed inset-0 z-50 flex justify-center bg-slate-950/50 ${center ? 'items-center p-4' : 'items-end sm:items-center sm:p-4'}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`fixed inset-0 z-50 flex justify-center bg-slate-950/50 ${center ? 'items-center p-4' : 'items-end sm:items-center sm:p-4'}`} onMouseDown={(e) => !stay && e.target === e.currentTarget && onClose()}>
       <div className={`flex max-h-[92dvh] w-full flex-col ${center ? 'rounded-2xl' : 'rounded-t-3xl'} bg-white shadow-2xl sm:rounded-2xl dark:bg-slate-900 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`} role="dialog" aria-modal>
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <h2 className="text-lg font-bold">{title}</h2>
@@ -160,7 +161,7 @@ export function Modal({ open, onClose, title, children, footer, wide, center }: 
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-800">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-800">{footer}</div>}
       </div>
     </div>,
     document.body,

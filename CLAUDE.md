@@ -79,7 +79,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   EPI (owner 2026-12-07): "Epi 1:1 Vial (25 pack)" = "Epi 1:1000" — every 1 mg/mL vial (not auto-injectors) scans as Epi 1:1000; the Epi 1:1 line stays only on Station 2's sheet (AF label). On Finish they become real vials at the unit pinned to that compartment (`Item.sectionId`, `vialsBySpot` honors it), adjust tx
   'Found on drug expiration audit', record `added`; PAR NEVER CHANGES. Drug not in this compartment → pop-up "Go to <compartment>" (switches + opens the drug).
   Keyboard: a hidden numeric input (`proxy`) is focused on the "Scan vials" tap so iPhones keep the keyboard; the scanner stays open under the pop-up and
-  focus moves to the Month box; the same code isn't re-read for 4 s after a pop-up closes. Camera lens BUTTONS removed (auto best lens kept; zoom kept).
+  focus moves to the Month box; the same code isn't re-read for 4 s after a pop-up closes. OWNER 2026-12-07 (keyboard still dropping, screen slow, buttons close): while the scanner is open, a document
+  mousedown on anything but a typing box keeps the focus where it is, and a click with no typing box focused refocuses `proxy`; the proxy blurs when the scanner closes.
+  Scanner `paused` (any audit pop-up open) = camera keeps running but stops reading frames (reading was slowing the phone); audit pop-ups + scanner use `Modal stay`
+  (a tap outside doesn't close them); bigger, spaced Edit/Done buttons. Wording: "Scan medication" (owner: many meds aren't in vials), "meds checked", "#1, #2" not "Vial 1". Camera lens BUTTONS removed (auto best lens kept; zoom kept).
   "Finish audit" (`completeDrugAudit`: dates replace the records, unscanned vials keep their date, record in `s.drugAudits`); finish screen
   offers Remove expiring drugs. Setting + finished audits survive the training reset (`keepDrugAudit`).
   RECEIVING (owner 2026-12-07) = ONLY from the supplier (Bound Tree Medical, `SUPPLIER` in queries.ts — just a name, NO Bound Tree integration) into the Main Closet (`receivingLocation`: the restricted closet); no location picker; `receive` in ops refuses any other location; everything else moves by transfer;

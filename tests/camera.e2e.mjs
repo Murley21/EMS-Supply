@@ -39,7 +39,7 @@ await page.getByRole('button', { name: 'Sign in' }).click()
 await page.locator('main').waitFor()
 await page.goto(url + '#drugaudit-loc-m102')
 await page.locator('main ul > li > button').first().click() // the audit goes compartment by compartment
-await page.getByRole('button', { name: 'Scan vials' }).click()
+await page.getByRole('button', { name: 'Scan medication' }).click()
 const dlg = page.getByRole('dialog')
 await page.waitForTimeout(1200)
 let opened = await page.evaluate(() => window.__opened)
