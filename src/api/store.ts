@@ -226,6 +226,7 @@ export const api = {
   adjustQuantity: (inp: { requestId: ID; locationId: ID; productId: ID; newQty: number; reason: string }) =>
     run((s) => ops.adjustQuantity(s, { ...inp, employeeId: userId })),
   manualCount: (inp: Omit<ops.ManualCountInput, 'employeeId'>) => run((s) => ops.manualCount(s, { ...inp, employeeId: userId })),
+  fixCountForTransfer: (locationId: ID, productId: ID, qty: number) => run((s) => ops.fixCountForTransfer(s, { requestId: newId(), employeeId: userId, locationId, productId, qty })),
   removeItem: (inp: { requestId: ID; itemId: ID; status: 'disposed' | 'removed'; reason: string }) =>
     run((s) => ops.removeItem(s, { ...inp, employeeId: userId })),
   saveLayout: (locationId: ID, draft: ops.LayoutDraft) => run((s) => ops.saveLayout(s, userId, locationId, draft)),

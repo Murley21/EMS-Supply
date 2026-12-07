@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { api, currentDb, useCan, useDb, useMe } from '../api/store'
 import { canCloseRequest, canTransferFrom } from '../domain/ops'
 import { activeLocations, availableAt, heldItemIds, itemsAt, locationById, lotsAt, onHand, productById } from '../domain/queries'
@@ -100,6 +100,8 @@ export default function TransfersPage() {
   const [verifying, setVerifying] = useState(() => auto && !!fromRequest?.itemIds.length)
   const [checks, setChecks] = useState<Record<ID, VialCheck>>({})
   const [vialAsk, setVialAsk] = useState<{ productId: ID; lot: string } | null>(null)
+  // owner 2026-12-07: the closet shows 0 (or too few) but they're on the shelf → "Fix the count" pop-up, then carry on
+  const [fix, setFix] = useState<{ productId: ID; then: () => void } | null>(null)
   const lastExpOf = (productId: ID) => { const id = [...itemIds].reverse().find((x) => checks[x] && db.items.find((i) => i.id === x)?.productId === productId); return id ? checks[id].expiration : undefined }
   /** Adds ONE vial of a drug: the app's vial with the same expiration if there is one, otherwise the earliest; the label's date replaces the record. */
   const addVial = (productId: ID, c: VialCheck, tag = '') => {
@@ -116,6 +118,16 @@ export default function TransfersPage() {
     else toast(msg)
     setScanOpen(true)
   }
+  /** open the "how many" sheet for a supply (after its count was fixed: reads the fresh data) */
+  const openProduct = (pid: ID) => {
+    const p = productById(currentDb(), pid)
+    if (!p) return
+    if (p.tracking === 'bulk') return setSheet({ productId: pid, qty: bulk[pid] ?? 1, editing: pid in bulk })
+    const g2 = lotsAt(currentDb(), from!, pid, [...itemIds, ...heldItemIds(currentDb(), fromRequest?.r.id)])
+    if (g2.length) setMedSheet({ productId: pid, lotKey: g2[0].key, qty: 1, ambiguous: g2.length > 1 })
+  }
+  const addVialRef = useRef(addVial)
+  addVialRef.current = addVial
   const [discard, setDiscard] = useState(false)
   const [requestId, setRequestId] = useState(() => api.newRequestId())
   const [submitting, setSubmitting] = useState(false)
@@ -158,9 +170,15 @@ export default function TransfersPage() {
       // Owner 2026-12-06: one scan = one vial, with the expiration from the vial (2D code, or typed from the label)
       const held = heldItemIds(db, fromRequest?.r.id)
       const free = itemsAt(db, from, r.product.id).filter((i) => !itemIds.includes(i.id) && !held.has(i.id))
-      if (!free.length) return toast(itemIds.some((id) => db.items.find((x) => x.id === id)?.productId === r.product.id)
-        ? `Every ${r.product.name} vial the app has at ${fromLoc?.name} is already on this transfer.`
-        : `The app has no ${r.product.name} vials at ${fromLoc?.name}. Add them with Receiving first.`, 'err')
+      if (!free.length) {
+        // owner 2026-12-07: it IS on the shelf, the count is just wrong → fix the count, then carry on with this scan
+        const pid = r.product.id, gs1 = r.gs1
+        setScanOpen(false)
+        return setFix({ productId: pid, then: () => {
+          if (gs1?.expiration) setTimeout(() => addVialRef.current(pid, { lot: gs1.lot ?? '', expiration: gs1.expiration! }, tag), 50)
+          else setVialAsk({ productId: pid, lot: gs1?.lot ?? '' })
+        } })
+      }
       if (r.gs1?.expiration) return addVial(r.product.id, { lot: r.gs1.lot ?? '', expiration: r.gs1.expiration }, tag)
       setScanOpen(false)
       setVialAsk({ productId: r.product.id, lot: r.gs1?.lot ?? '' })
@@ -168,8 +186,9 @@ export default function TransfersPage() {
     }
     if (r.kind === 'bulk') {
       const avail = availableAt(db, from, r.product.id, fromRequest?.r.id) - (bulk[r.product.id] ?? 0)
-      if (avail <= 0) return toast(`No ${r.product.name} available at ${fromLoc?.name}.`, 'err')
       setScanOpen(false)
+      const pid = r.product.id
+      if (avail <= 0) return setFix({ productId: pid, then: () => setSheet({ productId: pid, qty: 1, editing: false }) })
       setSheet({ productId: r.product.id, qty: Math.min(1, avail), editing: false })
       return
     }
@@ -263,7 +282,8 @@ export default function TransfersPage() {
   // ------------------------------------------------ step: scan
   const bulkAvail = (pid: ID) => availableAt(db, from!, pid, fromRequest?.r.id) // held supplies are locked
   const itemGroups = groupItems(db, itemIds)
-  const productsHere = db.products.filter((p) => !p.archived && availableAt(db, from!, p.id, fromRequest?.r.id) > 0)
+  // everything this closet carries — also at 0, so a wrong count can be fixed (owner 2026-12-07)
+  const productsHere = db.products.filter((p) => !p.archived && !p.controlled && (availableAt(db, from!, p.id, fromRequest?.r.id) > 0 || db.stock.some((x) => x.locationId === from && x.productId === p.id)))
 
   const drugCount = itemIds.filter((id) => !checks[id]).length // vials added by scan already have their date
   const reviewModal = (
@@ -299,7 +319,7 @@ export default function TransfersPage() {
           <b>Filled in from {toLoc?.name}'s supply request.</b> Drugs: the soonest-expiring good vials were picked. Change anything below, then Continue to scan the drug vials.
           {fromRequest.short.length > 0 && (
             <ul className="mt-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
-              {fromRequest.short.map((x) => <li key={x.productId}>Short: {productById(db, x.productId)?.name} — requested {x.want}, only {x.got} available</li>)}
+              {fromRequest.short.map((x) => <li key={x.productId} className="flex flex-wrap items-center justify-between gap-2 py-1"><span>Short: {productById(db, x.productId)?.name} — requested {x.want}, only {x.got} available</span>{!productById(db, x.productId)?.controlled && <Button size="sm" onClick={() => setFix({ productId: x.productId, then: () => openProduct(x.productId) })}>More on the shelf? Fix count</Button>}</li>)}
             </ul>
           )}
         </Card>
@@ -367,12 +387,15 @@ export default function TransfersPage() {
             {productsHere.filter((p) => p.name.toLowerCase().includes(pickQ.trim().toLowerCase())).map((p) => (
               <Button key={p.id} className="w-full justify-between" onClick={() => {
                 setPickOpen(false)
+                const openIt = () => openProduct(p.id)
+                const left = availableAt(db, from!, p.id, fromRequest?.r.id) - (p.tracking === 'bulk' ? 0 : itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === p.id).length)
+                if (left <= 0 && !(p.id in bulk)) return setFix({ productId: p.id, then: openIt })
                 if (p.tracking === 'bulk') return setSheet({ productId: p.id, qty: bulk[p.id] ?? 1, editing: p.id in bulk })
                 const g = lotsAt(db, from!, p.id, [...itemIds, ...heldItemIds(db, fromRequest?.r.id)])
                 if (!g.length) return toast(`All ${p.name} here is already on this transfer.`, 'warn')
                 setMedSheet({ productId: p.id, lotKey: g[0].key, qty: 1, ambiguous: g.length > 1 })
               }}>
-                {p.name} <span className="num font-normal text-slate-500">{availableAt(db, from!, p.id, fromRequest?.r.id)} available</span>
+                {p.name} <span className={`num font-normal ${availableAt(db, from!, p.id, fromRequest?.r.id) > 0 ? 'text-slate-500' : 'text-amber-700 dark:text-amber-400'}`}>{availableAt(db, from!, p.id, fromRequest?.r.id)} available</span>
               </Button>
             ))}
           </div>
@@ -396,6 +419,7 @@ export default function TransfersPage() {
             </dl>
             <div className="mb-1 text-sm font-semibold">Quantity to transfer</div>
             <QtyStepper value={sheet.qty} max={max} onChange={(n) => setSheet({ ...sheet, qty: n })} />
+            <FixCountLink name={fromLoc?.name} onClick={() => { const sh = sheet; setSheet(null); setFix({ productId: p.id, then: () => setSheet(sh) }) }} />
           </Modal>
         )
       })()}
@@ -435,6 +459,7 @@ export default function TransfersPage() {
             <dl className="mb-3 grid grid-cols-2 gap-y-1 text-sm"><DestParRow toId={to} productId={p.id} adding={medSheet.qty + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === p.id).length} /></dl>
             <div className="mb-1 text-sm font-semibold">How many vials of this lot?</div>
             <QtyStepper value={medSheet.qty} max={g.items.length} onChange={(n) => setMedSheet({ ...medSheet, qty: n })} />
+            <FixCountLink name={fromLoc?.name} onClick={() => { setMedSheet(null); setFix({ productId: p.id, then: () => { const g2 = lotsAt(currentDb(), from!, p.id, [...itemIds, ...heldItemIds(currentDb(), fromRequest?.r.id)]); if (g2.length) setMedSheet({ productId: p.id, lotKey: g2[0].key, qty: 1, ambiguous: g2.length > 1 }) } }) }} />
           </Modal>
         )
       })()}
@@ -443,6 +468,8 @@ export default function TransfersPage() {
         last={lastExpOf(vialAsk.productId)}
         onClose={() => setVialAsk(null)} onSave={(c) => { const p = vialAsk.productId; setVialAsk(null); addVial(p, c) }} />}
       {reviewModal}
+      {fix && from && <FixCount locationId={from} productId={fix.productId} heldFor={fromRequest?.r.id} onClose={() => setFix(null)}
+        onSaved={() => { const t = fix.then; setFix(null); t() }} />}
 
       <ConfirmDialog open={discard} onClose={() => setDiscard(false)} title="Discard this transfer?" body="Scanned items will be cleared. Nothing has been moved yet." confirmLabel="Discard" danger onConfirm={() => { reset(); setStep('pick') }} />
     </div>
@@ -550,5 +577,45 @@ function History() {
         )}
       </Modal>
     </Card>
+  )
+}
+
+function FixCountLink({ name, onClick }: { name?: string; onClick: () => void }) {
+  return <button type="button" className="mt-4 text-sm font-semibold text-red-700 underline dark:text-red-400" onClick={onClick}>More on the shelf than the app shows? Fix the {name} count</button>
+}
+
+/**
+ * OWNER 2026-12-07: "there are 5 physical ones in the closet but somehow the count got [messed] up" — the closet
+ * shows too few: type how many are really on the shelf; the closet's count goes up (recorded with your name).
+ */
+function FixCount({ locationId, productId, heldFor, onSaved, onClose }: { locationId: ID; productId: ID; heldFor?: ID; onSaved: () => void; onClose: () => void }) {
+  const db = useDb()
+  const p = productById(db, productId)!
+  const loc = locationById(db, locationId)!
+  const drug = p.tracking === 'individual'
+  const now = drug ? db.items.filter((i) => i.locationId === locationId && i.productId === productId && i.status === 'in_stock').length : onHand(db, locationId, productId)
+  const free = availableAt(db, locationId, productId, heldFor)
+  const [qty, setQty] = useState('')
+  const n = Number(qty)
+  const ok = qty !== '' && Number.isInteger(n) && n > now
+  const save = () => {
+    const err = api.fixCountForTransfer(locationId, productId, n)
+    if (err) return toast(err, 'err')
+    toast(`${loc.name} count fixed: ${p.name} ${now} → ${n}`)
+    onSaved()
+  }
+  return (
+    <Modal center stay open onClose={onClose} title={`${p.name} — is it in the ${loc.name} supply room?`}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" size="lg" disabled={!ok} onClick={save}>Fix the count</Button></>}>
+      <div className="space-y-3">
+        <p>The app shows <b className="num">{now}</b> {p.name} at {loc.name}{now !== free ? <> (<b className="num">{now - free}</b> on hold for a MICU)</> : null}. If there are more on the shelf, the count is wrong — fix it here.</p>
+        <label className="block">
+          <span className="mb-1 block text-sm font-semibold">How many {p.name} are really on the shelf? (all of them, before you take any)</span>
+          <input autoFocus inputMode="numeric" pattern="[0-9]*" aria-label="How many are really on the shelf" className={inputCls + ' num text-2xl'} value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+        </label>
+        {qty !== '' && !ok && <p className="text-sm text-amber-700 dark:text-amber-400">Type more than {now}. To lower a count, do a Manual count.</p>}
+        {ok && <p className="text-sm text-slate-600 dark:text-slate-300">{loc.name} will show {n} {p.name} ({n - now} added){drug ? ' — their expiration dates are entered when you scan each one' : ''}. Recorded with your name.</p>}
+      </div>
+    </Modal>
   )
 }

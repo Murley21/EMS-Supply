@@ -271,6 +271,57 @@ export function manualCount(prev: DbState, inp: ManualCountInput): DbState {
   return s
 }
 
+/**
+ * OWNER 2026-12-07: "we need a droperidol… there are 5 physical ones in the closet but somehow the count got [messed] up".
+ * On a transfer, when the closet shows too few of a supply, the person transferring types how many are REALLY on the
+ * shelf and the closet's count goes up to that (only up — lowering is a Manual count). Anyone who may transfer out of
+ * this closet may do it (medics too). Drugs: the missing vials are added with lot / expiration "not entered yet" —
+ * the transfer scan then records each one's date. Recorded with the person's name ('Count fixed during a transfer').
+ */
+export function fixCountForTransfer(prev: DbState, inp: { requestId: ID; employeeId: ID; locationId: ID; productId: ID; qty: number }): DbState {
+  const s = structuredClone(prev)
+  actor(s, inp.employeeId)
+  if (s.transactions.some((t) => t.requestId === inp.requestId)) throw new OpError('Already saved.')
+  const loc = activeLoc(s, inp.locationId)
+  if (loc.kind !== 'closet') throw new OpError('Counts can only be fixed here for a supply closet.')
+  if (!canTransferFrom(s, inp.employeeId, loc)) throw new OpError(`You cannot transfer out of ${loc.name}, so you cannot fix its count here.`)
+  const p = s.products.find((x) => x.id === inp.productId && !x.archived)
+  if (!p) throw new OpError('Product not found.')
+  if (p.controlled) throw new OpError('Controlled substances must be handled in the Narcotics module.')
+  if (!isInt(inp.qty)) throw new OpError('Type how many are on the shelf (a whole number).')
+  const at = new Date().toISOString()
+  const tx = (diff: number, itemIds: ID[]) => s.transactions.push({
+    id: newId(), requestId: inp.requestId, type: 'adjust', at, employeeId: inp.employeeId,
+    fromLocationId: null, toLocationId: loc.id, lines: [{ productId: p.id, qty: diff, itemIds }], reason: 'Count fixed during a transfer',
+  })
+  let before: number
+  if (p.tracking === 'bulk') {
+    const st = ensureStock(s, loc.id, p.id)
+    before = st.qty
+    if (inp.qty <= before) throw new OpError(`${loc.name} already shows ${before} ${p.name}. Type a bigger number, or do a Manual count to lower it.`)
+    st.qty = inp.qty
+    tx(inp.qty - before, [])
+  } else {
+    const units = s.items.filter((it) => it.locationId === loc.id && it.productId === p.id && it.status === 'in_stock')
+    before = units.length
+    if (inp.qty <= before) throw new OpError(`${loc.name} already shows ${before} ${p.name}. Type a bigger number, or do a Manual count to lower it.`)
+    if (inp.qty - before > 200) throw new OpError('That is more than 200 to add at once — check the number.')
+    ensureStock(s, loc.id, p.id)
+    const uids = new Set(s.items.map((i) => i.uid))
+    const ids: ID[] = []
+    for (let k = before; k < inp.qty; k++) {
+      const uid = newItemUid(uids)
+      uids.add(uid)
+      const id = newId()
+      s.items.push({ id, uid, productId: p.id, locationId: loc.id, status: 'in_stock', lot: '', expiration: '', serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: at })
+      ids.push(id)
+    }
+    tx(ids.length, ids)
+  }
+  s.audit.push({ id: newId(), at, employeeId: inp.employeeId, action: 'inventory.fix_count', detail: `${loc.name} ${p.name}: count fixed from ${before} to ${inp.qty} during a transfer` })
+  return s
+}
+
 /** Remove one individually tracked unit from inventory (e.g. broken vial). History is kept. */
 export function removeItem(prev: DbState, inp: { requestId: ID; employeeId: ID; itemId: ID; status: 'disposed' | 'removed'; reason: string }): DbState {
   const s = structuredClone(prev)

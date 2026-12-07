@@ -439,3 +439,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Speed: the camera stops reading barcodes while a pop-up is open (that work was slowing the phone).
 - A tap just outside a pop-up no longer closes it; Edit / Done buttons are bigger and further apart.
 - "Scan vials" → "Scan medication"; counts say "meds".
+
+## Transfers: fix a wrong closet count on the spot (2026-12-07) ✅
+- Owner: "we need a droperidol… there are 5 physical ones in the closet but somehow the count got messed up."
+- When the closet shows 0 / too few, a pop-up asks "Is it in the Station 2 supply room? How many are really on the shelf?" → the closet count goes up, recorded with the person's name, and the transfer carries on.
+- Only raises counts (lowering is still a Manual count). Not for narcotics.
