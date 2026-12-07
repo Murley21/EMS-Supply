@@ -19,7 +19,8 @@ import { PullExpired } from './PullExpired'
  * barcode scanner and type the date on its label (2D codes with a date need no typing). "Set all" gives every
  * other vial of that drug on the unit the same date (e.g. 5 Adenosine with one expiration: scan one, set all).
  * Nothing is saved until "Finish audit"; then the dates read replace the records.
- * Owner 2026-12-07 (2nd round): organized BY COMPARTMENT (only compartments holding drugs); scanning a vial pops up
+ * Owner 2026-12-07 (2nd/3rd round): goes COMPARTMENT BY COMPARTMENT — a list of the compartments holding drugs, tap one → audit
+ * only that compartment's drugs (a drug kept in two compartments counts its vials in each, from the M102 list); scanning a vial pops up
  * EVERY vial of that drug in its compartment, with "Set all to <date>" and then each vial's date editable
  * ("if there are 4 3/27's and 1 5/27 you can set all and then edit one").
  */
@@ -30,6 +31,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const loc = locationById(db, locationId)
   const [checks, setChecks] = useState<Record<ID, Check>>({})
   const [scanOpen, setScanOpen] = useState(false)
+  const [open, setOpen] = useState<string | null>(null) // compartment being audited (owner: "compartment A — audit the medications in compartment A, etc.")
   const [ask, setAsk] = useState<{ productId: ID; sectionId: ID | null; scannedId: ID; scannedExp?: string } | null>(null)
   const [finishAsk, setFinishAsk] = useState(false)
   const [discardAsk, setDiscardAsk] = useState(false)
@@ -54,6 +56,8 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const loose = entries.filter((e) => !lay.sections.some((x) => x.section.id === e.sectionId))
   if (loose.length) groups.push({ id: 'other', name: lay.sections.length ? 'Not in a compartment' : 'Drugs', rows: loose.sort((a, b) => (productById(db, a.pid)?.name ?? '').localeCompare(productById(db, b.pid)?.name ?? '')) })
   const nameOf = (sectionId: ID | null) => { const g = groups.find((x) => x.id === (sectionId ?? 'other')) ?? groups.find((x) => x.id === 'other'); return g ? [g.area, g.name].filter(Boolean).join(' · ') : '' }
+  const groupOf = (e: Entry) => (lay.sections.some((x) => x.section.id === e.sectionId) ? (e.sectionId as string) : 'other')
+  const cur = groups.find((g) => g.id === open)
   const entryOf = (pid: ID, sectionId: ID | null) => entries.find((e) => e.pid === pid && e.sectionId === sectionId)
   const checkedCount = vials.filter((v) => checks[v.id]).length
   const status = drugAuditStatus(db, locationId)
@@ -68,11 +72,13 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
       vial = r.item
       productId = r.product.id
       entry = entries.find((e) => e.items.some((i) => i.id === r.item.id))
+      if (entry && cur && groupOf(entry) !== cur.id) return toast(`${r.product.name} ${r.item.uid} belongs to ${nameOf(entry.sectionId)}, not ${cur.name}.`, 'err')
     } else if (r.kind === 'individual-product') {
       productId = r.product.id
       if (!vialsOf(productId).length) return toast(`The app has no ${r.product.name} on ${loc.name}.`, 'err')
-      // the first compartment that still has unchecked vials of this drug
-      const mine = entries.filter((e) => e.pid === productId)
+      // only this compartment's vials of the drug
+      const mine = entries.filter((e) => e.pid === productId && (!cur || groupOf(e) === cur.id))
+      if (!mine.length) return toast(`${r.product.name} isn't kept in ${cur?.name ?? loc.name}.`, 'err')
       entry = mine.find((e) => e.items.some((i) => !checks[i.id])) ?? mine[0]
       vial = entry?.items.find((i) => !checks[i.id]) ?? entry?.items[0]
     } else if (r.kind === 'bulk') return toast(`${r.product.name} is not a drug — only drug vials are audited.`, 'err')
@@ -120,52 +126,84 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
 
   return (
     <div className="space-y-4 pb-24">
-      <PageHeader back={() => (checkedCount ? setDiscardAsk(true) : goBack('checkoffs'))} title={`${loc.name} drug expiration audit`}
-        subtitle={`Scan a vial: all of that drug in its compartment pop up. Type the date, "Set all", then fix any vial with a different date.${status ? ` Due ${fmtDate(status.due)}.` : ''}`} />
-      <Card className="flex flex-wrap items-center gap-3 p-4">
-        <div className="flex-1"><div className="num text-2xl font-bold">{checkedCount} / {vials.length}</div><div className="text-sm text-slate-500">vials checked</div></div>
-        <Button variant="primary" size="lg" icon="scan" onClick={() => setScanOpen(true)}>Scan vials</Button>
-      </Card>
-      {groups.length === 0 ? <Empty icon="box" title="No drugs on this unit in the app" /> : groups.map((g, gi) => (
-        <section key={g.id}>
-          {g.area && g.area !== groups[gi - 1]?.area && <h2 className="mb-1 mt-2 text-lg font-bold">{g.area}</h2>}
-          <Card>
-            <div className="border-b border-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-300">{g.name}</div>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {g.rows.map(({ pid, sectionId, items: vs }) => {
-                const done = vs.filter((v) => checks[v.id])
-                const dates = new Map<string, number>()
-                for (const v of done) dates.set(checks[v.id].expiration, (dates.get(checks[v.id].expiration) ?? 0) + 1)
+      {!cur ? (
+        <>
+          <PageHeader back={() => (checkedCount ? setDiscardAsk(true) : goBack('checkoffs'))} title={`${loc.name} drug expiration audit`}
+            subtitle={`Go compartment by compartment. Only compartments with drugs are listed.${status ? ` Due ${fmtDate(status.due)}.` : ''}`} />
+          <Card className="p-4"><div className="num text-2xl font-bold">{checkedCount} / {vials.length}</div><div className="text-sm text-slate-500">vials checked</div></Card>
+          {groups.length === 0 ? <Empty icon="box" title="No drugs on this unit in the app" /> : (
+            <ul className="space-y-2">
+              {groups.map((g) => {
+                const all = g.rows.flatMap((r) => r.items)
+                const done = all.filter((v) => checks[v.id]).length
+                const bad = all.filter((v) => checks[v.id] && needsReplacing(checks[v.id].expiration)).length
                 return (
-                  <li key={pid} data-drug={productById(db, pid)?.name} className="flex items-start justify-between gap-2 px-4 py-3">
-                    <div className="min-w-0">
-                      <b>{productById(db, pid)?.name}</b>
-                      {[...dates].sort().map(([dt, n]) => (
-                        <div key={dt} className={`text-sm ${needsReplacing(dt) ? 'font-bold text-red-700 dark:text-red-400' : 'text-slate-500'}`}>{n} × Exp {fmtDate(dt)}{needsReplacing(dt) && ' — EXPIRED / EXPIRING'}</div>
-                      ))}
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {done.length === vs.length ? <Badge tone="green">{done.length}/{vs.length} ✓</Badge> : <Badge tone={done.length ? 'amber' : 'slate'}>{done.length}/{vs.length}</Badge>}
-                      {done.length > 0 && <Button size="sm" variant="ghost" onClick={() => setAsk({ productId: pid, sectionId, scannedId: vs[0].id })}>Edit dates</Button>}
-                    </div>
+                  <li key={g.id}>
+                    <button type="button" onClick={() => setOpen(g.id)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm active:bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
+                      <div className="min-w-0">
+                        {g.area && <div className="text-xs font-semibold uppercase text-slate-500">{g.area}</div>}
+                        <div className="text-xl font-bold">{g.name}</div>
+                        <div className="text-sm text-slate-500">{g.rows.length} drug{g.rows.length === 1 ? '' : 's'} · {all.length} vial{all.length === 1 ? '' : 's'}</div>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        {done === all.length ? <Badge tone="green">{done}/{all.length} ✓</Badge> : <Badge tone={done ? 'amber' : 'slate'}>{done}/{all.length}</Badge>}
+                        {bad > 0 && <Badge tone="red">{bad} expired</Badge>}
+                      </div>
+                    </button>
                   </li>
                 )
               })}
             </ul>
-          </Card>
-        </section>
-      ))}
-      <div className="fixed inset-x-0 bottom-16 z-20 px-4 sm:bottom-4 lg:left-64">
-        <Button variant="success" size="lg" className="w-full shadow-lg" disabled={!checkedCount} onClick={() => (checkedCount < vials.length ? setFinishAsk(true) : finish())}>Finish audit ({checkedCount} of {vials.length} checked)</Button>
-      </div>
+          )}
+          <div className="fixed inset-x-0 bottom-16 z-20 px-4 sm:bottom-4 lg:left-64">
+            <Button variant="success" size="lg" className="w-full shadow-lg" disabled={!checkedCount} onClick={() => (checkedCount < vials.length ? setFinishAsk(true) : finish())}>Finish audit ({checkedCount} of {vials.length} checked)</Button>
+          </div>
+        </>
+      ) : (() => {
+        const all = cur.rows.flatMap((r) => r.items)
+        const done = all.filter((v) => checks[v.id]).length
+        const next = groups[groups.indexOf(cur) + 1]
+        return (
+          <>
+            <PageHeader back={() => setOpen(null)} title={`${loc.name} · ${cur.name}`} subtitle={`${cur.area ? `${cur.area}. ` : ''}Scan a vial: every vial of that drug in ${cur.name} pops up. Type the date, "Set all", then fix any vial with a different date.`} />
+            <Card className="flex flex-wrap items-center gap-3 p-4">
+              <div className="flex-1"><div className="num text-2xl font-bold">{done} / {all.length}</div><div className="text-sm text-slate-500">vials checked in {cur.name}</div></div>
+              <Button variant="primary" size="lg" icon="scan" onClick={() => setScanOpen(true)}>Scan vials</Button>
+            </Card>
+            <Card>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {cur.rows.map(({ pid, sectionId, items: vs }) => {
+                  const d = vs.filter((v) => checks[v.id])
+                  const dates = new Map<string, number>()
+                  for (const v of d) dates.set(checks[v.id].expiration, (dates.get(checks[v.id].expiration) ?? 0) + 1)
+                  return (
+                    <li key={pid} data-drug={productById(db, pid)?.name} className="flex items-start justify-between gap-2 px-4 py-3">
+                      <div className="min-w-0">
+                        <b>{productById(db, pid)?.name}</b>
+                        {[...dates].sort().map(([dt, n]) => (
+                          <div key={dt} className={`text-sm ${needsReplacing(dt) ? 'font-bold text-red-700 dark:text-red-400' : 'text-slate-500'}`}>{n} × Exp {fmtDate(dt)}{needsReplacing(dt) && ' — EXPIRED / EXPIRING'}</div>
+                        ))}
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        {d.length === vs.length ? <Badge tone="green">{d.length}/{vs.length} ✓</Badge> : <Badge tone={d.length ? 'amber' : 'slate'}>{d.length}/{vs.length}</Badge>}
+                        {d.length > 0 && <Button size="sm" variant="ghost" onClick={() => setAsk({ productId: pid, sectionId, scannedId: vs[0].id })}>Edit dates</Button>}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
+            <Button size="lg" variant={done === all.length ? 'primary' : 'secondary'} className="w-full" onClick={() => { setOpen(next ? next.id : null); window.scrollTo(0, 0) }}>{next ? `Next: ${next.name}` : 'Back to compartments'}</Button>
+          </>
+        )
+      })()}
 
-      <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title={`Drug audit · ${loc.name}`} samples={simSamples(db, locationId)} onScan={onScan}
-        status={<div className="text-sm font-semibold">{checkedCount} of {vials.length} vials checked</div>} />
+      <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title={`Drug audit · ${cur ? cur.name : loc.name}`} samples={simSamples(db, locationId)} onScan={onScan}
+        status={<div className="text-sm font-semibold">{cur ? `${cur.rows.flatMap((r) => r.items).filter((v) => checks[v.id]).length} of ${cur.rows.flatMap((r) => r.items).length} vials checked in ${cur.name}` : `${checkedCount} of ${vials.length} vials checked`}</div>} />
 
       {ask && entryOf(ask.productId, ask.sectionId) && (
         <GroupDates key={`${ask.productId}-${ask.sectionId}`} name={productById(db, ask.productId)?.name ?? ''} where={nameOf(ask.sectionId)} vials={entryOf(ask.productId, ask.sectionId)!.items}
           scannedId={ask.scannedId} scannedExp={ask.scannedExp} current={checks}
-          elsewhere={entries.filter((e) => e.pid === ask.productId && e.sectionId !== ask.sectionId).map((e) => ({ name: nameOf(e.sectionId), n: e.items.length, go: () => setAsk({ productId: ask.productId, sectionId: e.sectionId, scannedId: (e.items.find((i) => !checks[i.id]) ?? e.items[0]).id, scannedExp: ask.scannedExp }) }))}
           onSave={(rows) => { saveGroup(ask.productId, entryOf(ask.productId, ask.sectionId)!.items, rows); setAsk(null); setScanOpen(true) }}
           onClose={() => { setAsk(null); setScanOpen(true) }} />
       )}
@@ -183,15 +221,13 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
  * Pop-up after scanning a drug (owner 2026-12-07): every vial of that drug in its compartment. Type the scanned
  * vial's date → "Set all N to <date>" → tap Edit on any vial with a different date. Vials left without a date stay unchecked.
  */
-function GroupDates({ name, where, vials, scannedId, scannedExp, current, elsewhere, onSave, onClose }: {
+function GroupDates({ name, where, vials, scannedId, scannedExp, current, onSave, onClose }: {
   name: string
   where: string
   vials: Item[]
   scannedId: ID
   scannedExp?: string
   current: Record<ID, Check>
-  /** the same drug in other compartments: switch to one (the vial in hand came from there) */
-  elsewhere: { name: string; n: number; go: () => void }[]
   onSave: (rows: Record<ID, Check>) => void
   onClose: () => void
 }) {
@@ -216,13 +252,6 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, elsewh
     <Modal center open onClose={onClose} title={<span>{name}{where && <span className="block text-sm font-normal text-slate-500">{where} · {vials.length} vial{vials.length === 1 ? '' : 's'}</span>}</span>}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" size="lg" disabled={!dated} onClick={() => onSave(rows)}>Save ({dated} of {vials.length} dated)</Button></>}>
       <div className="space-y-3">
-        {elsewhere.length > 0 && (
-          <div className="rounded-xl bg-slate-50 p-2 text-sm dark:bg-slate-800">
-            <span className="text-slate-500">Also kept in: </span>
-            {elsewhere.map((e) => <button key={e.name} type="button" className="mr-2 font-semibold text-red-700 underline dark:text-red-400" onClick={e.go}>{e.name} ({e.n})</button>)}
-            <div className="text-xs text-slate-500">Vial came from there? Tap it.</div>
-          </div>
-        )}
         {vials.length > 1 && (
           <Button variant="primary" className="w-full" disabled={!first} onClick={setAll}>{first ? `Set all ${vials.length} ${name} to ${fmtDate(first)}` : `Type the scanned vial's date, then "Set all"`}</Button>
         )}

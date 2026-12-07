@@ -299,11 +299,6 @@ await page.goto(url + '#dashboard')
 
 // Monthly drug expiration audit (owner 2026-12-07): on by default, due the LAST DAY OF EVERY MONTH; scan, Set all, finish
 s = await db()
-const m102drugs = {}
-for (const i of s.items.filter((i) => i.locationId === 'loc-m102' && i.status === 'in_stock')) m102drugs[i.productId] = (m102drugs[i.productId] ?? 0) + 1
-const [bigId, bigN] = Object.entries(m102drugs).sort((a, b) => b[1] - a[1])[0]
-const big = s.products.find((p) => p.id === bigId)
-const other = s.products.find((p) => p.id === Object.entries(m102drugs).find(([id, n]) => id !== bigId && n >= 2)[0])
 await page.goto(url + '#checkoffs')
 const m102card = page.locator('main .rounded-2xl', { has: page.getByText('M102', { exact: true }) }).first()
 const nowD = new Date(), monthEndD = new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0)
@@ -316,8 +311,27 @@ else {
   await m102card.getByRole('button', { name: /^Try drug audit now/ }).click()
 }
 await page.getByRole('heading', { name: 'M102 drug expiration audit' }).waitFor()
-check('Audit page is organized by compartment, only compartments with drugs', (await page.locator('main section').count()) > 1 && (await page.locator('main section').allInnerTexts()).every((t) => /\d+\/\d+/.test(t)), (await page.locator('main section').allInnerTexts()).join(' || ').slice(0, 300))
+// owner: "The audit should go by compartment … only include locations (should be 3-4 locations) with medications"
+const auditComps = page.locator('main ul > li > button')
+const auditCompTexts = await auditComps.allInnerTexts()
+check('Audit starts with a list of the compartments that hold drugs (a few, not every compartment)', auditCompTexts.length >= 2 && auditCompTexts.length <= 8 && auditCompTexts.every((t) => /drugs?/.test(t) && /\d+\/\d+/.test(t)) && s.sections.filter((x) => x.locationId === 'loc-m102').length > auditCompTexts.length, auditCompTexts.join(' || '))
+await page.screenshot({ path: `${shots}/40-drug-audit-compartments.png` })
+const compName = (await auditComps.first().locator('.text-xl').innerText()).trim()
+await auditComps.first().click()
+await page.getByRole('heading', { name: `M102 · ${compName}` }).waitFor()
+const rowsIn = []
+for (const li of await page.locator('main li[data-drug]').all()) rowsIn.push({ name: await li.getAttribute('data-drug'), n: Number((await li.innerText()).match(/0\/(\d+)/)[1]) })
+check('A compartment page lists only that compartment\'s drugs', rowsIn.length >= 2, JSON.stringify(rowsIn))
+rowsIn.sort((a, b) => b.n - a.n)
+const big = s.products.find((p) => p.name === rowsIn[0].name), bigN = rowsIn[0].n
+const otherRow = rowsIn.slice(1).find((r) => r.n >= 2) ?? rowsIn[1]
+const other = s.products.find((p) => p.name === otherRow.name)
+const notHere = s.products.find((p) => p.tracking === 'individual' && !rowsIn.some((r) => r.name === p.name) && s.items.some((i) => i.productId === p.id && i.locationId === 'loc-m102'))
 await page.getByRole('button', { name: 'Scan vials' }).click()
+if (notHere) {
+  await typeCode(notHere.barcode)
+  check('Scanning a drug that is not kept in this compartment is refused', (await page.getByText(`${notHere.name} isn't kept in ${compName}`).count()) === 1)
+}
 await typeCode(big.barcode)
 const gdlg = page.getByRole('dialog').last()
 await gdlg.getByLabel('Expiration month').waitFor()
@@ -339,16 +353,18 @@ await page.getByRole('dialog').last().getByRole('button', { name: /^Set all/ }).
 await page.getByRole('dialog').last().getByRole('button', { name: /^Save \(/ }).click()
 await page.keyboard.press('Escape')
 await page.waitForTimeout(200)
-const row = page.locator('main li', { hasText: other.name }).first()
 const exactRow = (n) => page.locator('main li').filter({ has: page.locator('b', { hasText: new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first()
 const bigRow = await exactRow(big.name).innerText()
+const row = exactRow(other.name)
 check('Checked vials show their date; expired ones in red', bigRow.includes(`${bigN}/${bigN}`) && (await row.innerText()).includes('EXPIRED'), bigRow + ' / ' + big.name + bigN)
 await page.screenshot({ path: `${shots}/42-drug-audit.png`, fullPage: true })
+await page.getByRole('button', { name: 'Back', exact: true }).first().click()
+check('Back on the compartment list: that compartment shows its progress', /\d+\/\d+/.test(await auditComps.first().innerText()) && !(await auditComps.first().innerText()).includes('0/'), await auditComps.first().innerText())
 await page.getByRole('button', { name: /^Finish audit/ }).click()
 await page.getByRole('dialog').getByRole('button', { name: 'Finish audit' }).click()
 await page.getByRole('heading', { name: 'M102 drug audit done' }).waitFor()
 s = await db()
-check('Finished audit saves the dates (Set all included) and records the audit', s.items.filter((i) => i.productId === big.id && i.locationId === 'loc-m102').map((i) => i.expiration).sort().join() === [...Array(bigN - 1).fill('2027-03-31'), '2027-05-31'].join() && s.drugAudits?.length === 1 && s.drugAudits[0].setAll >= bigN - 1 && s.drugAudits[0].expired === m102drugs[other.id], JSON.stringify(s.drugAudits))
+check('Finished audit saves the dates (Set all included) and records the audit', s.items.filter((i) => i.productId === big.id && i.locationId === 'loc-m102' && i.expiration).map((i) => i.expiration).sort().join() === [...Array(bigN - 1).fill('2027-03-31'), '2027-05-31'].join() && s.drugAudits?.length === 1 && s.drugAudits[0].setAll >= bigN - 1 && s.drugAudits[0].expired === otherRow.n, JSON.stringify(s.drugAudits))
 await page.getByRole('button', { name: 'Back to Daily Checkoffs' }).click()
 check('M102 card: drug audit done, next one in a month (counts only in the last 7 days)', auditSoon ? /Drug audit done .* next due/.test(await m102card.innerText()) : (await m102card.innerText()).includes(`due ${monthEndTxt}`), await m102card.innerText())
 // Administration → Drug expiration audit: turn it off

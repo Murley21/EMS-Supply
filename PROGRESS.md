@@ -407,3 +407,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 ## Drug audit round 2 (2026-12-07) ✅
 - Owner: organize by location (only locations with medications); scanning a drug pops up all of that drug in its compartment; "Set all" then edit single vials.
 - Audit page now goes Inside → Cabinet A → its drugs, etc. (only compartments with drugs). Scanning a vial pops up every vial of that drug in that compartment: type the date → "Set all N to <date>" → Edit the odd one (e.g. 4 × 3/27 + 1 × 5/27) → Save. "Edit dates" on a drug reopens it.
+
+## Drug audit round 3: compartment by compartment (2026-12-07) ✅
+- Owner: "The audit should go by compartment. So compartment A, audit the medications in compartment A, etc. but only include locations with medications".
+- Audit opens on a list of only the compartments with drugs (M102: Cabinet A, Drug Box, M102 Fridge, New Cab E, Red Bag medicine cell…). Tap one → only its drugs → Scan vials → Next: <compartment>.
+- A drug kept in two compartments (e.g. Calcium Chloride: 2 in Cabinet A, 1 elsewhere) shows in each with that compartment's count from the M102 list.

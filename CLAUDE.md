@@ -60,8 +60,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   MONTHLY DRUG EXPIRATION AUDIT (owner 2026-12-07; `domain/drugAudit.ts`, `pages/DrugAudit.tsx` `#drugaudit-<id>`, admin page `#admin-drug-audit`):
   OWNER CHANGE 2026-12-07 "I meant last day of the month": due the LAST DAY OF EVERY MONTH (`endOfMonthOf`); admin = on/off only (`start` =
   first due month-end, set when turned on; earlier months never count); may be done up to 7 days early (`EARLY_DAYS`); missed → OVERDUE until the 7 days before the next; only the current month counts (no pile-up); MICU card on Daily Checkoffs shows due / OVERDUE / done + "Start drug audit"
-  (within 7 days or overdue); before that a small ghost "Try drug audit now (early — doesn't count for <due>)" button (owner: "add a button so I can test it now"; saves vial dates, doesn't count). Audit page (owner 2026-12-07 round 2) is BY COMPARTMENT in layout order (area heading, compartment card; only compartments
-  holding drugs; a drug's vials = its first compartment). Scan a vial → pop-up `GroupDates` lists EVERY vial of that drug in its compartment
+  (within 7 days or overdue); before that a small ghost "Try drug audit now (early — doesn't count for <due>)" button (owner: "add a button so I can test it now"; saves vial dates, doesn't count). Audit (owner 2026-12-07 round 3: "go by compartment … only include locations with medications") = LIST of the compartments
+  holding drugs (layout order, area label, N drugs · vials, done badge) → tap one → only that compartment's drugs, Scan vials there (a drug
+  not kept in it is refused), "Next: <compartment>". A drug kept in several compartments counts its vials in each (`vialsBySpot` in queries.ts:
+  vials have no compartment, so each compartment gets its par's worth in order, extras in the first). Scan a vial → pop-up `GroupDates` lists EVERY vial of that drug in this compartment
   (scanned one first, 2D date pre-filled): type the scanned vial's date → "Set all N <drug> to <date>" → "Edit" any vial with another date
   (owner: "4 3/27's and 1 5/27 — set all and then edit one") → Save; vials left blank stay unchecked; row "Edit dates" reopens it; nothing saved until
   "Finish audit" (`completeDrugAudit`: dates replace the records, unscanned vials keep their date, record in `s.drugAudits`); finish screen
