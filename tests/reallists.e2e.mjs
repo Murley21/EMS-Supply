@@ -343,7 +343,7 @@ if (notHere) {
   const nh = page.getByRole('dialog').last()
   await nh.getByText(`${notHere.name} isn't on the list for ${compName}`).waitFor()
   const goBtn = nh.getByRole('button', { name: /^Go to / })
-  check('Drug not in this compartment: offers "Go to <compartment>" and "It\'s here — add it"', (await goBtn.count()) >= 1 && (await nh.getByRole('button', { name: `It's here — add it to ${compName}` }).count()) === 1)
+  check('Drug not in this compartment: offers "Go to <compartment>" or saving the barcode to the right drug — never adds a drug', (await goBtn.count()) >= 1 && (await nh.getByRole('button', { name: /^Not .* Save this barcode to the right drug$/ }).count()) === 1 && (await nh.getByRole('button', { name: /add it/ }).count()) === 0)
   const target = (await goBtn.first().innerText()).replace('Go to ', '').split(' · ').pop()
   await goBtn.first().click()
   await page.getByRole('heading', { name: `M102 · ${target}` }).waitFor()

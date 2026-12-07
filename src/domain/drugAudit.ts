@@ -140,6 +140,8 @@ export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID,
   for (const x of extras) {
     const p = s.products.find((q) => q.id === x.productId && !q.archived)
     if (!p || p.tracking !== 'individual') throw new OpError('Only drug vials can be added on the drug audit.')
+    // owner 2026-12-07: "You can't just go adding drugs to the locations" — only more vials of a drug the unit already carries
+    if (!s.stock.some((st) => st.locationId === locationId && st.productId === p.id) && !vials.some((v) => v.productId === p.id)) throw new OpError(`${p.name} isn't carried on ${loc.name}. Save the barcode to the right drug instead.`)
     if (x.sectionId && !s.sections.some((c) => c.id === x.sectionId && c.locationId === locationId)) throw new OpError('That compartment is not on this unit.')
     if (!isDate(x.expiration)) throw new OpError('Every added vial needs its expiration date.')
     const uid = newItemUid(uids)
@@ -153,5 +155,20 @@ export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID,
   const rec: DrugAuditRecord = { id: newId(), locationId, employeeId, at, date: today, vials: vials.length + extras.length, checked: checks.length + extras.length, setAll: checks.filter((c) => c.setAll).length, expired, ...(extras.length ? { added: extras.length } : {}) }
   s.drugAudits = [...(s.drugAudits ?? []), rec]
   s.audit.push({ id: newId(), at: rec.at, employeeId, action: 'drugaudit.done', detail: `${loc.name} drug expiration audit: ${rec.checked} of ${rec.vials} vials checked (${rec.setAll} by "Set all"), ${expired} expired / expiring${extras.length ? `, ${extras.length} extra vial${extras.length === 1 ? '' : 's'} found and added` : ''}` })
+  return s
+}
+
+/**
+ * One-time fix (owner 2026-12-07): an audit could add "Epi 1:1 Vial (25 pack)" vials to a MICU that carries "Epi 1:1000"
+ * (same drug — the scan matched the wrong supply). Those vials become Epi 1:1000. Safe to run every load.
+ */
+export function fixAuditEpi(s: DbState): DbState {
+  const WRONG = 'prod-epi-1-1-vial-25-pack', RIGHT = 'prod-epi-1-1000'
+  for (const i of s.items) {
+    if (i.productId !== WRONG || i.status !== 'in_stock') continue
+    const carriesWrong = s.stock.some((st) => st.locationId === i.locationId && st.productId === WRONG)
+    const carriesRight = s.stock.some((st) => st.locationId === i.locationId && st.productId === RIGHT)
+    if (!carriesWrong && carriesRight) i.productId = RIGHT
+  }
   return s
 }

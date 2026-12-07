@@ -103,6 +103,7 @@ function subscribe(l: () => void) {
 
 /** Fills in fields added after data was first saved (keeps existing data). */
 function upgrade(s: DbState): DbState {
+  drugAudit.fixAuditEpi(s)
   for (const l of s.locations) {
     if (l.restricted === undefined) l.restricted = l.id === 'loc-main'
     l.equipmentChecks = [...DEFAULT_AMBULANCE_EQUIPMENT] // equipment checks removed (owner decision)
@@ -211,7 +212,7 @@ export const api = {
   signInAs(id: ID) {
     // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
     // Remove when real individual logins are added.
-    commit(keepDrugAudit(keepVials(keepLinkedBarcodes(freshTraining(), state), state), state)) // received vials + linked vial barcodes survive the reset (owner 2026-12-06)
+    commit(drugAudit.fixAuditEpi(keepDrugAudit(keepVials(keepLinkedBarcodes(freshTraining(), state), state), state))) // received vials + linked vial barcodes survive the reset (owner 2026-12-06)
     userId = id
     signedIn = true
     try {

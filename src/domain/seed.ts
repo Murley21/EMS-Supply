@@ -26,8 +26,9 @@ export const FDA_MATCH: Record<string, FdaMatch> = {
   'prod-atropine': { ingredient: 'atropine', forms: INJ },
   'prod-calcium-chloride': { ingredient: 'calcium chloride', forms: INJ },
   'prod-epi': { ingredient: 'epinephrine', forms: INJ, perMl: '0.1mg/ml' }, // Epi 1:10,000
-  'prod-epi-1-1000': { ingredient: 'epinephrine', forms: INJ, perMl: '1mg/ml', notContainer: ['1ml vial', '0.3ml', '0.15ml'] }, // Epi 1:1,000 (not 1 mL vials, not auto-injectors)
-  'prod-epi-1-1-vial-25-pack': { ingredient: 'epinephrine', forms: INJ, perMl: '1mg/ml', container: '1ml vial' }, // Epi 1 mg/1 mL vials
+  // OWNER 2026-12-07: "Epi 1:1 Vial" and "Epi 1:1000" are the same drug — every 1 mg/mL vial scans as Epi 1:1000
+  // (not auto-injectors). "Epi 1:1 Vial (25 pack)" stays only as the Station 2 sheet's own line (its AF label).
+  'prod-epi-1-1000': { ingredient: 'epinephrine', forms: INJ, perMl: '1mg/ml', notContainer: ['0.3ml', '0.15ml'] },
   'prod-lidocaine': { ingredient: 'lidocaine', forms: INJ },
   'prod-narcan': { ingredient: 'naloxone', notForms: ['tablet', 'film'] },
   'prod-sodium-bicarb': { ingredient: 'sodium bicarbonate', forms: INJ },

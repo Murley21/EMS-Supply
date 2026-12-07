@@ -423,3 +423,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 ## New look: MurleyTrac (2026-12-07) ✅
 - Owner: "Can we make the app just look cooler. Call it MurleyTrac for right now. Put some cool fire/EMS graphics on it."
 - New name and badge (Maltese cross with a heartbeat), red/yellow chevron striping, dark sidebar, night-scene sign-in screen and a Dashboard banner with a medic unit (light bar flashes). Nothing else changed.
+
+## Fix: the audit never adds a drug to a unit (2026-12-07) ✅
+- Owner (after an Epi vial came up as "Epi 1:1 Vial (25 pack) isn't on the list — add it"): "You can't just go adding drugs to the locations. We can add barcodes to drugs that already exist."
+- Removed "It's here — add it". A scan read as a drug the MICU doesn't carry now asks which of the MICU's drugs it is and saves the barcode to it as a second barcode.
+- Epi 1:1 Vial = Epi 1:1000 (owner): every 1 mg/mL Epi vial now scans as Epi 1:1000. Any Epi 1:1 vials that got added to a MICU are turned into Epi 1:1000 automatically.

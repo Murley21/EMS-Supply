@@ -38,8 +38,8 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const [finished, setFinished] = useState<{ checked: number; vials: number; expired: number; added: number } | null>(null)
   // owner 2026-12-07: vials found that the app doesn't have (e.g. a 6 mg Adenosine besides the 12 mg) — only for this audit, par unchanged
   const [extraVials, setExtraVials] = useState<Item[]>([])
-  const [pick, setPick] = useState<{ code: string; exp?: string } | null>(null) // unknown barcode: "Which drug is this?"
-  const [notHere, setNotHere] = useState<{ productId: ID; exp?: string } | null>(null) // drug not listed in this compartment
+  const [pick, setPick] = useState<{ code: string; exp?: string; readAs?: string } | null>(null) // unknown barcode: "Which drug is this?"
+  const [notHere, setNotHere] = useState<{ productId: ID; exp?: string; code?: string } | null>(null) // drug not listed in this compartment
   // owner: "as soon as I scan a drug the keyboard should come up" — iPhones only open the keyboard from a tap, so a hidden box
   // is focused when Scan vials is tapped; focus then moves straight to the date box when a vial is scanned.
   const proxy = useRef<HTMLInputElement>(null)
@@ -78,7 +78,6 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const keepKeyboard = () => proxy.current?.focus()
   const closePopup = () => { lastCode.current.at = Date.now(); keepKeyboard() } // don't reopen at once for the vial still in front of the camera
   const unchecked = (e: Entry) => e.items.find((i) => !checks[i.id]) ?? e.items[0]
-  const curSectionId = cur && cur.id !== 'other' ? cur.id : null
   const addExtra = (productId: ID, sectionId: ID | null): Item => {
     const it: Item = { id: `extra-${newId()}`, uid: '', productId, locationId, status: 'in_stock', lot: '', expiration: '', serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: '', ...(sectionId ? { sectionId } : {}) }
     setExtraVials((x) => [...x, it])
@@ -89,10 +88,13 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
     setChecks((c) => { const n = { ...c }; delete n[id]; return n })
   }
   /** A drug was scanned (or picked): its vials in this compartment pop up — or, when it isn't listed here, where it is. */
-  const openDrug = (productId: ID, exp?: string, itemId?: ID) => {
+  const unitDrugs = [...new Set(entries.map((e) => e.pid))]
+  const openDrug = (productId: ID, exp?: string, itemId?: ID, code?: string) => {
     const mine = entries.filter((e) => e.pid === productId && (!cur || groupOf(e) === cur.id))
     const entry = (itemId && mine.find((e) => e.items.some((i) => i.id === itemId))) || mine.find((e) => e.items.some((i) => !checks[i.id])) || mine[0]
-    if (!entry) return setNotHere({ productId, exp })
+    // OWNER 2026-12-07: never add a drug to a unit. A drug this MICU doesn't carry = the barcode belongs to one of the unit's drugs → offer to save it there.
+    if (!entry && !unitDrugs.includes(productId)) return code ? setPick({ code, exp, readAs: productById(db, productId)?.name }) : toast(`${productById(db, productId)?.name} isn't carried on ${loc.name}.`, 'err')
+    if (!entry) return setNotHere({ productId, exp, code })
     setAsk({ productId, sectionId: entry.sectionId, scannedId: itemId && entry.items.some((i) => i.id === itemId) ? itemId : unchecked(entry).id, scannedExp: exp })
   }
   const onScan = (code: string) => {
@@ -105,7 +107,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
       if (r.item.locationId !== locationId || r.item.status !== 'in_stock') return toast(`${r.item.uid} is not on ${loc.name}.`, 'err')
       return openDrug(r.product.id, undefined, r.item.id)
     }
-    if (r.kind === 'individual-product') return openDrug(r.product.id, r.gs1?.expiration)
+    if (r.kind === 'individual-product') return openDrug(r.product.id, r.gs1?.expiration, undefined, r.gs1?.gtin ?? code)
     if (r.kind === 'bulk') return toast(`${r.product.name} is not a drug — only drug vials are audited.`, 'err')
     setPick({ code: r.gs1?.gtin ?? code, exp: r.gs1?.expiration }) // owner: link an unknown barcode right here (medics too)
   }
@@ -247,14 +249,13 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
                 const e = g.rows.find((r) => r.pid === notHere.productId)!
                 return <Button key={g.id} variant="primary" size="lg" className="w-full" onClick={() => { setNotHere(null); setOpen(g.id); setAsk({ productId: e.pid, sectionId: e.sectionId, scannedId: unchecked(e).id, scannedExp: notHere.exp }) }}>Go to {[g.area, g.name].filter(Boolean).join(' · ')}</Button>
               })}
-              <Button size="lg" className="w-full" onClick={() => { const it = addExtra(notHere.productId, curSectionId); setNotHere(null); setAsk({ productId: it.productId, sectionId: curSectionId, scannedId: it.id, scannedExp: notHere.exp }) }}>It's here — add it to {cur.name}</Button>
-              <p className="text-xs text-slate-500">Adding it counts this vial on the unit for the audit. The par list is not changed.</p>
+              {notHere.code && <Button size="lg" className="w-full" onClick={() => { const n = notHere; setNotHere(null); setPick({ code: n.code!, exp: n.exp, readAs: p?.name }) }}>Not {p?.name}? Save this barcode to the right drug</Button>}
             </div>
           </Modal>
         )
       })()}
       {pick && (
-        <WhichDrug code={pick.code} first={cur?.rows.map((r) => r.pid) ?? []}
+        <WhichDrug code={pick.code} readAs={pick.readAs} unitName={loc.name} only={unitDrugs} first={cur?.rows.map((r) => r.pid) ?? []}
           onPick={(productId) => {
             const err = api.linkDrugBarcode(productId, pick.code)
             if (err) return toast(err, 'err')
@@ -347,16 +348,17 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtr
 }
 
 /** Unknown barcode on the drug audit: pick the drug, the code is saved as its alias barcode (owner 2026-12-07; medics too, only this). */
-function WhichDrug({ code, first, onPick, onClose }: { code: string; first: ID[]; onPick: (productId: ID) => void; onClose: () => void }) {
+function WhichDrug({ code, readAs, unitName, only, first, onPick, onClose }: { code: string; readAs?: string; unitName: string; only: ID[]; first: ID[]; onPick: (productId: ID) => void; onClose: () => void }) {
   const db = useDb()
   const [q, setQ] = useState('')
-  const drugs = db.products.filter((p) => p.tracking === 'individual' && !p.archived)
+  // only drugs this unit already carries (owner: "You can't just go adding drugs to the locations. We can add barcodes to drugs that already exist.")
+  const drugs = db.products.filter((p) => p.tracking === 'individual' && !p.archived && only.includes(p.id))
   const rank = (id: ID) => (first.includes(id) ? first.indexOf(id) : first.length)
   const list = drugs.filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
   return (
     <Modal center open onClose={onClose} title="Which drug is this?" footer={<Button onClick={onClose}>Cancel</Button>}>
       <div className="space-y-2">
-        <p className="text-sm text-slate-500">The app doesn't know barcode <span className="font-mono">{code}</span> yet. Tap the drug it belongs to — it's saved, so next time it scans right away.</p>
+        <p className="text-sm text-slate-500">{readAs ? <>The app read this barcode as <b>{readAs}</b>, which {unitName} doesn't carry.</> : <>The app doesn't know barcode <span className="font-mono">{code}</span> yet.</>} Tap the {unitName} drug it is — the barcode is added to that drug as a second barcode, so next time it scans right away. Nothing else changes.</p>
         <input className={inputCls} aria-label="Search drugs" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
         <ul className="max-h-[50dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
           {list.map((p) => (

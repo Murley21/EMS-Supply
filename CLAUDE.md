@@ -54,8 +54,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   real drugs are recognized by the NDC in their barcode (`domain/ndc.ts`, bundled FDA list `src/data/ems-ndc.json` from `scripts/build-ems-ndc.py`,
   loaded in the background → `setNdcLookup`): exact `drugKey` = `Product.fdaKey` first; then (OWNER CHANGE 2026-12-06: "different concentrations just show
   up under the same name") `Product.fdaMatch` (`FDA_MATCH` in seed.ts, `fdaMatchOk` in ndc.ts): ANY strength / vial size of the drug's ingredient counts
-  as that supply; form / strength / container rules only where two supplies share an ingredient (Epi 1:10000 = 0.1 mg/mL, Epi 1:1000 = 1 mg/mL not
-  1 mL vial / auto-injector, Epi 1:1 vial = 1 mg/mL 1 mL vial, Zofran inj vs ODT, Dextrose 10% only 100 mg/mL); single-ingredient only; no vial may
+  as that supply; form / strength / container rules only where two supplies share an ingredient (Epi 1:10000 = 0.1 mg/mL, Epi 1:1000 = 1 mg/mL incl. 1 mL vials, not
+  auto-injectors (owner 2026-12-07: Epi 1:1 vial is the same drug), Zofran inj vs ODT, Dextrose 10% only 100 mg/mL); single-ingredient only; no vial may
   match two supplies (`fdaMatch.test.ts` checks the whole FDA list). Oral Glucose and Tetracaine are not in the FDA list; FDA data shown as "check against the label";
   MONTHLY DRUG EXPIRATION AUDIT (owner 2026-12-07; `domain/drugAudit.ts`, `pages/DrugAudit.tsx` `#drugaudit-<id>`, admin page `#admin-drug-audit`):
   OWNER CHANGE 2026-12-07 "I meant last day of the month": due the LAST DAY OF EVERY MONTH (`endOfMonthOf`); admin = on/off only (`start` =
@@ -68,8 +68,12 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   (owner: "4 3/27's and 1 5/27 — set all and then edit one") → Save; vials left blank stay unchecked; row "Edit dates" reopens it; nothing saved until
   ROUND 4 (owner 2026-12-07): unknown barcode → "Which drug is this?" (`WhichDrug`, compartment's drugs first) → `linkDrugBarcode` in drugAudit.ts
   = ONLY adds an alias barcode, allowed for anyone with checkoff.perform (medics; owner: "they shouldn't be able to change anything in admin… only that");
-  extra vials the app doesn't have (other strength, e.g. 6 mg Adenosine) — "Add a vial that's here but not in the app" in the pop-up, or "It's here — add it to <compartment>"
-  for a drug not listed there; on Finish they become real vials at the unit pinned to that compartment (`Item.sectionId`, `vialsBySpot` honors it), adjust tx
+  extra vials the app doesn't have (other strength, e.g. 6 mg Adenosine) — "Add a vial that's here but not in the app" in the pop-up (ONLY for a drug the unit already carries);
+  OWNER RULE 2026-12-07: "You can't just go adding drugs to the locations. We can add barcodes to drugs that already exist." — NO "add it here" for a drug
+  the unit doesn't carry: a scan read as such a drug opens `WhichDrug` ("The app read this barcode as X, which M102 doesn't carry") listing ONLY the unit's
+  drugs → alias barcode; a drug carried in another compartment → "Go to <compartment>" or "Not X? Save this barcode to the right drug";
+  `completeDrugAudit` refuses extras of drugs the unit doesn't carry; `fixAuditEpi` (run on load + sign-in) turns wrongly added "Epi 1:1 Vial" vials on a MICU into Epi 1:1000.
+  EPI (owner 2026-12-07): "Epi 1:1 Vial (25 pack)" = "Epi 1:1000" — every 1 mg/mL vial (not auto-injectors) scans as Epi 1:1000; the Epi 1:1 line stays only on Station 2's sheet (AF label). On Finish they become real vials at the unit pinned to that compartment (`Item.sectionId`, `vialsBySpot` honors it), adjust tx
   'Found on drug expiration audit', record `added`; PAR NEVER CHANGES. Drug not in this compartment → pop-up "Go to <compartment>" (switches + opens the drug).
   Keyboard: a hidden numeric input (`proxy`) is focused on the "Scan vials" tap so iPhones keep the keyboard; the scanner stays open under the pop-up and
   focus moves to the Month box; the same code isn't re-read for 4 s after a pop-up closes. Camera lens BUTTONS removed (auto best lens kept; zoom kept).

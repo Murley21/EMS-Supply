@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { completeDrugAudit, drugAuditStatus, endOfMonthOf, linkDrugBarcode, saveDrugAuditSettings } from './drugAudit'
+import { completeDrugAudit, drugAuditStatus, endOfMonthOf, fixAuditEpi, linkDrugBarcode, saveDrugAuditSettings } from './drugAudit'
 import { itemsAt, vialsBySpot } from './queries'
 import { createTrainingData, keepDrugAudit } from './training'
 
@@ -70,5 +70,19 @@ describe('drug audit round 4 (owner 2026-12-07)', () => {
     expect(JSON.stringify(t.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-afrin'))).toBe(par)
     expect(vialsBySpot(t, 'loc-m102', 'prod-afrin').find((x) => x.sectionId === sec.id)?.items.length).toBe(1)
     expect(t.drugAudits!.at(-1)).toMatchObject({ added: 1, checked: 1 })
+  })
+})
+
+describe('never add a drug to a unit (owner 2026-12-07)', () => {
+  it('extra vials only for drugs the unit already carries; wrongly added Epi 1:1 vials become Epi 1:1000', () => {
+    const s = createTrainingData('2026-12-07')
+    const sec = s.sections.find((x) => x.locationId === 'loc-m102' && x.name === 'Drug Box')!
+    expect(s.stock.some((x) => x.locationId === 'loc-m102' && x.productId === 'prod-epi-1-1-vial-25-pack')).toBe(false)
+    expect(() => completeDrugAudit(s, 'emp-medic', 'loc-m102', [], '2026-12-07', [{ productId: 'prod-epi-1-1-vial-25-pack', sectionId: sec.id, expiration: '2027-06-30' }])).toThrow(/isn't carried on M102/)
+    const t = structuredClone(s)
+    t.items.push({ ...t.items.find((i) => i.locationId === 'loc-m102' && i.productId === 'prod-epi-1-1000')!, id: 'x1', uid: 'X1', productId: 'prod-epi-1-1-vial-25-pack', sectionId: sec.id })
+    fixAuditEpi(t)
+    expect(t.items.find((i) => i.id === 'x1')!.productId).toBe('prod-epi-1-1000')
+    expect(t.items.filter((i) => i.locationId === 'loc-st2' && i.productId === 'prod-epi-1-1-vial-25-pack').length).toBe(s.items.filter((i) => i.locationId === 'loc-st2' && i.productId === 'prod-epi-1-1-vial-25-pack').length)
   })
 })

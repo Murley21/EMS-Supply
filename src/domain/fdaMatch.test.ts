@@ -26,7 +26,7 @@ describe('any strength of a drug scans as the supply of that name (owner 2026-12
     const epis = all.filter((d) => d.ingredients.length === 1 && /^epinephrine$/i.test(d.ingredients[0][0]) && d.form.includes('injection'))
     for (const d of epis) {
       const c = containerOf(d.unit), st = perMl(d.ingredients[0][1])
-      const want = st === '0.1mg/ml' ? ['prod-epi'] : st === '1mg/ml' ? (c.startsWith('1ml vial') ? ['prod-epi-1-1-vial-25-pack'] : c.startsWith('0.3ml') || c.startsWith('0.15ml') ? [] : ['prod-epi-1-1000']) : []
+      const want = st === '0.1mg/ml' ? ['prod-epi'] : st === '1mg/ml' ? (c.startsWith('0.3ml') || c.startsWith('0.15ml') ? [] : ['prod-epi-1-1000']) : []
       expect(who(d), describeDrug(d)).toEqual(want)
     }
     const d50 = all.find((d) => d.ingredients.length === 1 && /^dextrose/i.test(d.ingredients[0][0]) && perMl(d.ingredients[0][1]) === '500mg/ml')
