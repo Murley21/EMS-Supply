@@ -52,3 +52,8 @@ export function fmtDateTime(iso: string): string {
 export function money(n: number): string {
   return n.toLocaleString(undefined, { style: 'currency', currency: 'USD' })
 }
+
+/** "Lot X · Exp Mar 3, 2027" — lot left out when blank (optional for drugs), expiration "not entered yet" when blank. */
+export function lotExp(lot: string, expiration: string): string {
+  return `${lot ? `Lot ${lot} · ` : ''}Exp ${expiration ? fmtDate(expiration) : 'not entered yet'}`
+}

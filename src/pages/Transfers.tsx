@@ -5,7 +5,7 @@ import { activeLocations, availableAt, heldItemIds, itemsAt, locationById, lotsA
 import { resolveScan } from '../domain/scan'
 import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { needsReplacing } from '../domain/checkoff'
-import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
+import { daysUntil, fmtDate, fmtDateTime, lotExp } from '../domain/util'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast , inputCls } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
@@ -106,7 +106,7 @@ export default function TransfersPage() {
     if (!from) return
     const held = heldItemIds(db, fromRequest?.r.id)
     const free = itemsAt(db, from, productId).filter((i) => !itemIds.includes(i.id) && !held.has(i.id))
-    const pick = free.find((i) => i.expiration === c.expiration) ?? free[0]
+    const pick = free.find((i) => i.expiration === c.expiration) ?? free.find((i) => !i.expiration) ?? free[0] // a vial whose date isn't entered yet gets this one
     if (!pick) return toast('No vial left to add.', 'err')
     setItemIds((x) => [...x, pick.id])
     setChecks((x) => ({ ...x, [pick.id]: { lot: c.lot || pick.lot, expiration: c.expiration } }))
@@ -234,7 +234,7 @@ export default function TransfersPage() {
               <li key={pid} className="flex justify-between"><span>{productById(db, pid)?.name}</span><span className="num">{q} · now {onHand(db, fl.id, pid)} at {fl.name}, {onHand(db, tl.id, pid)} at {tl.name}</span></li>
             ))}
             {groupItems(db, last.itemIds).flatMap((g) => lotGroups(g.items).map((lg) => (
-              <li key={g.productId + lg.key} className="flex justify-between gap-2"><span>{g.name} <span className="text-sm text-slate-500">Lot {lg.lot} · Exp {fmtDate(lg.expiration)}</span></span><span className="num">{lg.items.length} · now {onHand(db, fl.id, g.productId)} at {fl.name}, {onHand(db, tl.id, g.productId)} at {tl.name}</span></li>
+              <li key={g.productId + lg.key} className="flex justify-between gap-2"><span>{g.name} <span className="text-sm text-slate-500">{lotExp(lg.lot, lg.expiration)}</span></span><span className="num">{lg.items.length} · now {onHand(db, fl.id, g.productId)} at {fl.name}, {onHand(db, tl.id, g.productId)} at {tl.name}</span></li>
             )))}
           </ul>
         </Card>
@@ -336,7 +336,7 @@ export default function TransfersPage() {
                 <ul className="mt-2 space-y-1">
                   {lotGroups(g.items).map((lg) => (
                     <li key={lg.key} className="flex items-center gap-2 rounded-lg bg-slate-50 py-1 pr-1 pl-3 text-sm dark:bg-slate-800/60">
-                      <span className="flex-1 truncate">Lot <b>{lg.lot}</b> · Exp {fmtDate(lg.expiration)}</span>
+                      <span className="flex-1 truncate">{lotExp(lg.lot, lg.expiration)}</span>
                       {daysUntil(lg.expiration) < 0 && <Badge tone="red">Expired</Badge>}
                       <b className="num">× {lg.items.length}</b>
                       <button className="rounded p-1.5 text-slate-400 hover:text-red-600" aria-label={`Remove lot ${lg.lot}`} onClick={() => setItemIds((x) => x.filter((i) => !lg.items.some((u) => u.id === i)))}><Icon name="x" className="size-4" /></button>
@@ -418,14 +418,14 @@ export default function TransfersPage() {
         }
         return (
           <Modal open onClose={() => setMedSheet(null)} title={p.name} footer={<><Button onClick={() => setMedSheet(null)}>Cancel</Button><Button variant="primary" size="lg" disabled={medSheet.qty < 1} onClick={add}>Add to transfer</Button></>}>
-            <div className="mb-1 text-sm font-semibold">{groups.length > 1 ? 'Which lot? Check the vial label' : 'Lot'}</div>
+            <div className="mb-1 text-sm font-semibold">{groups.length > 1 ? 'Which vials?' : 'Lot'}</div>
             <div className="mb-4 space-y-2">
               {groups.map((x) => {
                 const exp = daysUntil(x.expiration) < 0
                 const on = x.key === g.key
                 return (
                   <button key={x.key} onClick={() => setMedSheet({ ...medSheet, lotKey: x.key, qty: Math.min(medSheet.qty, x.items.length) })} className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left ring-2 ${on ? (exp ? 'bg-red-50 ring-red-600 dark:bg-red-950/40' : 'bg-emerald-50 ring-emerald-600 dark:bg-emerald-950/40') : 'ring-slate-200 dark:ring-slate-700'}`}>
-                    <span><b>Lot {x.lot}</b><span className="block text-sm text-slate-500">Exp {fmtDate(x.expiration)}</span></span>
+                    <span><b>{x.expiration ? `Exp ${fmtDate(x.expiration)}` : 'Expiration not entered yet'}</b>{x.lot && <span className="block text-sm text-slate-500">Lot {x.lot}</span>}</span>
                     <span className="flex items-center gap-2">{exp && <Badge tone="red">Expired</Badge>}<span className="num text-sm text-slate-500">{x.items.length} here</span></span>
                   </button>
                 )
@@ -542,7 +542,7 @@ function History() {
             {sel.lines.map((l) => (
               <div key={l.productId} className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                 <b>{l.qty} × {productById(db, l.productId)?.name}</b>
-                {lotGroups(l.itemIds.map((id) => db.items.find((x) => x.id === id)).filter((x) => !!x)).map((lg) => <div key={lg.key} className="text-xs">{lg.items.length} × Lot {lg.lot} · Exp {fmtDate(lg.expiration)}</div>)}
+                {lotGroups(l.itemIds.map((id) => db.items.find((x) => x.id === id)).filter((x) => !!x)).map((lg) => <div key={lg.key} className="text-xs">{lg.items.length} × {lotExp(lg.lot, lg.expiration)}</div>)}
               </div>
             ))}
             <p className="text-xs text-slate-400">Transaction {sel.id}</p>

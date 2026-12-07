@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { buildChecklist, lineMin, lineStatus, suggestedQty } from './checkoff'
+import { buildChecklist, needsReplacing, lineMin, lineStatus, suggestedQty } from './checkoff'
 import { completeCheckoff, saveLayout, setPars } from './ops'
-import { onHand, itemsAt } from './queries'
+import { expiringSoon, onHand, itemsAt } from './queries'
 import { createSeed } from './seed'
 import { createTrainingData, keepLinkedBarcodes, keepVials } from './training'
 import { SUPPLY_LISTS } from '../data/supplyLists'
@@ -26,8 +26,8 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(onHand(s, 'loc-m102', 'prod-iv18')).toBe(9)
     expect(c18.map((l) => l.expected)).toEqual([5, 3, 1])
     expect(s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-iv18')!.max).toBe(10)
-    // No practice vials (owner 2026-12-06): drugs start at 0 until real vials are received
-    expect(s.items.length).toBe(0)
+    // No made-up vials on M102 (owner 2026-12-06): its drugs start at 0 until received
+    expect(s.items.filter((i) => i.locationId === 'loc-m102').length).toBe(0)
     expect(cl.length).toBe(SUPPLY_LISTS.m102.reduce((a, g) => a + g.items.length, 0) - 0)
   })
 
@@ -44,22 +44,31 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(t.checkoffs.at(-1)!.lines.filter((l) => l.status !== 'ok').length).toBeGreaterThanOrEqual(2)
   })
 
-  it('no practice vials; real received vials survive the training reset, old DEMO vials do not', () => {
+  it("Station 2's real drug vials (sheet counts, expiration not entered yet) are kept through the training reset with the dates people entered", () => {
     const old = createTrainingData()
-    expect(old.items.length).toBe(0)
-    const base = { status: 'in_stock' as const, serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: '' }
-    old.items.push({ ...base, id: 'item-A', uid: 'MED-AAAAAA', productId: 'prod-zofran', locationId: 'loc-st2', lot: '', expiration: '2027-04-30' })
-    old.items.push({ ...base, id: 'item-B', uid: 'MED-BBBBBB', productId: 'prod-zofran', locationId: 'loc-st2', lot: 'ZOFR-DEMO-1', expiration: '2027-01-01' })
+    const st2 = old.items.filter((i) => i.locationId === 'loc-st2')
+    expect(st2.length).toBeGreaterThan(0)
+    expect(st2.every((i) => i.expiration === '' && i.lot === '')).toBe(true)
+    expect(old.items.some((i) => /DEMO/.test(i.lot))).toBe(false)
+    const z = itemsAt(old, 'loc-st2', 'prod-zofran-odt')
+    z[0].expiration = '2027-04-30' // typed from a label
+    old.items = old.items.filter((i) => i.id !== z[1].id) // one vial used
     const fresh = keepVials(createTrainingData(), old)
-    expect(fresh.items.map((i) => i.id)).toEqual(['item-A'])
-    expect(itemsAt(fresh, 'loc-st2', 'prod-zofran')[0].expiration).toBe('2027-04-30')
+    expect(itemsAt(fresh, 'loc-st2', 'prod-zofran-odt').length).toBe(z.length - 1)
+    expect(itemsAt(fresh, 'loc-st2', 'prod-zofran-odt')[0].expiration).toBe('2027-04-30')
+    // vials with no date are listed last and never count as expired / expiring
+    expect(needsReplacing('')).toBe(false)
+    expect(expiringSoon(fresh, 'loc-st2', 'prod-zofran-odt').every((x) => x.date)).toBe(true)
+    // data from an older version (practice vials) is not carried over
+    const older = { ...old, migrations: [] }
+    expect(keepVials(createTrainingData(), older).items.length).toBe(createTrainingData().items.length)
   })
 
   it("Station 2 keeps the sheet's on-hand numbers on its 6 shelves", () => {
     const s = createSeed()
     expect(s.sections.filter((x) => x.locationId === 'loc-st2').map((x) => x.name)).toEqual(['Closet 1 · Shelf 1', 'Closet 1 · Shelf 2', 'Closet 1 · Shelf 3', 'Closet 1 · Shelf 4', 'Closet 1 · Shelf 5', 'Closet 1 · Shelf 6'])
     expect(onHand(s, 'loc-st2', 'prod-prefilled-saline-syringe')).toBe(194)
-    expect(onHand(s, 'loc-st2', 'prod-zofran-odt')).toBe(0) // drug: no practice vials
+    expect(onHand(s, 'loc-st2', 'prod-zofran-odt')).toBe(55) // real vials from the sheet
   })
 
   it('moving a supply in the layout editor keeps its other compartments in place', () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
 import { activeLocations, expBucket, expirationRows, type ExpBucket, type ExpRow } from '../domain/queries'
-import { fmtDate, money } from '../domain/util'
+import { fmtDate, money, lotExp } from '../domain/util'
 import { Badge, Button, Card, done, Empty, Field, inputCls, Modal, PageHeader, type Tone } from '../ui/kit'
 
 const BUCKETS: { key: ExpBucket | 'all'; label: string; tone: Tone }[] = [
@@ -83,7 +83,7 @@ function RemoveModal({ row, onClose }: { row: ExpRow | null; onClose: () => void
   if (!row) return null
   return (
     <Modal open onClose={onClose} title="Remove unit from inventory" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!reason.trim()} onClick={() => done(api.removeItem({ requestId: api.newRequestId(), itemId: row.item.id, status: 'disposed', reason }), `${row.item.uid} removed`) && onClose()}>Record removal</Button></>}>
-      <p className="mb-3"><b>{row.product.name}</b> <code>{row.item.uid}</code><br /><span className="text-sm text-slate-500">Lot {row.item.lot} · Exp {fmtDate(row.item.expiration)} · {row.location.name}</span></p>
+      <p className="mb-3"><b>{row.product.name}</b> <code>{row.item.uid}</code><br /><span className="text-sm text-slate-500">{lotExp(row.item.lot, row.item.expiration)} · {row.location.name}</span></p>
       <Field label="Reason (required)">
         <select className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)}>
           <option>Expired — disposed per policy</option>

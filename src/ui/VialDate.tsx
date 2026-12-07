@@ -48,7 +48,7 @@ export function VialDateModal({ title, note, initial, last, record, saveLabel = 
     <Modal center open onClose={onClose} title={title} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" size="lg" disabled={!v.expiration} onClick={() => onSave({ lot: v.lot.trim(), expiration: v.expiration })}>{saveLabel}</Button></>}>
       <div className="space-y-3">
         <p className="text-sm text-slate-500">{note ?? "This vial's barcode has no expiration in it. Type the date printed on the label."}</p>
-        {record && <p className="text-sm text-slate-500" data-was={record}>The app's record says Exp {fmtDate(record)}.</p>}
+        {!!record && <p className="text-sm text-slate-500" data-was={record}>The app's record says Exp {fmtDate(record)}.</p>}
         <Field label="Expiration on the label"><ExpiryInput key={k} value={v.expiration} onChange={(expiration) => setV({ ...v, expiration })} /></Field>
         {last && last !== v.expiration && (
           <Button size="sm" onClick={() => { setV({ ...v, expiration: last }); setK(k + 1) }}>Same as last vial: {fmtDate(last)}</Button>

@@ -79,7 +79,7 @@ export function foundBySupply(lines: CheckoffLine[]): Map<ID, number> {
 export const REPLACE_DAYS_BEFORE = 1
 
 /** True when a vial must be replaced on a checkoff: expired, or expiring within REPLACE_DAYS_BEFORE days. */
-export const needsReplacing = (expiration: string, today = todayLocal()) => daysUntil(expiration, today) <= REPLACE_DAYS_BEFORE
+export const needsReplacing = (expiration: string, today = todayLocal()) => !!expiration && daysUntil(expiration, today) <= REPLACE_DAYS_BEFORE // '' = not entered yet
 
 /** Units of a product at a location that must be replaced (expired or expiring tomorrow). */
 export function expiredUnits(s: DbState, locationId: ID, productId: ID): ID[] {

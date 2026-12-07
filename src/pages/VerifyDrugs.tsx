@@ -65,7 +65,7 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
     const open = items.filter((i) => i.productId === r.product.id && !checks[i.id])
     if (!items.some((i) => i.productId === r.product.id)) return toast(`${r.product.name} is not on this transfer.`, 'err')
     if (!open.length) return toast(`All ${r.product.name} vials are already scanned.`, 'warn')
-    const pick = open.find((i) => r.gs1?.lot && i.lot === r.gs1.lot) ?? open[0]
+    const pick = open.find((i) => r.gs1?.lot && i.lot === r.gs1.lot) ?? open.find((i) => !i.expiration) ?? open[0]
     if (r.gs1?.expiration) return record(pick.id, { lot: r.gs1.lot || pick.lot, expiration: r.gs1.expiration }, tag)
     // Plain barcode: same on every vial and has no date — read it off the vial.
     setScanOpen(false)
@@ -114,7 +114,7 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
                     const changed = c.expiration !== i.expiration || c.lot !== i.lot
                     return (
                       <li key={i.id} className="flex items-center gap-2 rounded-lg bg-slate-50 py-1 pr-1 pl-3 dark:bg-slate-800/60">
-                        <span className="flex-1">Lot <b>{c.lot}</b> · <span className={tone === 'red' ? 'font-bold text-red-700 dark:text-red-400' : tone === 'amber' ? 'font-bold text-amber-700 dark:text-amber-300' : ''}>Exp {fmtDate(c.expiration)}</span>{changed && <span className="text-xs text-slate-500"> (updated from scan)</span>}</span>
+                        <span className="flex-1">{c.lot && <>Lot <b>{c.lot}</b> · </>}<span className={tone === 'red' ? 'font-bold text-red-700 dark:text-red-400' : tone === 'amber' ? 'font-bold text-amber-700 dark:text-amber-300' : ''}>Exp {fmtDate(c.expiration)}</span>{changed && <span className="text-xs text-slate-500"> (updated from scan)</span>}</span>
                         <button className="rounded p-1.5 text-xs font-semibold text-slate-500 hover:text-red-600" onClick={() => setChecks((x) => { const n = { ...x }; delete n[i.id]; return n })}>Undo</button>
                       </li>
                     )

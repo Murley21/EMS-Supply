@@ -9,6 +9,7 @@ import { addMonths, daysUntil, fmtDate, todayLocal } from '../domain/util'
  */
 /** Colour for one expiration date, by the owner's rules: red ≤ 2 days (or expired), yellow ≤ 1 month. */
 export function expTone(date: string, today = todayLocal()): 'red' | 'amber' | 'plain' {
+  if (!date) return 'plain' // expiration not entered yet
   if (daysUntil(date, today) <= 2) return 'red'
   if (date <= addMonths(today, 1)) return 'amber'
   return 'plain'

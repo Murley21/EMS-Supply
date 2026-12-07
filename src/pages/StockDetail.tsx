@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
 import { itemsAt, onHand, productById, locationById } from '../domain/queries'
 import type { Item, Stock } from '../domain/types'
-import { daysUntil, fmtDate, fmtDateTime } from '../domain/util'
+import { daysUntil, fmtDate, fmtDateTime, lotExp } from '../domain/util'
 import { Badge, Button, done, Field, inputCls, Modal, toast } from '../ui/kit'
 import { QrCode } from '../ui/QrCode'
 import { isStationCloset } from '../domain/schedule'
@@ -149,7 +149,7 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
             <QrCode value={unit.uid} size={180} />
             <div className="font-mono text-xl font-bold">{unit.uid}</div>
             <div className="font-semibold">{p.name}</div>
-            <div className="text-sm">Lot {unit.lot} · Exp {fmtDate(unit.expiration)}</div>
+            <div className="text-sm">{lotExp(unit.lot, unit.expiration)}</div>
             <Button className="mt-2" icon="copy" onClick={() => { try { window.print() } catch { toast('Printing is not available in this preview.', 'warn') } }}>Print label</Button>
             <p className="text-xs text-slate-500">Label printing works when the app runs in a normal browser tab. It may be blocked inside the private preview.</p>
           </div>

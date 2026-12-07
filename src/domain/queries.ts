@@ -10,7 +10,7 @@ export const locationById = (s: DbState, id: ID): Location | undefined => s.loca
 export function itemsAt(s: DbState, locationId: ID, productId?: ID): Item[] {
   return s.items
     .filter((i) => i.status === 'in_stock' && i.locationId === locationId && (!productId || i.productId === productId))
-    .sort((a, b) => a.expiration.localeCompare(b.expiration)) // earliest expiration first (FEFO)
+    .sort((a, b) => (!a.expiration ? 1 : 0) - (!b.expiration ? 1 : 0) || a.expiration.localeCompare(b.expiration)) // earliest expiration first (FEFO); "not entered yet" last
 }
 
 /**
@@ -22,7 +22,7 @@ export function expiringSoon(s: DbState, locationId: ID, productId: ID, today = 
   const cutoff = addMonths(today, 3)
   const out: { date: string; qty: number }[] = []
   for (const u of itemsAt(s, locationId, productId)) {
-    if (u.expiration > cutoff) break
+    if (!u.expiration || u.expiration > cutoff) break
     const last = out.at(-1)
     if (last?.date === u.expiration) last.qty++
     else out.push({ date: u.expiration, qty: 1 })

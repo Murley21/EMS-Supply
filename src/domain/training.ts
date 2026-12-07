@@ -13,7 +13,7 @@ import { addDays, newId, todayLocal } from './util'
  * Bump when the training data changes: saved training data from an older version is replaced
  * the next time the app opens, so the owner sees the change without signing out and back in.
  */
-export const TRAINING_DATA_VERSION = 'training-2026-12-06-no-practice-vials'
+export const TRAINING_DATA_VERSION = 'training-2026-12-07-st2-real-vials'
 
 export function createTrainingData(today = todayLocal()): DbState {
   let s = createSeed(today)
@@ -56,15 +56,16 @@ export function keepLinkedBarcodes(fresh: DbState, old: DbState | null | undefin
 }
 
 /**
- * Owner 2026-12-06: practice vials are gone; the drug vials in the app are REAL ones received through
- * Receiving. The training reset keeps them (where they are, with their expiration) so a sign-in doesn't wipe them.
- * Old made-up practice vials (lot "…-DEMO-…") are never carried over.
+ * Owner 2026-12-07: drug vials are REAL — Station 2 starts with the cycle-count sheet's vials (expiration
+ * "not entered yet" until someone scans one and types the label date), plus whatever is received.
+ * The training reset keeps the vials as they were (where they are, with the dates people entered), as long
+ * as the saved data is from this same training version. Test-fixture data is used as is.
  */
 export function keepVials(fresh: DbState, old: DbState | null | undefined): DbState {
-  if (!old?.items?.length || fresh.items.length) return fresh // training data with its own vials (test fixture) is used as is
+  if (!old?.items || (fresh.migrations ?? []).includes('test-fixture')) return fresh
+  if (!(old.migrations ?? []).includes(TRAINING_DATA_VERSION)) return fresh // older data (e.g. practice vials): start from the sheet
   const products = new Set(fresh.products.map((p) => p.id))
   const locations = new Set(fresh.locations.map((l) => l.id))
-  const have = new Set(fresh.items.map((i) => i.uid))
-  const keep = old.items.filter((i) => i.status === 'in_stock' && products.has(i.productId) && locations.has(i.locationId) && !/-DEMO-/.test(i.lot) && !have.has(i.uid))
-  return keep.length ? { ...fresh, items: [...fresh.items, ...keep.map((i) => ({ ...i }))] } : fresh
+  const keep = old.items.filter((i) => i.status === 'in_stock' && products.has(i.productId) && locations.has(i.locationId) && !/-DEMO-/.test(i.lot))
+  return { ...fresh, items: keep.map((i) => ({ ...i })) }
 }

@@ -368,3 +368,9 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Signing in again no longer wipes received vials (the training reset keeps them).
 - Expiration is entered as month / year (like "Exp: 2027/04" → end of April 2027); "The label shows a day too" for a full date. Lot is optional.
 - Transfer → Scan drugs: every scan adds one vial. Plain barcode → pop-up asks the expiration on the label ("Same as last vial" button for a box of the same date). 2D code with a date → added straight away. These vials don't need scanning again in step 4.
+
+## Station 2 drugs back to the real counts (2026-12-07) ✅
+- Owner: "Station 2 should start with the list I sent you. That's our actual supply."
+- Station 2 drugs = the cycle-count sheet's counts again, as real vials with **expiration "not entered yet"** (the sheet has no dates) — no made-up lots or dates.
+- When a vial is scanned in a transfer and its label date typed, that date is saved on one of these vials. Vials without a date never show as expired / expiring.
+- Signing in again keeps the vials as they are (with the dates entered). M102 drugs still start at 0 (question for the owner: use the M102 PDF's on-hand too?).

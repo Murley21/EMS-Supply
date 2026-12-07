@@ -1,6 +1,6 @@
 import type { CheckMode, DbState, ID, Item, Location, Product, Section, Stock, StockSpot, FdaMatch } from './types'
 import { SUPPLY_LISTS } from '../data/supplyLists'
-import { todayLocal } from './util'
+import { newItemUid, todayLocal } from './util'
 import { createNarcoticsSeed } from './narcotics'
 import { DEMO_PINS, pinHash } from './pin'
 
@@ -168,7 +168,16 @@ export function createSeed(today = todayLocal()): DbState {
   const stock: Stock[] = []
   const items: Item[] = []
   let sort = 0
-  // Owner 2026-12-06: NO practice vials — drug vials come in through Receiving (with their real expiration)
+  // Owner 2026-12-07: Station 2's sheet is the REAL supply — its drug vials are there, expiration "not entered yet" ('')
+  // until a vial is scanned and the label date typed. No made-up lots or dates. (M102 drugs: none until received.)
+  const uids = new Set<string>()
+  const addVials = (locationId: ID, productId: ID, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const uid = newItemUid(uids)
+      uids.add(uid)
+      items.push({ id: `item-${uid}`, uid, productId, locationId, status: 'in_stock', lot: '', expiration: '', serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: now })
+    }
+  }
 
   // M102: compartments in the order of the owner's list; a supply kept in several compartments has one spot per compartment
   const m102Spots = new Map<ID, { spots: StockSpot[]; onHand: number }>()
@@ -199,6 +208,7 @@ export function createSeed(today = todayLocal()): DbState {
       const drug = isDrug.has(it.productId)
       const par = it.onHand || m102Spots.get(it.productId)?.spots.reduce((a, x) => a + x.par, 0) || 1
       stock.push({ id: `st-loc-st2-${it.productId}`, locationId: 'loc-st2', productId: it.productId, sectionId: sec.id, sort: sort++, qty: drug ? 0 : it.onHand, min: 0, max: par, binBarcode: '', bin: it.bin, checkMode: drug ? 'scan' : 'count' })
+      if (drug) addVials('loc-st2', it.productId, it.onHand)
     }
   })
 
