@@ -26,8 +26,9 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(onHand(s, 'loc-m102', 'prod-iv18')).toBe(9)
     expect(c18.map((l) => l.expected)).toEqual([5, 3, 1])
     expect(s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-iv18')!.max).toBe(10)
-    // No made-up vials on M102 (owner 2026-12-06): its drugs start at 0 until received
-    expect(s.items.filter((i) => i.locationId === 'loc-m102').length).toBe(0)
+    // M102 drugs = the PDF's on-hand (owner 2026-12-07), expiration not entered yet: Zofran drug box 4 + red bag 1 = 5 on the truck
+    expect(itemsAt(s, 'loc-m102', 'prod-zofran').length).toBe(5)
+    expect(s.items.filter((i) => i.locationId === 'loc-m102').every((i) => !i.expiration && !i.lot)).toBe(true)
     expect(cl.length).toBe(SUPPLY_LISTS.m102.reduce((a, g) => a + g.items.length, 0) - 0)
   })
 

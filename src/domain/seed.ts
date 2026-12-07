@@ -169,7 +169,7 @@ export function createSeed(today = todayLocal()): DbState {
   const items: Item[] = []
   let sort = 0
   // Owner 2026-12-07: Station 2's sheet is the REAL supply — its drug vials are there, expiration "not entered yet" ('')
-  // until a vial is scanned and the label date typed. No made-up lots or dates. (M102 drugs: none until received.)
+  // until a vial is scanned and the label date typed. No made-up lots or dates. M102 drugs: the M102 PDF's on-hand, same way (owner 2026-12-07).
   const uids = new Set<string>()
   const addVials = (locationId: ID, productId: ID, n: number) => {
     for (let i = 0; i < n; i++) {
@@ -197,6 +197,7 @@ export function createSeed(today = todayLocal()): DbState {
     const par = e.spots.reduce((a, x) => a + x.par, 0)
     const drug = isDrug.has(productId)
     stock.push({ id: `st-loc-m102-${productId}`, locationId: 'loc-m102', productId, sectionId: e.spots[0].sectionId, sort: e.spots[0].sort, qty: drug ? 0 : e.onHand, min: par, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count', ...(e.spots.length > 1 ? { spots: e.spots } : {}) })
+    if (drug) addVials('loc-m102', productId, e.onHand) // owner 2026-12-07: M102 PDF counts too, dates not entered yet
   }
 
   // Station 2: shelves in the order of the cycle-count sheet. Par is a starting guess (owner to adjust):

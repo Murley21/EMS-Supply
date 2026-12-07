@@ -30,7 +30,7 @@ async function scanAllVials(pg) {
   await pg.getByRole('button', { name: /Continue: scan/ }).click()
   // the scanner opens by itself
   const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
-  const remaining = async () => (await bottom.count()) === 0 ? 0 : Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
+  const remaining = async () => Number(((await bottom.first().textContent({ timeout: 2000 }).catch(() => '')) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
   let n = await remaining(), i = 0
   while (n > 0 && i < 60) {
     if (!(await pg.getByRole('button', { name: 'Done scanning' }).count())) await pg.getByRole('button', { name: 'Scan vial' }).click()

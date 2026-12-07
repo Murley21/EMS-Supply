@@ -379,3 +379,6 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner: "Receiving should ONLY be from the supplier (Bound Tree Medical) to the main closet. Everything else is done by a transfer."
 - Receiving page shows "Bound Tree Medical → Main Closet"; the choice of other places is gone, and the app refuses receiving anywhere else.
 - Each receipt is recorded as "From Bound Tree Medical" (+ packing slip #). This is only a name — there is NO connection to Bound Tree's systems.
+
+## M102 drugs = M102 PDF counts (2026-12-07) ✅
+- Owner: "Yes, use the M102 counts too." M102 drug vials = the on-hand from the M102 inventory, expiration "not entered yet" (filled in when scanned), same as Station 2.
