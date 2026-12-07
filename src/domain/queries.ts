@@ -5,6 +5,21 @@ export const activeLocations = (s: DbState): Location[] =>
   s.locations.filter((l) => !l.archived).sort((a, b) => a.sort - b.sort)
 
 export const productById = (s: DbState, id: ID): Product | undefined => s.products.find((p) => p.id === id)
+/**
+ * A drug's vials split over the compartments it is kept in (owner 2026-12-07: "the app already knows where things are on
+ * the MICUs … how many calcium chlorides are in cabinet A and how many are in the red bag"). Vials have no compartment of
+ * their own, so each compartment gets its par's worth in order; extra vials count in the first compartment.
+ */
+export function vialsBySpot(s: DbState, locationId: ID, productId: ID): { sectionId: ID | null; items: Item[] }[] {
+  const vials = itemsAt(s, locationId, productId)
+  const st = s.stock.find((x) => x.locationId === locationId && x.productId === productId)
+  const spots = st?.spots?.length ? st.spots.map((x) => ({ sectionId: x.sectionId as ID | null, par: x.par })) : [{ sectionId: st?.sectionId ?? null, par: vials.length }]
+  let i = 0
+  const out = spots.map((sp) => { const items = vials.slice(i, i + Math.max(0, sp.par)); i += items.length; return { sectionId: sp.sectionId, items } })
+  out[0].items.push(...vials.slice(i))
+  return out.filter((x) => x.items.length)
+}
+
 export const locationById = (s: DbState, id: ID): Location | undefined => s.locations.find((l) => l.id === id)
 
 export function itemsAt(s: DbState, locationId: ID, productId?: ID): Item[] {
