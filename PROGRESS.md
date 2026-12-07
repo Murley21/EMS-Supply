@@ -428,3 +428,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner (after an Epi vial came up as "Epi 1:1 Vial (25 pack) isn't on the list — add it"): "You can't just go adding drugs to the locations. We can add barcodes to drugs that already exist."
 - Removed "It's here — add it". A scan read as a drug the MICU doesn't carry now asks which of the MICU's drugs it is and saves the barcode to it as a second barcode.
 - Epi 1:1 Vial = Epi 1:1000 (owner): every 1 mg/mL Epi vial now scans as Epi 1:1000. Any Epi 1:1 vials that got added to a MICU are turned into Epi 1:1000 automatically.
+
+## Drug audit: confirm before saving a barcode + take back a wrong one (2026-12-07) ✅
+- Owner: "We also need a confirmation pop up for this. I accidentally gave glucose an Afrin barcode."
+- Picking a drug for a barcode now asks "Save this barcode to <drug>?" first.
+- Scanning a barcode saved to the wrong drug: the drug's pop-up has "Not <drug>? This barcode was saved to the wrong drug" → Remove barcode → pick the right drug.

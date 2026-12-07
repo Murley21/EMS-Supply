@@ -68,6 +68,9 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   (owner: "4 3/27's and 1 5/27 — set all and then edit one") → Save; vials left blank stay unchecked; row "Edit dates" reopens it; nothing saved until
   ROUND 4 (owner 2026-12-07): unknown barcode → "Which drug is this?" (`WhichDrug`, compartment's drugs first) → `linkDrugBarcode` in drugAudit.ts
   = ONLY adds an alias barcode, allowed for anyone with checkoff.perform (medics; owner: "they shouldn't be able to change anything in admin… only that");
+  CONFIRM (owner 2026-12-07 "I accidentally gave glucose an Afrin barcode"): tapping a drug in `WhichDrug` asks "Save this barcode to <drug>?" ("Yes — it's <drug>") first;
+  scanning a barcode that was linked from the audit shows "Not <drug>? This barcode was saved to the wrong drug" in `GroupDates` → confirm → `unlinkDrugBarcode`
+  (only audit-linked codes, `auditLinked`; others an admin removes in Inventory) → "Which drug is this?" again;
   extra vials the app doesn't have (other strength, e.g. 6 mg Adenosine) — "Add a vial that's here but not in the app" in the pop-up (ONLY for a drug the unit already carries);
   OWNER RULE 2026-12-07: "You can't just go adding drugs to the locations. We can add barcodes to drugs that already exist." — NO "add it here" for a drug
   the unit doesn't carry: a scan read as such a drug opens `WhichDrug` ("The app read this barcode as X, which M102 doesn't carry") listing ONLY the unit's

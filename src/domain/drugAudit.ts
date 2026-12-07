@@ -114,6 +114,32 @@ export function linkDrugBarcode(prev: DbState, employeeId: ID, productId: ID, co
   return s
 }
 
+/** Was this barcode saved to this drug from the drug audit ("Which drug is this?")? Only those can be taken back from the audit. */
+export function auditLinked(s: DbState, productId: ID, code: string): boolean {
+  const p = s.products.find((x) => x.id === productId)
+  const c = code.trim()
+  if (!p || !c || !(p.barcode === c || p.barcodeAliases.includes(c))) return false
+  return s.audit.some((a) => a.action === 'catalog.link_barcode' && a.detail.startsWith(`Barcode ${c} linked to `))
+}
+
+/**
+ * OWNER 2026-12-07 ("I accidentally gave glucose an Afrin barcode"): take back a barcode that was saved to the wrong drug
+ * in the drug audit. Same people as linking (checkoff.perform); only barcodes linked from the audit — anything else is
+ * changed by an admin in Inventory.
+ */
+export function unlinkDrugBarcode(prev: DbState, employeeId: ID, productId: ID, code: string): DbState {
+  const e = prev.employees.find((x) => x.id === employeeId && x.active)
+  if (!e || !can(e.role, 'checkoff.perform')) throw new OpError('You do not have permission to do that.')
+  const c = code.trim()
+  if (!auditLinked(prev, productId, c)) throw new OpError('That barcode was not saved from the drug audit — an admin can change it in Inventory.')
+  const s = structuredClone(prev)
+  const p = s.products.find((x) => x.id === productId)!
+  if (p.barcode === c) { p.barcode = p.barcodeAliases[0] ?? ''; p.barcodeAliases = p.barcodeAliases.slice(1) }
+  else p.barcodeAliases = p.barcodeAliases.filter((a) => a !== c)
+  s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId, action: 'catalog.unlink_barcode', detail: `Barcode ${c} removed from ${p.name} (wrong drug, drug audit)` })
+  return s
+}
+
 export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID, checks: DrugAuditCheck[], today = todayLocal(), extras: DrugAuditExtra[] = []): DbState {
   const e = prev.employees.find((x) => x.id === employeeId && x.active)
   if (!e || !can(e.role, 'checkoff.perform')) throw new OpError('You do not have permission to do that.')

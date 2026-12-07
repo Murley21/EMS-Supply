@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
-import { drugAuditStatus, type DrugAuditCheck, type DrugAuditExtra } from '../domain/drugAudit'
+import { auditLinked, drugAuditStatus, type DrugAuditCheck, type DrugAuditExtra } from '../domain/drugAudit'
 import { needsReplacing } from '../domain/checkoff'
 import { expiredToPull } from '../domain/ops'
 import { itemsAt, layoutOf, locationById, productById, vialsBySpot } from '../domain/queries'
@@ -32,7 +32,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const [checks, setChecks] = useState<Record<ID, Check>>({})
   const [scanOpen, setScanOpen] = useState(false)
   const [open, setOpen] = useState<string | null>(null) // compartment being audited (owner: "compartment A — audit the medications in compartment A, etc.")
-  const [ask, setAsk] = useState<{ productId: ID; sectionId: ID | null; scannedId: ID; scannedExp?: string } | null>(null)
+  const [ask, setAsk] = useState<{ productId: ID; sectionId: ID | null; scannedId: ID; scannedExp?: string; code?: string } | null>(null)
   const [finishAsk, setFinishAsk] = useState(false)
   const [discardAsk, setDiscardAsk] = useState(false)
   const [finished, setFinished] = useState<{ checked: number; vials: number; expired: number; added: number } | null>(null)
@@ -95,7 +95,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
     // OWNER 2026-12-07: never add a drug to a unit. A drug this MICU doesn't carry = the barcode belongs to one of the unit's drugs → offer to save it there.
     if (!entry && !unitDrugs.includes(productId)) return code ? setPick({ code, exp, readAs: productById(db, productId)?.name }) : toast(`${productById(db, productId)?.name} isn't carried on ${loc.name}.`, 'err')
     if (!entry) return setNotHere({ productId, exp, code })
-    setAsk({ productId, sectionId: entry.sectionId, scannedId: itemId && entry.items.some((i) => i.id === itemId) ? itemId : unchecked(entry).id, scannedExp: exp })
+    setAsk({ productId, sectionId: entry.sectionId, scannedId: itemId && entry.items.some((i) => i.id === itemId) ? itemId : unchecked(entry).id, scannedExp: exp, code })
   }
   const onScan = (code: string) => {
     if (ask || pick || notHere) return
@@ -235,6 +235,15 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
           onAdd={() => addExtra(ask.productId, ask.sectionId).id}
           onRemove={(id) => { if (entryOf(ask.productId, ask.sectionId)!.items.length === 1) { setAsk(null); closePopup() } removeExtra(id) }}
           onSave={(rows) => { saveGroup(ask.productId, entryOf(ask.productId, ask.sectionId)!.items, rows); setAsk(null); closePopup() }}
+          wrongCode={ask.code && auditLinked(db, ask.productId, ask.code) ? ask.code : undefined}
+          onWrong={() => {
+            const a = ask
+            const err = api.unlinkDrugBarcode(a.productId, a.code!)
+            if (err) return toast(err, 'err')
+            toast(`Barcode removed from ${productById(db, a.productId)?.name}.`)
+            setAsk(null)
+            setPick({ code: a.code!, exp: a.scannedExp })
+          }}
           onClose={() => { setAsk(null); closePopup() }} />
       )}
       {notHere && cur && (() => {
@@ -281,7 +290,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
  * Pop-up after scanning a drug (owner 2026-12-07): every vial of that drug in its compartment. Type the scanned
  * vial's date → "Set all N to <date>" → tap Edit on any vial with a different date. Vials left without a date stay unchecked.
  */
-function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtra, onAdd, onRemove, onSave, onClose }: {
+function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtra, onAdd, onRemove, onSave, onClose, wrongCode, onWrong }: {
   name: string
   where: string
   vials: Item[]
@@ -294,7 +303,11 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtr
   onRemove: (id: ID) => void
   onSave: (rows: Record<ID, Check>) => void
   onClose: () => void
+  /** the scanned barcode was saved to this drug from the audit — offer to take it back (owner: "I accidentally gave glucose an Afrin barcode") */
+  wrongCode?: string
+  onWrong?: () => void
 }) {
+  const [wrongAsk, setWrongAsk] = useState(false)
   const order = [...vials.filter((v) => v.id === scannedId), ...vials.filter((v) => v.id !== scannedId)]
   const [rows, setRows] = useState<Record<ID, Check>>(() => {
     const r: Record<ID, Check> = {}
@@ -342,7 +355,15 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtr
         </ul>
         <Button size="sm" variant="ghost" icon="plus" onClick={() => setEditing(onAdd())}>Add a vial that's here but not in the app</Button>
         <p className="text-xs text-slate-500">e.g. a different strength than usual. When you finish, it's added to the unit's vials so its date is tracked — the par list is not changed.</p>
+        {wrongCode && onWrong && (
+          <div className="border-t border-slate-200 pt-3 dark:border-slate-700">
+            <Button size="sm" variant="ghost" icon="x" onClick={() => setWrongAsk(true)}>Not {name}? This barcode was saved to the wrong drug</Button>
+          </div>
+        )}
       </div>
+      <ConfirmDialog open={wrongAsk} onClose={() => setWrongAsk(false)} title={`Remove this barcode from ${name}?`} danger confirmLabel="Remove barcode"
+        body={<>Barcode <span className="font-mono">{wrongCode}</span> was saved to <b>{name}</b> on a drug audit. It will be taken off {name}, then you can pick the right drug. No vials or dates change.</>}
+        onConfirm={() => onWrong?.()} />
     </Modal>
   )
 }
@@ -351,6 +372,7 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtr
 function WhichDrug({ code, readAs, unitName, only, first, onPick, onClose }: { code: string; readAs?: string; unitName: string; only: ID[]; first: ID[]; onPick: (productId: ID) => void; onClose: () => void }) {
   const db = useDb()
   const [q, setQ] = useState('')
+  const [sure, setSure] = useState<ID | null>(null) // owner 2026-12-07: "We also need a confirmation pop up for this. I accidentally gave glucose an Afrin barcode"
   // only drugs this unit already carries (owner: "You can't just go adding drugs to the locations. We can add barcodes to drugs that already exist.")
   const drugs = db.products.filter((p) => p.tracking === 'individual' && !p.archived && only.includes(p.id))
   const rank = (id: ID) => (first.includes(id) ? first.indexOf(id) : first.length)
@@ -362,10 +384,13 @@ function WhichDrug({ code, readAs, unitName, only, first, onPick, onClose }: { c
         <input className={inputCls} aria-label="Search drugs" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
         <ul className="max-h-[50dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
           {list.map((p) => (
-            <li key={p.id}><button type="button" className="w-full px-3 py-3 text-left font-semibold active:bg-slate-50 dark:active:bg-slate-800" onClick={() => onPick(p.id)}>{p.name}{first.includes(p.id) && <span className="ml-2 text-xs font-normal text-slate-500">in this compartment</span>}</button></li>
+            <li key={p.id}><button type="button" className="w-full px-3 py-3 text-left font-semibold active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setSure(p.id)}>{p.name}{first.includes(p.id) && <span className="ml-2 text-xs font-normal text-slate-500">in this compartment</span>}</button></li>
           ))}
         </ul>
       </div>
+      <ConfirmDialog open={!!sure} onClose={() => setSure(null)} title={`Save this barcode to ${db.products.find((x) => x.id === sure)?.name}?`} confirmLabel={`Yes — it's ${db.products.find((x) => x.id === sure)?.name}`}
+        body={<>Look at the vial in your hand. Is it <b>{db.products.find((x) => x.id === sure)?.name}</b>?{readAs && <> (The app read it as {readAs}.)</>} From now on this barcode will scan as {db.products.find((x) => x.id === sure)?.name}.</>}
+        onConfirm={() => sure && onPick(sure)} />
     </Modal>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { completeDrugAudit, drugAuditStatus, endOfMonthOf, fixAuditEpi, linkDrugBarcode, saveDrugAuditSettings } from './drugAudit'
+import { completeDrugAudit, drugAuditStatus, endOfMonthOf, fixAuditEpi, linkDrugBarcode, saveDrugAuditSettings, unlinkDrugBarcode } from './drugAudit'
 import { itemsAt, vialsBySpot } from './queries'
 import { createTrainingData, keepDrugAudit } from './training'
 
@@ -59,6 +59,15 @@ describe('drug audit round 4 (owner 2026-12-07)', () => {
     expect(() => linkDrugBarcode(t, 'emp-medic', 'prod-atropine', '00312345678906')).toThrow(/already assigned to Afrin/)
     const bulk = s.products.find((p) => p.tracking === 'bulk')!
     expect(() => linkDrugBarcode(s, 'emp-medic', bulk.id, '00399999999999')).toThrow(/Only drugs/)
+  })
+  it('a barcode saved to the wrong drug on the audit can be taken back (only audit-linked ones)', () => {
+    const s = createTrainingData('2026-12-07')
+    const t = linkDrugBarcode(s, 'emp-medic', 'prod-afrin', '00312345678906')
+    const u = unlinkDrugBarcode(t, 'emp-medic', 'prod-afrin', '00312345678906')
+    expect(u.products.find((p) => p.id === 'prod-afrin')!.barcodeAliases).not.toContain('00312345678906')
+    expect(u.audit.at(-1)!.action).toBe('catalog.unlink_barcode')
+    const real = s.products.find((p) => p.id === 'prod-afrin')!.barcode
+    expect(() => unlinkDrugBarcode(u, 'emp-medic', 'prod-afrin', real)).toThrow(/not saved from the drug audit/)
   })
   it('extra vials found on the audit are added where found; par is not changed', () => {
     const s = createTrainingData('2026-12-07')
