@@ -38,6 +38,7 @@ await page.getByLabel('PIN').fill('3333')
 await page.getByRole('button', { name: 'Sign in' }).click()
 await page.locator('main').waitFor()
 await page.goto(url + '#drugaudit-loc-m102')
+await page.locator('main ul > li > button').first().click() // the audit goes compartment by compartment
 await page.getByRole('button', { name: 'Scan vials' }).click()
 const dlg = page.getByRole('dialog')
 await dlg.getByRole('button', { name: 'Triple (auto close-up)' }).waitFor({ timeout: 5000 })
