@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
-import { createTrainingData, keepLinkedBarcodes, TRAINING_DATA_VERSION } from '../domain/training'
+import { createTrainingData, keepLinkedBarcodes, keepVials, TRAINING_DATA_VERSION } from '../domain/training'
 import { createFixtureSeed, createFixtureTraining } from '../domain/fixture'
 import { makeNdcLookup } from '../domain/ndc'
 import * as narc from '../domain/narcotics'
@@ -210,7 +210,7 @@ export const api = {
   signInAs(id: ID) {
     // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
     // Remove when real individual logins are added.
-    commit(keepLinkedBarcodes(freshTraining(), state)) // linked vial barcodes survive the reset (owner 2026-12-06)
+    commit(keepVials(keepLinkedBarcodes(freshTraining(), state), state)) // received vials + linked vial barcodes survive the reset (owner 2026-12-06)
     userId = id
     signedIn = true
     try {

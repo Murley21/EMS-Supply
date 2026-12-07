@@ -361,3 +361,10 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - "Read the date on the vial" box (plain barcode, no date) now starts BLANK and shows the record's date as a hint, so a wrong record date can't be saved by just tapping Save.
 - DEMO lots (e.g. MAGN-DEMO-1069) are made-up practice vials; real lots/dates replace them as vials are scanned.
 - Owner photo (Amiodarone vial): its barcode is a GS1 DataBar with ONLY the product number (01) — lot and expiration are printed text only, so no scan can read them from that vial. Wording in the lot picker and the "Read the date" box now says so. Options for later (owner to decide): read the printed text from the photo (OCR — new package), or scan the carton's 2D code at receiving.
+
+## No practice vials + expiration pop-up (2026-12-07) ✅
+- Owner: "Remove all practice vials. Not every vial has a 2D code. If we're scanning a barcode make a pop up window that asks for expiration date. Lot number is really not that important."
+- All made-up drug vials are gone (M102 and Station 2 start with 0 of every drug). Real vials are added in **Receiving** (pick Station 2, scan or "Add without scanning", type the expiration).
+- Signing in again no longer wipes received vials (the training reset keeps them).
+- Expiration is entered as month / year (like "Exp: 2027/04" → end of April 2027); "The label shows a day too" for a full date. Lot is optional.
+- Transfer → Scan drugs: every scan adds one vial. Plain barcode → pop-up asks the expiration on the label ("Same as last vial" button for a box of the same date). 2D code with a date → added straight away. These vials don't need scanning again in step 4.

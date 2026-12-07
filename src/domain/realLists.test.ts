@@ -3,7 +3,7 @@ import { buildChecklist, lineMin, lineStatus, suggestedQty } from './checkoff'
 import { completeCheckoff, saveLayout, setPars } from './ops'
 import { onHand, itemsAt } from './queries'
 import { createSeed } from './seed'
-import { createTrainingData, keepLinkedBarcodes } from './training'
+import { createTrainingData, keepLinkedBarcodes, keepVials } from './training'
 import { SUPPLY_LISTS } from '../data/supplyLists'
 
 describe("the department's real supply lists (M102 + Station 2)", () => {
@@ -26,8 +26,8 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(onHand(s, 'loc-m102', 'prod-iv18')).toBe(9)
     expect(c18.map((l) => l.expected)).toEqual([5, 3, 1])
     expect(s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-iv18')!.max).toBe(10)
-    // Zofran: drug box 4 + red bag 2 = par 6, 5 vials on the truck
-    expect(itemsAt(s, 'loc-m102', 'prod-zofran').length).toBe(5)
+    // No practice vials (owner 2026-12-06): drugs start at 0 until real vials are received
+    expect(s.items.length).toBe(0)
     expect(cl.length).toBe(SUPPLY_LISTS.m102.reduce((a, g) => a + g.items.length, 0) - 0)
   })
 
@@ -44,16 +44,22 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(t.checkoffs.at(-1)!.lines.filter((l) => l.status !== 'ok').length).toBeGreaterThanOrEqual(2)
   })
 
-  it('an expired Zofran on M102 for practice', () => {
-    const s = createTrainingData()
-    expect(itemsAt(s, 'loc-m102', 'prod-zofran').some((u) => u.lot === 'ZF-DEMO-0311' && u.expiration < new Date().toISOString().slice(0, 10))).toBe(true)
+  it('no practice vials; real received vials survive the training reset, old DEMO vials do not', () => {
+    const old = createTrainingData()
+    expect(old.items.length).toBe(0)
+    const base = { status: 'in_stock' as const, serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: '' }
+    old.items.push({ ...base, id: 'item-A', uid: 'MED-AAAAAA', productId: 'prod-zofran', locationId: 'loc-st2', lot: '', expiration: '2027-04-30' })
+    old.items.push({ ...base, id: 'item-B', uid: 'MED-BBBBBB', productId: 'prod-zofran', locationId: 'loc-st2', lot: 'ZOFR-DEMO-1', expiration: '2027-01-01' })
+    const fresh = keepVials(createTrainingData(), old)
+    expect(fresh.items.map((i) => i.id)).toEqual(['item-A'])
+    expect(itemsAt(fresh, 'loc-st2', 'prod-zofran')[0].expiration).toBe('2027-04-30')
   })
 
   it("Station 2 keeps the sheet's on-hand numbers on its 6 shelves", () => {
     const s = createSeed()
     expect(s.sections.filter((x) => x.locationId === 'loc-st2').map((x) => x.name)).toEqual(['Closet 1 · Shelf 1', 'Closet 1 · Shelf 2', 'Closet 1 · Shelf 3', 'Closet 1 · Shelf 4', 'Closet 1 · Shelf 5', 'Closet 1 · Shelf 6'])
     expect(onHand(s, 'loc-st2', 'prod-prefilled-saline-syringe')).toBe(194)
-    expect(onHand(s, 'loc-st2', 'prod-zofran-odt')).toBe(55)
+    expect(onHand(s, 'loc-st2', 'prod-zofran-odt')).toBe(0) // drug: no practice vials
   })
 
   it('moving a supply in the layout editor keeps its other compartments in place', () => {
@@ -105,12 +111,11 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     adeno.barcodeAliases.push('0123456789012')
     adeno.fdaKey = 'adenosine 3mg/ml | 2ml vial'
     old.stock.find((x) => x.locationId === 'loc-st2' && x.productId === adeno.id)
-    old.items = [] // pretend everything was used
     const fresh = keepLinkedBarcodes(createTrainingData(), old)
     const a = fresh.products.find((p) => p.id === adeno.id)!
     expect(a.barcodeAliases).toContain('0123456789012')
     expect(a.fdaKey).toBe('adenosine 3mg/ml | 2ml vial')
-    expect(fresh.items.length).toBeGreaterThan(0) // stock is back
+    expect(fresh.stock.length).toBe(createTrainingData().stock.length) // stock is back
     // a code that would sit on two supplies is dropped from the second
     const other = old.products.find((p) => p.name === 'Narcan')!
     other.barcodeAliases.push('0123456789012')

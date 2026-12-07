@@ -1,6 +1,6 @@
 import type { CheckMode, DbState, ID, Item, Location, Product, Section, Stock, StockSpot, FdaMatch } from './types'
 import { SUPPLY_LISTS } from '../data/supplyLists'
-import { addDays, newItemUid, todayLocal } from './util'
+import { todayLocal } from './util'
 import { createNarcoticsSeed } from './narcotics'
 import { DEMO_PINS, pinHash } from './pin'
 
@@ -77,7 +77,7 @@ function product(p: Partial<Product> & Pick<Product, 'id' | 'name' | 'category' 
     packageQty: 1,
     caseQty: 1,
     trackExpiration: p.tracking === 'individual',
-    trackLot: p.tracking === 'individual',
+    trackLot: false, // owner 2026-12-06: lot number is optional (expiration is what matters)
     controlled: false,
     archived: false,
     ...p,
@@ -167,17 +167,8 @@ export function createSeed(today = todayLocal()): DbState {
   const sections: Section[] = []
   const stock: Stock[] = []
   const items: Item[] = []
-  const uids = new Set<string>()
   let sort = 0
-  const addVials = (locationId: ID, productId: ID, n: number) => {
-    const lots = DEMO_LOTS(productId)
-    for (let i = 0; i < n; i++) {
-      const [lot, days] = lots[i % lots.length]
-      const uid = newItemUid(uids)
-      uids.add(uid)
-      items.push({ id: `item-${uid}`, uid, productId, locationId, status: 'in_stock', lot, expiration: addDays(today, days), serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: now })
-    }
-  }
+  // Owner 2026-12-06: NO practice vials — drug vials come in through Receiving (with their real expiration)
 
   // M102: compartments in the order of the owner's list; a supply kept in several compartments has one spot per compartment
   const m102Spots = new Map<ID, { spots: StockSpot[]; onHand: number }>()
@@ -197,7 +188,6 @@ export function createSeed(today = todayLocal()): DbState {
     const par = e.spots.reduce((a, x) => a + x.par, 0)
     const drug = isDrug.has(productId)
     stock.push({ id: `st-loc-m102-${productId}`, locationId: 'loc-m102', productId, sectionId: e.spots[0].sectionId, sort: e.spots[0].sort, qty: drug ? 0 : e.onHand, min: par, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count', ...(e.spots.length > 1 ? { spots: e.spots } : {}) })
-    if (drug) addVials('loc-m102', productId, e.onHand)
   }
 
   // Station 2: shelves in the order of the cycle-count sheet. Par is a starting guess (owner to adjust):
@@ -209,7 +199,6 @@ export function createSeed(today = todayLocal()): DbState {
       const drug = isDrug.has(it.productId)
       const par = it.onHand || m102Spots.get(it.productId)?.spots.reduce((a, x) => a + x.par, 0) || 1
       stock.push({ id: `st-loc-st2-${it.productId}`, locationId: 'loc-st2', productId: it.productId, sectionId: sec.id, sort: sort++, qty: drug ? 0 : it.onHand, min: 0, max: par, binBarcode: '', bin: it.bin, checkMode: drug ? 'scan' : 'count' })
-      if (drug) addVials('loc-st2', it.productId, it.onHand)
     }
   })
 
@@ -248,12 +237,4 @@ export function fakeUpc(n: number): string {
   const body = '2' + String(n).padStart(10, '0')
   const sum = [...body].reduce((a, d, i) => a + Number(d) * (i % 2 === 0 ? 3 : 1), 0)
   return body + ((10 - (sum % 10)) % 10)
-}
-
-/** Made-up lots and days-until-expiration for a drug's demo vials (two lots each). */
-function DEMO_LOTS(productId: ID): [string, number][] {
-  const code = productId.replace(/^prod-/, '').replace(/[^a-z0-9]/g, '').slice(0, 4).toUpperCase()
-  let h = 0
-  for (const c of productId) h = (h * 31 + c.charCodeAt(0)) % 997
-  return [[`${code}-DEMO-${1000 + h}`, 90 + (h % 200)], [`${code}-DEMO-${2000 + h}`, 300 + (h % 300)]]
 }

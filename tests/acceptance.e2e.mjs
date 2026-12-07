@@ -30,7 +30,7 @@ async function scanAllVials(pg) {
   await pg.getByRole('button', { name: /Continue: scan/ }).click()
   // the scanner opens by itself
   const bottom = pg.locator('button', { hasText: /^(Scan \d+ more vials?|Review transfer)$/ })
-  const remaining = async () => Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
+  const remaining = async () => (await bottom.count()) === 0 ? 0 : Number(((await bottom.textContent()) ?? '').match(/Scan (\d+)/)?.[1] ?? 0)
   let n = await remaining(), i = 0
   while (n > 0 && i < 60) {
     if (!(await pg.getByRole('button', { name: 'Done scanning' }).count())) await pg.getByRole('button', { name: 'Scan vial' }).click()
@@ -40,7 +40,7 @@ async function scanAllVials(pg) {
     if (!c) break
     await btns.nth(i % c).click()
     await pg.waitForTimeout(100)
-    if (await pg.getByRole('button', { name: 'Save vial' }).count()) { await pg.getByLabel('Vial expiration date').fill(await pg.locator('[data-was]').getAttribute('data-was')); await pg.getByRole('button', { name: 'Save vial' }).click() }
+    if (await pg.getByRole('button', { name: 'Save vial' }).count()) { await pg.getByRole('button', { name: 'The label shows a day too' }).click(); await pg.getByLabel('Vial expiration date').fill(await pg.locator('[data-was]').getAttribute('data-was')); await pg.getByRole('button', { name: 'Save vial' }).click() }
     const m = await remaining()
     if (m === n) i++
     n = m
@@ -168,6 +168,7 @@ await page.screenshot({ path: `${shots}/02b-layout-shelves.png` })
 
 // 8. save, reopen
 await page.getByRole('button', { name: 'Save layout' }).click()
+await page.waitForTimeout(500) // let the app save before reloading
 await page.reload()
 await page.getByRole('button', { name: 'Edit layout' }).click()
 await row('Cabinet A').click()
@@ -199,26 +200,22 @@ check('11. Selected five catheters', (await page.getByLabel('Quantity').inputVal
 await page.screenshot({ path: `${shots}/04-bulk-qty.png` })
 await page.getByRole('button', { name: 'Add to transfer' }).click()
 await page.getByRole('button', { name: 'Simulate' }).click()
-// Plain manufacturer barcode (same on every vial): earliest-expiring lot is pre-selected, user can change it
+// Plain manufacturer barcode (no date in it): pop-up asks for the expiration on the label (owner 2026-12-06)
+const before = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')).items.filter((i) => i.productId === 'prod-zofran' && i.locationId === 'loc-main').sort((a, b) => a.expiration.localeCompare(b.expiration)))
 await page.getByRole('button', { name: /Vial barcode: Zofran/ }).click()
-await page.getByText('Which lot? Check the vial label').waitFor()
-const lotBtns = page.getByRole('dialog').getByRole('button', { name: /^Lot ZF-DEMO/ })
-check('14a. Vial barcode offers both Zofran lots, earliest first', (await lotBtns.count()) === 2 && (await lotBtns.first().textContent()).includes('ZF-DEMO-4471'))
-await page.getByRole('button', { name: 'Add to transfer' }).click()
-// 2D code on the vial names its lot: no question asked; can't take more than the lot has
+await page.getByLabel('Vial expiration month').waitFor()
+check('14a. Vial barcode asks for the expiration on the label (empty, lot optional)', (await page.getByLabel('Vial expiration month').inputValue()) === '' && (await page.getByRole('button', { name: 'Add vial' }).isDisabled()))
+await page.getByRole('button', { name: 'The label shows a day too' }).click()
+await page.getByLabel('Vial expiration date').fill(before[0].expiration)
+await page.getByRole('button', { name: 'Add vial' }).click()
+// 2D code on the vial carries its date: added straight away, no question
 await page.getByRole('button', { name: 'Simulate' }).click()
 await page.getByRole('button', { name: /Vial 2D code: Epinephrine.*lot EP-DEMO-2210/ }).click()
-const epiLots = page.getByRole('dialog').getByRole('button', { name: /^Lot EP-DEMO/ })
-check('14b. 2D code selects its own lot', (await epiLots.count()) === 2 && (await page.getByRole('dialog').locator('.ring-emerald-600').textContent()).includes('EP-DEMO-2210'))
-await page.getByLabel('Quantity').fill('99')
-check('17a. Cannot take more vials than the lot has on hand', Number(await page.getByLabel('Quantity').inputValue()) <= 15, await page.getByLabel('Quantity').inputValue())
-await page.getByLabel('Quantity').fill('1')
-await page.getByRole('button', { name: 'Add to transfer' }).click()
+await page.waitForTimeout(200)
+check('14b. 2D code with a date adds the vial without asking', (await page.getByLabel('Vial expiration month').count()) === 0)
 await page.getByRole('button', { name: 'Done scanning' }).click()
 await page.screenshot({ path: `${shots}/05-transfer-list.png`, fullPage: true })
-const before = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')).items.filter((i) => i.productId === 'prod-zofran' && i.lot === 'ZF-DEMO-4471' && i.locationId === 'loc-main').sort((a, b) => a.id < b.id ? -1 : 1))
-check('Drugs on a transfer must be scanned before review', (await page.getByRole('button', { name: /Continue: scan 2 drug vials/ }).count()) === 1)
-await scanAllVials(page)
+check('Scanned vials already have their date: straight to review', (await page.getByRole('button', { name: /Continue: scan/ }).count()) === 0 && (await page.getByRole('button', { name: /Review transfer/ }).count()) === 1)
 await page.getByRole('button', { name: /Review transfer/ }).click()
 await page.getByRole('button', { name: 'Complete transfer' }).click()
 await page.getByRole('heading', { name: 'Transfer complete' }).waitFor()
@@ -229,7 +226,7 @@ check('12-13. Main Closet 95, M101 5', q['loc-main'] === 95 && q['loc-m101'] ===
 const moved = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')).items.filter((i) => i.productId === 'prod-zofran' && i.locationId === 'loc-m101'))
 const after = moved[0]
 const zofranUid = after?.uid
-check('14-16. One Zofran vial moved with its lot and expiration', moved.length === 1 && before.some((b) => b.id === after.id && b.expiration === after.expiration) && after.lot === 'ZF-DEMO-4471', `lot ${after?.lot} exp ${after?.expiration}`)
+check('14-16. One Zofran vial moved with the expiration typed from the label', moved.length === 1 && after.expiration === before[0].expiration && before.some((b) => b.id === after.id), `lot ${after?.lot} exp ${after?.expiration}`)
 
 // 17b. same vial cannot be transferred again from Main Closet
 await page.getByRole('button', { name: 'Close transfer summary' }).click()

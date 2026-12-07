@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ExpiryInput } from '../ui/VialDate'
 import { api, useCan, useDb } from '../api/store'
 import type { Gs1Data } from '../domain/gs1'
 import { activeLocations, locationById, productById } from '../domain/queries'
@@ -293,7 +294,7 @@ function SheetView({ sheet, setSheet, canCatalog, assignUnknown, onAddBulk, onAd
         {!s.fromBarcode && <div className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">This barcode has no lot or expiration in it. Type them from the label.</div>}
         <div className="grid grid-cols-2 gap-3">
           <Field label={`Lot number${p.trackLot ? '' : ' (optional)'}`}><input className={inputCls} value={s.lot} onChange={(e) => setSheet({ ...s, lot: e.target.value.toUpperCase() })} autoCapitalize="characters" /></Field>
-          <Field label={`Expiration${p.trackExpiration ? '' : ' (optional)'}`}><input type="date" className={inputCls} value={s.expiration} onChange={(e) => setSheet({ ...s, expiration: e.target.value })} /></Field>
+          <Field label={`Expiration${p.trackExpiration ? '' : ' (optional)'}`}><ExpiryInput value={s.expiration} onChange={(expiration) => setSheet({ ...s, expiration })} /></Field>
         </div>
         {!s.fromBarcode && (s.lot || s.expiration) && <p className="-mt-2 text-xs text-slate-500">Lot and expiration are remembered from the last batch of this product — change them if this batch is different.</p>}
         {s.serial ? <Field label="Serial number"><input className={inputCls} value={s.serial} onChange={(e) => setSheet({ ...s, serial: e.target.value })} /></Field> : (

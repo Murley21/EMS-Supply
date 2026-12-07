@@ -1,4 +1,3 @@
-import { itemsAt } from './queries'
 import { requestRestockNow, saveRestockSettings } from './schedule'
 import { createSeed } from './seed'
 import type { DbState } from './types'
@@ -14,18 +13,13 @@ import { addDays, newId, todayLocal } from './util'
  * Bump when the training data changes: saved training data from an older version is replaced
  * the next time the app opens, so the owner sees the change without signing out and back in.
  */
-export const TRAINING_DATA_VERSION = 'training-2026-12-06-fda-match'
+export const TRAINING_DATA_VERSION = 'training-2026-12-06-no-practice-vials'
 
 export function createTrainingData(today = todayLocal()): DbState {
   let s = createSeed(today)
   const ADMIN = 'emp-admin'
   // Real supplies on M102 and Station 2 only (owner 2026-12-06). No checkoffs done yet: every MICU starts "Not done today".
-  // One M102 Zofran is EXPIRED, to practice removing expired drugs (owner request 2026-12-06).
-  const zofran = itemsAt(s, 'loc-m102', 'prod-zofran').at(-1)
-  if (zofran) {
-    zofran.lot = 'ZF-DEMO-0311'
-    zofran.expiration = addDays(today, -4)
-  }
+  // No practice drug vials (owner 2026-12-06): real vials come in through Receiving and are kept through sign-ins (keepVials).
   // Scheduled restock every 14 days (next one in a week), count reminder due today; open request for Station 2 now
   s = saveRestockSettings(s, ADMIN, {
     sameForAll: true,
@@ -59,4 +53,18 @@ export function keepLinkedBarcodes(fresh: DbState, old: DbState | null | undefin
     for (const c of [p.barcode, ...p.barcodeAliases]) if (c) owner.set(c, p.id)
   }
   return { ...fresh, products: next }
+}
+
+/**
+ * Owner 2026-12-06: practice vials are gone; the drug vials in the app are REAL ones received through
+ * Receiving. The training reset keeps them (where they are, with their expiration) so a sign-in doesn't wipe them.
+ * Old made-up practice vials (lot "…-DEMO-…") are never carried over.
+ */
+export function keepVials(fresh: DbState, old: DbState | null | undefined): DbState {
+  if (!old?.items?.length || fresh.items.length) return fresh // training data with its own vials (test fixture) is used as is
+  const products = new Set(fresh.products.map((p) => p.id))
+  const locations = new Set(fresh.locations.map((l) => l.id))
+  const have = new Set(fresh.items.map((i) => i.uid))
+  const keep = old.items.filter((i) => i.status === 'in_stock' && products.has(i.productId) && locations.has(i.locationId) && !/-DEMO-/.test(i.lot) && !have.has(i.uid))
+  return keep.length ? { ...fresh, items: [...fresh.items, ...keep.map((i) => ({ ...i }))] } : fresh
 }

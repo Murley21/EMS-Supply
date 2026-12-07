@@ -6,8 +6,9 @@ import { resolveScan } from '../domain/scan'
 import type { ID } from '../domain/types'
 import { fmtDate } from '../domain/util'
 import { expTone } from '../ui/ExpiringSoon'
-import { Badge, Button, Card, Field, inputCls, Modal, PageHeader, toast } from '../ui/kit'
+import { Badge, Button, Card, PageHeader, toast } from '../ui/kit'
 import { Scanner, sourceLabel, type SimSample } from '../ui/Scanner'
+import { VialDateModal } from '../ui/VialDate'
 
 export type VialCheck = { lot: string; expiration: string }
 
@@ -27,6 +28,8 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
   const items = itemIds.map((id) => db.items.find((x) => x.id === id)!).filter(Boolean)
   const products = [...new Set(items.map((i) => i.productId))]
   const left = items.filter((i) => !checks[i.id]).length
+  const lastExp: Record<ID, string> = {}
+  for (const i of items) if (checks[i.id]) lastExp[i.productId] = checks[i.id].expiration
   // When the last vial is scanned (by code or by typing its date): close the scanner, and in the
   // checkoff flow move everything right away.
   const prevLeft = useRef(left)
@@ -42,7 +45,7 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
   const record = (itemId: ID, c: VialCheck, tag: string) => {
     setChecks((x) => ({ ...x, [itemId]: c }))
     const p = productById(db, items.find((i) => i.id === itemId)!.productId)
-    const msg = `${p?.name}${tag} · Lot ${c.lot} · Exp ${fmtDate(c.expiration)}`
+    const msg = `${p?.name}${tag}${c.lot ? ` · Lot ${c.lot}` : ''} · Exp ${fmtDate(c.expiration)}`
     const after = left - (checks[itemId] ? 0 : 1)
     const next = after > 0 ? ` — ${after} to go` : ''
     if (needsReplacing(c.expiration)) toast(`${msg} — EXPIRED / EXPIRING. Don't send it unless you mean to.${next}`, 'err')
@@ -128,16 +131,8 @@ export function VerifyDrugs({ from, to, itemIds, checks, setChecks, onBack, onRe
 
       <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title="Scan each drug vial" status={status} samples={samples} onScan={onScan} />
 
-      <Modal center open={!!manual} onClose={() => setManual(null)} title="Read the date on the vial" footer={<><Button onClick={() => setManual(null)}>Cancel</Button><Button variant="primary" disabled={!manual?.expiration} onClick={() => { record(manual!.itemId, { lot: manual!.lot.trim(), expiration: manual!.expiration }, ''); setManual(null); if (left > 1) setScanOpen(true) }}>Save vial</Button></>}>
-        {manual && (
-          <div className="space-y-3">
-            <p className="text-sm text-slate-500">This vial's barcode has no lot or date in it. Type what's printed on the label.</p>
-            <p className="text-sm text-slate-500" data-was={manual.was}>The app's record says Exp {fmtDate(manual.was)} — type what the vial actually says.</p>
-            <Field label="Expiration date"><input type="date" aria-label="Vial expiration date" className={inputCls} value={manual.expiration} onChange={(e) => setManual({ ...manual, expiration: e.target.value })} /></Field>
-            <Field label="Lot"><input aria-label="Vial lot" className={inputCls} value={manual.lot} onChange={(e) => setManual({ ...manual, lot: e.target.value })} /></Field>
-          </div>
-        )}
-      </Modal>
+      {manual && <VialDateModal title={productById(db, items.find((i) => i.id === manual.itemId)?.productId ?? '')?.name ?? 'Vial'} initial={{ lot: manual.lot, expiration: '' }} record={manual.was} last={lastExp[items.find((i) => i.id === manual.itemId)?.productId ?? '']}
+        onClose={() => setManual(null)} onSave={(c) => { record(manual.itemId, { lot: c.lot || manual.lot, expiration: c.expiration }, ''); setManual(null); if (left > 1) setScanOpen(true) }} />}
     </div>
   )
 }

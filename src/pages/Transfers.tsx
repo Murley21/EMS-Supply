@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api, currentDb, useCan, useDb, useMe } from '../api/store'
 import { canCloseRequest, canTransferFrom } from '../domain/ops'
-import { activeLocations, availableAt, heldItemIds, itemsAt, locationById, lotsAt, matchLot, onHand, productById } from '../domain/queries'
+import { activeLocations, availableAt, heldItemIds, itemsAt, locationById, lotsAt, onHand, productById } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { DbState, ID, Location, Replenishment } from '../domain/types'
 import { needsReplacing } from '../domain/checkoff'
@@ -10,6 +10,7 @@ import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, done, Empty, Icon, Modal, PageHeader, QtyStepper, toast , inputCls } from '../ui/kit'
 import { Scanner, sourceLabel } from '../ui/Scanner'
 import { VerifyDrugs, type VialCheck } from './VerifyDrugs'
+import { VialDateModal } from '../ui/VialDate'
 import { simSamples } from '../ui/samples'
 import { useClosetMovesHidden, visibleTransactions } from '../ui/visibility'
 
@@ -94,10 +95,27 @@ export default function TransfersPage() {
   const [pickOpen, setPickOpenRaw] = useState(false)
   const [pickQ, setPickQ] = useState('') // search in the supply picker (owner 2026-12-06)
   const setPickOpen = (v: boolean) => { setPickOpenRaw(v); if (v) setPickQ('') }
-  const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean; scanned?: { lot?: string; expiration?: string; inStock: boolean } } | null>(null)
+  const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean } | null>(null)
   const [review, setReview] = useState(false)
   const [verifying, setVerifying] = useState(() => auto && !!fromRequest?.itemIds.length)
   const [checks, setChecks] = useState<Record<ID, VialCheck>>({})
+  const [vialAsk, setVialAsk] = useState<{ productId: ID; lot: string } | null>(null)
+  const lastExpOf = (productId: ID) => { const id = [...itemIds].reverse().find((x) => checks[x] && db.items.find((i) => i.id === x)?.productId === productId); return id ? checks[id].expiration : undefined }
+  /** Adds ONE vial of a drug: the app's vial with the same expiration if there is one, otherwise the earliest; the label's date replaces the record. */
+  const addVial = (productId: ID, c: VialCheck, tag = '') => {
+    if (!from) return
+    const held = heldItemIds(db, fromRequest?.r.id)
+    const free = itemsAt(db, from, productId).filter((i) => !itemIds.includes(i.id) && !held.has(i.id))
+    const pick = free.find((i) => i.expiration === c.expiration) ?? free[0]
+    if (!pick) return toast('No vial left to add.', 'err')
+    setItemIds((x) => [...x, pick.id])
+    setChecks((x) => ({ ...x, [pick.id]: { lot: c.lot || pick.lot, expiration: c.expiration } }))
+    const n = itemIds.filter((id) => db.items.find((x) => x.id === id)?.productId === productId).length + 1
+    const msg = `Added ${productById(db, productId)?.name}${tag} · Exp ${fmtDate(c.expiration)} (${n} on this transfer)`
+    if (daysUntil(c.expiration) < 0) toast(`${msg} — WARNING: EXPIRED`, 'err')
+    else toast(msg)
+    setScanOpen(true)
+  }
   const [discard, setDiscard] = useState(false)
   const [requestId, setRequestId] = useState(() => api.newRequestId())
   const [submitting, setSubmitting] = useState(false)
@@ -137,14 +155,15 @@ export default function TransfersPage() {
       return
     }
     if (r.kind === 'individual-product') {
-      const groups = lotsAt(db, from, r.product.id, [...itemIds, ...heldItemIds(db, fromRequest?.r.id)])
-      if (!groups.length) return toast(`No ${r.product.name} left at ${fromLoc?.name} (or all of it is already on this transfer).`, 'err')
-      const m = matchLot(groups, r.gs1)
-      // The vial's 2D code says its real lot + expiration. If no vial in the records has that lot (e.g. the
-      // made-up practice lots), still let them pick one: the step-4 vial scan saves the real lot and date.
-      const scanned = r.gs1?.lot || r.gs1?.expiration ? { lot: r.gs1.lot, expiration: r.gs1.expiration, inStock: !m.notFound } : undefined
+      // Owner 2026-12-06: one scan = one vial, with the expiration from the vial (2D code, or typed from the label)
+      const held = heldItemIds(db, fromRequest?.r.id)
+      const free = itemsAt(db, from, r.product.id).filter((i) => !itemIds.includes(i.id) && !held.has(i.id))
+      if (!free.length) return toast(itemIds.some((id) => db.items.find((x) => x.id === id)?.productId === r.product.id)
+        ? `Every ${r.product.name} vial the app has at ${fromLoc?.name} is already on this transfer.`
+        : `The app has no ${r.product.name} vials at ${fromLoc?.name}. Add them with Receiving first.`, 'err')
+      if (r.gs1?.expiration) return addVial(r.product.id, { lot: r.gs1.lot ?? '', expiration: r.gs1.expiration }, tag)
       setScanOpen(false)
-      setMedSheet({ productId: r.product.id, lotKey: (m.group ?? groups[0]).key, qty: 1, ambiguous: m.notFound || m.ambiguous, scanned })
+      setVialAsk({ productId: r.product.id, lot: r.gs1?.lot ?? '' })
       return
     }
     if (r.kind === 'bulk') {
@@ -246,7 +265,7 @@ export default function TransfersPage() {
   const itemGroups = groupItems(db, itemIds)
   const productsHere = db.products.filter((p) => !p.archived && availableAt(db, from!, p.id, fromRequest?.r.id) > 0)
 
-  const drugCount = itemIds.length
+  const drugCount = itemIds.filter((id) => !checks[id]).length // vials added by scan already have their date
   const reviewModal = (
     <Modal center open={review} onClose={() => setReview(false)} title="Review transfer" footer={<><Button onClick={() => setReview(false)}>Back</Button><Button variant="success" size="lg" icon="check" disabled={submitting} onClick={complete}>Complete transfer</Button></>}>
         <div className="mb-3 rounded-xl bg-slate-100 p-3 text-center text-lg font-bold dark:bg-slate-800">{fromLoc?.name} → {toLoc?.name}</div>
@@ -271,7 +290,7 @@ export default function TransfersPage() {
     <div>
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-2">{fromLoc?.name} <Icon name="chevron" className="size-6 text-slate-400" /> {toLoc?.name}</span>}
-        subtitle="3. Add supplies from the list and choose how many. Drugs: scan the vial barcode and confirm the lot."
+        subtitle="3. Add supplies from the list and choose how many. Drugs: scan each vial and enter the expiration on its label."
         back={() => (count ? setDiscard(true) : fromRequest ? goBack('inventory') : setStep('pick'))}
       />
 
@@ -412,13 +431,7 @@ export default function TransfersPage() {
                 )
               })}
             </div>
-            {medSheet.scanned && (
-              <div className="mb-3 rounded-xl bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800">
-                <div>Scan read: {medSheet.scanned.lot && <>Lot <b>{medSheet.scanned.lot}</b></>}{medSheet.scanned.lot && medSheet.scanned.expiration && ' · '}{medSheet.scanned.expiration && <>Exp <b>{fmtDate(medSheet.scanned.expiration)}</b></>}</div>
-                {!medSheet.scanned.inStock && <div className="mt-1 text-amber-700 dark:text-amber-400">No vial in the app's records has this lot (the practice vials have made-up lots). Pick any lot below — when you scan the vials in step 4, the real lot and expiration from the vial replace the record.</div>}
-              </div>
-            )}
-            {medSheet.ambiguous && !medSheet.scanned && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">This vial's barcode only says which drug it is — the lot and expiration are only printed on the label. Tap the lot that matches the label. If none match (practice lots are made up), pick any: in step 4 you type the lot and date from the label and they replace the record.</p>}
+            {medSheet.ambiguous && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">Pick any lot — in step 4 you scan each vial and enter the expiration from its label, which replaces the record.</p>}
             <dl className="mb-3 grid grid-cols-2 gap-y-1 text-sm"><DestParRow toId={to} productId={p.id} adding={medSheet.qty + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === p.id).length} /></dl>
             <div className="mb-1 text-sm font-semibold">How many vials of this lot?</div>
             <QtyStepper value={medSheet.qty} max={g.items.length} onChange={(n) => setMedSheet({ ...medSheet, qty: n })} />
@@ -426,6 +439,9 @@ export default function TransfersPage() {
         )
       })()}
 
+      {vialAsk && <VialDateModal title={productById(db, vialAsk.productId)?.name ?? 'Vial'} saveLabel="Add vial" initial={{ lot: vialAsk.lot, expiration: '' }}
+        last={lastExpOf(vialAsk.productId)}
+        onClose={() => setVialAsk(null)} onSave={(c) => { const p = vialAsk.productId; setVialAsk(null); addVial(p, c) }} />}
       {reviewModal}
 
       <ConfirmDialog open={discard} onClose={() => setDiscard(false)} title="Discard this transfer?" body="Scanned items will be cleared. Nothing has been moved yet." confirmLabel="Discard" danger onConfirm={() => { reset(); setStep('pick') }} />
