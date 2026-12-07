@@ -568,6 +568,8 @@ function DrugAuditLine({ locationId, canPerform }: { locationId: ID; canPerform:
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <span className={`text-sm ${tone}`}>Monthly drug audit {when}</span>
       {canPerform && soon && <Button size="sm" icon="scan" onClick={() => go(`drugaudit-${locationId}`)}>Start drug audit</Button>}
+      {/* owner 2026-12-07: "add a button so I can test it now" — an early audit saves the vial dates but doesn't count for the due date */}
+      {canPerform && !soon && <Button size="sm" variant="ghost" icon="scan" onClick={() => go(`drugaudit-${locationId}`)}>Try drug audit now (early — doesn't count for {fmtDate(st.due)})</Button>}
     </div>
   )
 }

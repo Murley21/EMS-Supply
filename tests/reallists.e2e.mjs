@@ -311,7 +311,10 @@ const auditSoon = monthEndD.getDate() - nowD.getDate() <= 7
 const monthEndTxt = monthEndD.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 check('M102 card shows the monthly drug audit due the last day of this month (Start button only in the last 7 days)', (await m102card.innerText()).includes(`Monthly drug audit due ${monthEndTxt}`) && (await m102card.getByRole('button', { name: 'Start drug audit' }).count()) === (auditSoon ? 1 : 0), await m102card.innerText())
 if (auditSoon) await m102card.getByRole('button', { name: 'Start drug audit' }).click()
-else await page.goto(url + '#drugaudit-loc-m102')
+else {
+  check('Before the last 7 days: a "Try drug audit now" button for testing', (await m102card.getByRole('button', { name: /^Try drug audit now \(early/ }).count()) === 1, await m102card.innerText())
+  await m102card.getByRole('button', { name: /^Try drug audit now/ }).click()
+}
 await page.getByRole('heading', { name: 'M102 drug expiration audit' }).waitFor()
 await page.getByRole('button', { name: 'Scan vials' }).click()
 await typeCode(big.barcode)

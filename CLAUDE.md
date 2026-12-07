@@ -59,7 +59,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   MONTHLY DRUG EXPIRATION AUDIT (owner 2026-12-07; `domain/drugAudit.ts`, `pages/DrugAudit.tsx` `#drugaudit-<id>`, admin page `#admin-drug-audit`):
   OWNER CHANGE 2026-12-07 "I meant last day of the month": due the LAST DAY OF EVERY MONTH (`endOfMonthOf`); admin = on/off only (`start` =
   first due month-end, set when turned on; earlier months never count); may be done up to 7 days early (`EARLY_DAYS`); missed → OVERDUE until the 7 days before the next; only the current month counts (no pile-up); MICU card on Daily Checkoffs shows due / OVERDUE / done + "Start drug audit"
-  (within 7 days or overdue). Audit: scan each vial (Scanner, keepOpen) → pop-up types the label date (2D date = no typing) → pop-up button
+  (within 7 days or overdue); before that a small ghost "Try drug audit now (early — doesn't count for <due>)" button (owner: "add a button so I can test it now"; saves vial dates, doesn't count). Audit: scan each vial (Scanner, keepOpen) → pop-up types the label date (2D date = no typing) → pop-up button
   "Set all N <drug>" or row button "Set all N other <drug> to <date>" (owner: "scan one and then say set to all"); nothing saved until
   "Finish audit" (`completeDrugAudit`: dates replace the records, unscanned vials keep their date, record in `s.drugAudits`); finish screen
   offers Remove expiring drugs. Setting + finished audits survive the training reset (`keepDrugAudit`).
