@@ -4,13 +4,13 @@
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
-// Expiration pop-up (owner 2026-12-07): tap month, tap year; day box only when the label shows a day
+// Expiration pop-up (owner 2026-12-07): typed in Month / Day / Year boxes; day left empty when it's the end of the month (label without a day)
 async function setExp(pg, iso) {
   const [y, m, d] = iso.split('-').map(Number)
   const dlg = pg.getByRole('dialog').last()
-  await dlg.getByRole('group', { name: 'Month' }).getByRole('button', { name: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1], exact: true }).click()
-  await dlg.getByRole('group', { name: 'Year' }).getByRole('button', { name: String(y), exact: true }).click()
-  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Day on the label').fill(String(d))
+  await dlg.getByLabel('Expiration month').fill(String(m).padStart(2, '0'))
+  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0'))
+  await dlg.getByLabel('Expiration year').fill(String(y))
 }
 import { mkdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -212,15 +212,15 @@ await page.getByRole('button', { name: 'Simulate' }).click()
 // Plain manufacturer barcode (no date in it): pop-up asks for the expiration on the label (owner 2026-12-06)
 const before = await page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')).items.filter((i) => i.productId === 'prod-zofran' && i.locationId === 'loc-main').sort((a, b) => a.expiration.localeCompare(b.expiration)))
 await page.getByRole('button', { name: /Vial barcode: Zofran/ }).click()
-await page.getByRole('group', { name: 'Month' }).waitFor()
-check('14a. Vial barcode asks for the expiration on the label (nothing picked, lot optional)', (await page.locator('[aria-pressed=true]').count()) === 0 && (await page.getByRole('button', { name: 'Add vial' }).isDisabled()))
+await page.getByLabel('Expiration month').waitFor()
+check('14a. Vial barcode asks for the expiration on the label (nothing picked, lot optional)', (await page.getByLabel('Expiration month').inputValue()) === '' && (await page.getByRole('button', { name: 'Add vial' }).isDisabled()))
 await setExp(page, before[0].expiration)
 await page.getByRole('button', { name: 'Add vial' }).click()
 // 2D code on the vial carries its date: added straight away, no question
 await page.getByRole('button', { name: 'Simulate' }).click()
 await page.getByRole('button', { name: /Vial 2D code: Epinephrine.*lot EP-DEMO-2210/ }).click()
 await page.waitForTimeout(200)
-check('14b. 2D code with a date adds the vial without asking', (await page.getByRole('group', { name: 'Month' }).count()) === 0)
+check('14b. 2D code with a date adds the vial without asking', (await page.getByLabel('Expiration month').count()) === 0)
 await page.getByRole('button', { name: 'Done scanning' }).click()
 await page.screenshot({ path: `${shots}/05-transfer-list.png`, fullPage: true })
 check('Scanned vials already have their date: straight to review', (await page.getByRole('button', { name: /Continue: scan/ }).count()) === 0 && (await page.getByRole('button', { name: /Review transfer/ }).count()) === 1)

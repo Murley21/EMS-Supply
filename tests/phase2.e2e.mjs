@@ -6,13 +6,13 @@ import { pathToFileURL } from 'node:url'
 import path from 'node:path'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
-// Expiration pop-up (owner 2026-12-07): tap month, tap year; day box only when the label shows a day
+// Expiration pop-up (owner 2026-12-07): typed in Month / Day / Year boxes; day left empty when it's the end of the month (label without a day)
 async function setExp(pg, iso) {
   const [y, m, d] = iso.split('-').map(Number)
   const dlg = pg.getByRole('dialog').last()
-  await dlg.getByRole('group', { name: 'Month' }).getByRole('button', { name: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1], exact: true }).click()
-  await dlg.getByRole('group', { name: 'Year' }).getByRole('button', { name: String(y), exact: true }).click()
-  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Day on the label').fill(String(d))
+  await dlg.getByLabel('Expiration month').fill(String(m).padStart(2, '0'))
+  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0'))
+  await dlg.getByLabel('Expiration year').fill(String(y))
 }
 
 const url = (process.argv[2] ?? pathToFileURL(path.resolve('dist/index.html')).href).split('#')[0]
@@ -97,8 +97,8 @@ await modal().getByRole('button', { name: 'Add 5 units' }).click()
 
 await page.getByRole('button', { name: /More units of Zofran/ }).click()
 const reusedLot = await modal().getByLabel(/Lot number/).inputValue()
-const reusedExp = (await modal().locator('[aria-pressed=true]').allTextContents()).join(' ')
-check('Receiving reuses lot and expiration for the next batch', reusedLot === 'ZF-TEST-9' && reusedExp === 'May 2028', `${reusedLot} ${reusedExp}`)
+const reusedExp = `${await modal().getByLabel('Expiration month').inputValue()}/${await modal().getByLabel('Expiration year').inputValue()}`
+check('Receiving reuses lot and expiration for the next batch', reusedLot === 'ZF-TEST-9' && reusedExp === '5/2028', `${reusedLot} ${reusedExp}`)
 await modal().getByRole('button', { name: 'Add 1 unit' }).click()
 
 // GS1 DataMatrix for an unknown product code → assign to Zofran → lot/exp/serial auto-filled

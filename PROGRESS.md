@@ -387,3 +387,4 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner: the iPhone date wheel "takes too long to scroll". Now: tap the month (12 big buttons), tap the year (last year → 5 years ahead), tap Add vial — 3 taps.
 - Labels with only month/year → end of that month. A small number box takes the day only when the label shows one. "Same as last vial" still fills the previous date in one tap.
 - Same buttons in Receiving.
+- Changed again (owner: "Manually type in a day"): the expiration is TYPED in three boxes Month / Day / Year on the number pad; the cursor jumps to the next box by itself (e.g. type 4 → 15 → 27). Day can be skipped when the label has none (= end of the month). The date it will save shows underneath.

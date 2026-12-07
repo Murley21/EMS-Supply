@@ -43,7 +43,7 @@ M3. Main Inventory and Station 2 also have Manual count (MICUs don't — they us
 E1. Inventory → Main Inventory: Zofran shows one yellow date × 15 (its lot 10 months out is hidden); Epinephrine shows red "EXPIRED … × 5" and a plain date × 15 (~2.5 months out).
 ### Real vials: Receiving + expiration pop-up
 1. Receiving (always Bound Tree Medical → Main Closet) → scan a vial (or Add without scanning → pick the drug). Type the expiration month/year from the label, how many, Add, Complete receiving.
-2. Transfers → Station 2 → M102 → Scan drugs → scan the vial's barcode. A pop-up asks "Expiration on the label" (empty). Tap the month, tap the year (type the day only if the label shows one), lot optional, Add vial. The scanner opens again for the next vial; "Same as last vial" fills the previous date.
+2. Transfers → Station 2 → M102 → Scan drugs → scan the vial's barcode. A pop-up asks "Expiration on the label" (empty). Type month, day (skip if the label has no day), year — the cursor jumps box to box — lot optional, Add vial. The scanner opens again for the next vial; "Same as last vial" fills the previous date.
 3. A vial with a 2D code that has a date is added without the pop-up.
 4. Review transfer → M102 shows those vials with the dates you entered.
 5. Sign out and in: the received vials are still there.

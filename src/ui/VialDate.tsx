@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { fmtDate, todayLocal } from '../domain/util'
+import { useRef, useState } from 'react'
+import { fmtDate } from '../domain/util'
 import { Button, Field, inputCls, Modal } from './kit'
 
 /** Last day of a "YYYY-MM" month as YYYY-MM-DD (a label with only month/year expires at the end of that month). */
@@ -7,41 +7,47 @@ export function endOfMonth(ym: string): string {
   const [y, m] = ym.split('-').map(Number)
   return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`
 }
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
 /**
- * Expiration as printed on a vial — built for speed (owner 2026-12-07: scrolling a date wheel takes too long).
- * Two taps: month, then year (big buttons, last year → 5 years ahead). Most labels show only month / year
- * ("Exp: 2027/04") = the last day of that month. The day box is only for labels that show a day.
+ * Expiration as printed on a vial, TYPED on the number pad (owner 2026-12-07: "Manually type in a day" —
+ * no date wheel, no buttons). Three boxes Month / Day / Year; the cursor jumps to the next box by itself.
+ * Day may be left empty (labels like "Exp: 2027/04" = the last day of that month). Year: 27 or 2027.
  */
-export function ExpiryInput({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
-  const thisYear = Number(todayLocal().slice(0, 4))
-  const years = Array.from({ length: 7 }, (_, i) => thisYear - 1 + i)
-  const [m, setM] = useState<number | null>(value ? Number(value.slice(5, 7)) : null)
-  const [y, setY] = useState<number | null>(value ? Number(value.slice(0, 4)) : null)
+export function ExpiryInput({ value, onChange, autoFocus }: { value: string; onChange: (iso: string) => void; autoFocus?: boolean }) {
+  const [m, setM] = useState(value ? String(Number(value.slice(5, 7))) : '')
   const [d, setD] = useState(value && endOfMonth(value.slice(0, 7)) !== value ? String(Number(value.slice(8))) : '')
-  const emit = (mm: number | null, yy: number | null, dd: string) => {
-    if (!mm || !yy) return onChange('')
-    const ym = `${yy}-${String(mm).padStart(2, '0')}`
-    const last = Number(endOfMonth(ym).slice(8))
+  const [y, setY] = useState(value ? value.slice(0, 4) : '')
+  const dayRef = useRef<HTMLInputElement>(null)
+  const yearRef = useRef<HTMLInputElement>(null)
+  const emit = (mm: string, dd: string, yy: string) => {
+    const mon = Number(mm)
+    const year = yy.length === 2 ? 2000 + Number(yy) : yy.length === 4 ? Number(yy) : 0
+    if (!(mon >= 1 && mon <= 12) || year < 2000) return onChange('')
+    const ym = `${year}-${String(mon).padStart(2, '0')}`
+    if (!dd) return onChange(endOfMonth(ym))
     const day = Number(dd)
-    onChange(dd && day >= 1 && day <= last ? `${ym}-${String(day).padStart(2, '0')}` : endOfMonth(ym))
+    onChange(day >= 1 && day <= Number(endOfMonth(ym).slice(8)) ? `${ym}-${String(day).padStart(2, '0')}` : '')
   }
-  const chip = (on: boolean) => `min-h-12 rounded-xl text-lg font-bold ring-1 ${on ? 'bg-red-700 text-white ring-red-700' : 'ring-slate-300 dark:ring-slate-600'}`
+  const digits = (v: string, n: number) => v.replace(/\D/g, '').slice(0, n)
+  const box = `${inputCls} text-center text-2xl font-bold tabular-nums text-slate-900 dark:text-white`
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Month">
-        {MONTHS.map((n, i) => <button key={n} type="button" aria-pressed={m === i + 1} className={chip(m === i + 1)} onClick={() => { setM(i + 1); emit(i + 1, y, d) }}>{n}</button>)}
+    <div>
+      <div className="flex items-end gap-2">
+        <label className="flex-1 text-center text-xs text-slate-500">Month
+          <input inputMode="numeric" pattern="[0-9]*" autoFocus={autoFocus} aria-label="Expiration month" placeholder="MM" className={box} value={m}
+            onChange={(e) => { const v = digits(e.target.value, 2); setM(v); emit(v, d, y); if (v.length === 2 || Number(v) > 1) dayRef.current?.focus() }} />
+        </label>
+        <span className="pb-3 text-2xl text-slate-400">/</span>
+        <label className="flex-1 text-center text-xs text-slate-500">Day
+          <input ref={dayRef} inputMode="numeric" pattern="[0-9]*" aria-label="Expiration day" placeholder="DD" className={box} value={d}
+            onChange={(e) => { const v = digits(e.target.value, 2); setD(v); emit(m, v, y); if (v.length === 2 || Number(v) > 3) yearRef.current?.focus() }} />
+        </label>
+        <span className="pb-3 text-2xl text-slate-400">/</span>
+        <label className="flex-[1.4] text-center text-xs text-slate-500">Year
+          <input ref={yearRef} inputMode="numeric" pattern="[0-9]*" aria-label="Expiration year" placeholder="YYYY" className={box} value={y}
+            onChange={(e) => { const v = digits(e.target.value, 4); setY(v); emit(m, d, v) }} />
+        </label>
       </div>
-      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Year">
-        {(y && !years.includes(y) ? [...years, y] : years).map((n) => <button key={n} type="button" aria-pressed={y === n} className={chip(y === n)} onClick={() => { setY(n); emit(m, n, d) }}>{n}</button>)}
-      </div>
-      <label className="flex items-center gap-2 text-sm text-slate-500">
-        Day, only if the label shows one:
-        <input inputMode="numeric" pattern="[0-9]*" maxLength={2} aria-label="Day on the label" className={`${inputCls} w-20 text-center`} value={d} placeholder="—"
-          onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 2); setD(v); emit(m, y, v) }} />
-      </label>
-      <p className="text-sm font-semibold">{value ? <>Expires {fmtDate(value)}{!d && <span className="font-normal text-slate-500"> (end of the month)</span>}</> : <span className="font-normal text-slate-500">Tap the month, then the year.</span>}</p>
+      <p className="mt-2 text-sm font-semibold">{value ? <>Expires {fmtDate(value)}{!d && <span className="font-normal text-slate-500"> (no day on the label = end of the month)</span>}</> : <span className="font-normal text-slate-500">Type it as on the label. No day on the label? Skip the day box.</span>}</p>
     </div>
   )
 }
@@ -65,9 +71,9 @@ export function VialDateModal({ title, note, initial, last, record, saveLabel = 
   return (
     <Modal center open onClose={onClose} title={title} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" size="lg" disabled={!v.expiration} onClick={() => onSave({ lot: v.lot.trim(), expiration: v.expiration })}>{saveLabel}</Button></>}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">{note ?? "This vial's barcode has no expiration in it. Tap the month and year printed on the label."}</p>
+        <p className="text-sm text-slate-500">{note ?? "This vial's barcode has no expiration in it. Type the date printed on the label."}</p>
         {!!record && <p className="text-sm text-slate-500" data-was={record}>The app's record says Exp {fmtDate(record)}.</p>}
-        <div><div className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-300">Expiration on the label</div><ExpiryInput key={k} value={v.expiration} onChange={(expiration) => setV({ ...v, expiration })} /></div>
+        <div><div className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-300">Expiration on the label</div><ExpiryInput key={k} autoFocus value={v.expiration} onChange={(expiration) => setV({ ...v, expiration })} /></div>
         {last && last !== v.expiration && (
           <Button size="sm" onClick={() => { setV({ ...v, expiration: last }); setK(k + 1) }}>Same as last vial: {fmtDate(last)}</Button>
         )}

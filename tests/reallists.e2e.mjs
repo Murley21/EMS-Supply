@@ -3,13 +3,13 @@
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
-// Expiration pop-up (owner 2026-12-07): tap month, tap year; day box only when the label shows a day
+// Expiration pop-up (owner 2026-12-07): typed in Month / Day / Year boxes; day left empty when it's the end of the month (label without a day)
 async function setExp(pg, iso) {
   const [y, m, d] = iso.split('-').map(Number)
   const dlg = pg.getByRole('dialog').last()
-  await dlg.getByRole('group', { name: 'Month' }).getByRole('button', { name: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1], exact: true }).click()
-  await dlg.getByRole('group', { name: 'Year' }).getByRole('button', { name: String(y), exact: true }).click()
-  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Day on the label').fill(String(d))
+  await dlg.getByLabel('Expiration month').fill(String(m).padStart(2, '0'))
+  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0'))
+  await dlg.getByLabel('Expiration year').fill(String(y))
 }
 import { mkdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -272,8 +272,8 @@ const typeCode = async (code) => {
 }
 await page.getByRole('button', { name: 'Scan drugs' }).click()
 await typeCode(drug.barcode) // plain barcode: no date in it
-await page.getByRole('group', { name: 'Month' }).waitFor()
-check('Plain vial barcode pops up "Expiration on the label": month + year buttons, nothing picked, lot optional', (await page.locator('[aria-pressed=true]').count()) === 0 && (await page.getByText('Lot (optional)').count()) === 1)
+await page.getByLabel('Expiration month').waitFor()
+check('Plain vial barcode pops up "Expiration on the label": typed month / day / year, empty, lot optional', (await page.getByLabel('Expiration month').inputValue()) === '' && (await page.getByText('Lot (optional)').count()) === 1)
 await page.screenshot({ path: `${shots}/40-vial-expiration.png` })
 await setExp(page, '2026-11-30')
 await page.getByRole('button', { name: 'Add vial' }).click()
@@ -284,7 +284,7 @@ await page.getByRole('button', { name: 'Add vial' }).click()
 await page.waitForTimeout(200)
 await typeCode(`<GS>01${gtin}10REAL42<GS>17290531`) // 2D code with a date: added right away
 await page.waitForTimeout(300)
-check('2D code with a date adds the vial without asking', (await page.getByRole('group', { name: 'Month' }).count()) === 0)
+check('2D code with a date adds the vial without asking', (await page.getByLabel('Expiration month').count()) === 0)
 await page.keyboard.press('Escape')
 await page.waitForTimeout(200)
 check('Vials added by scan already have their date: no second scanning step', (await page.getByRole('button', { name: /Review transfer \(3\)/ }).count()) === 1 && (await page.getByRole('button', { name: /Continue: scan/ }).count()) === 0)
