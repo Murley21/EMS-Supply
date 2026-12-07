@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { completeDrugAudit, drugAuditStatus, endOfMonthOf, saveDrugAuditSettings } from './drugAudit'
-import { itemsAt } from './queries'
+import { completeDrugAudit, drugAuditStatus, endOfMonthOf, linkDrugBarcode, saveDrugAuditSettings } from './drugAudit'
+import { itemsAt, vialsBySpot } from './queries'
 import { createTrainingData, keepDrugAudit } from './training'
 
 describe('monthly drug expiration audit (owner 2026-12-07)', () => {
@@ -46,5 +46,29 @@ describe('monthly drug expiration audit (owner 2026-12-07)', () => {
     const fresh = keepDrugAudit(createTrainingData('2026-12-07'), off)
     expect(fresh.drugAuditSettings).toEqual({ on: false, start: '2027-01-31' })
     expect(fresh.drugAudits!.length).toBe(1)
+  })
+})
+
+describe('drug audit round 4 (owner 2026-12-07)', () => {
+  it('medics can link an unknown barcode to a drug (alias only), not to a non-drug, not one already used', () => {
+    const s = createTrainingData('2026-12-07')
+    const t = linkDrugBarcode(s, 'emp-medic', 'prod-afrin', '00312345678906')
+    const afrin = t.products.find((p) => p.id === 'prod-afrin')!
+    expect(afrin.barcodeAliases).toContain('00312345678906')
+    expect(afrin.barcode).toBe(s.products.find((p) => p.id === 'prod-afrin')!.barcode)
+    expect(() => linkDrugBarcode(t, 'emp-medic', 'prod-atropine', '00312345678906')).toThrow(/already assigned to Afrin/)
+    const bulk = s.products.find((p) => p.tracking === 'bulk')!
+    expect(() => linkDrugBarcode(s, 'emp-medic', bulk.id, '00399999999999')).toThrow(/Only drugs/)
+  })
+  it('extra vials found on the audit are added where found; par is not changed', () => {
+    const s = createTrainingData('2026-12-07')
+    const before = s.items.filter((i) => i.locationId === 'loc-m102' && i.productId === 'prod-afrin').length
+    const par = JSON.stringify(s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-afrin'))
+    const sec = s.sections.find((x) => x.locationId === 'loc-m102' && x.name === 'Drug Box')!
+    const t = completeDrugAudit(s, 'emp-medic', 'loc-m102', [], '2026-12-07', [{ productId: 'prod-afrin', sectionId: sec.id, expiration: '2027-06-30' }])
+    expect(t.items.filter((i) => i.locationId === 'loc-m102' && i.productId === 'prod-afrin').length).toBe(before + 1)
+    expect(JSON.stringify(t.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-afrin'))).toBe(par)
+    expect(vialsBySpot(t, 'loc-m102', 'prod-afrin').find((x) => x.sectionId === sec.id)?.items.length).toBe(1)
+    expect(t.drugAudits!.at(-1)).toMatchObject({ added: 1, checked: 1 })
   })
 })

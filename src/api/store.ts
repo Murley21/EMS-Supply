@@ -247,7 +247,8 @@ export const api = {
     return err
   },
   saveDrugAuditSettings: (next: drugAudit.DrugAuditSettings) => run((s) => drugAudit.saveDrugAuditSettings(s, userId, next)),
-  completeDrugAudit: (locationId: ID, checks: drugAudit.DrugAuditCheck[]) => run((s) => drugAudit.completeDrugAudit(s, userId, locationId, checks)),
+  completeDrugAudit: (locationId: ID, checks: drugAudit.DrugAuditCheck[], extras: drugAudit.DrugAuditExtra[] = []) => run((s) => drugAudit.completeDrugAudit(s, userId, locationId, checks, undefined, extras)),
+  linkDrugBarcode: (productId: ID, code: string) => run((s) => drugAudit.linkDrugBarcode(s, userId, productId, code)),
   requestRestockNow: (locationId: ID) => run((s) => schedule.requestRestockNow(s, userId, locationId)),
   // Narcotics — DEMO / TESTING ONLY. The signed-in person is always the one giving / moving / receiving.
   narcMedicTransfer: (inp: { requestId: ID; pin: string; receiving: narc.Signer; vialIds: ID[] }) =>

@@ -9,9 +9,9 @@
 // card. An audit counts for a month's due date when it is done in the 7 days before it, or after it (until the 7 days
 // before the next month's).
 import { can } from './permissions'
-import { OpError } from './ops'
+import { checkCodeFree, OpError } from './ops'
 import type { DbState, ID } from './types'
-import { addDays, addMonths, newId, todayLocal } from './util'
+import { addDays, addMonths, newId, newItemUid, todayLocal } from './util'
 
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + 'T00:00:00Z').toISOString().startsWith(d)
 
@@ -29,8 +29,11 @@ export interface DrugAuditRecord {
   checked: number // vials with a date from this audit (scanned or "set all")
   setAll: number // of those, filled in with "Set all"
   expired: number // vials found expired / due for replacement
+  added?: number // extra vials found that the app didn't have
 }
 export interface DrugAuditCheck { itemId: ID; expiration: string; setAll?: boolean }
+/** A vial found on the unit that the app didn't have (e.g. a 6 mg Adenosine besides the usual 12 mg) — owner 2026-12-07. Par is never changed. */
+export interface DrugAuditExtra { productId: ID; sectionId: ID | null; expiration: string }
 
 /** Last day of the month of a date. */
 export function endOfMonthOf(iso: string): string {
@@ -90,12 +93,33 @@ export function saveDrugAuditSettings(prev: DbState, employeeId: ID, next: DrugA
  * Finish a MICU's drug audit: the dates read from the vials replace the records. Vials that weren't
  * scanned keep their old date (and are counted as not checked).
  */
-export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID, checks: DrugAuditCheck[], today = todayLocal()): DbState {
+/**
+ * Drug audit: link a barcode the app doesn't know to a drug (owner 2026-12-07: "allow it to work for firefighter medics …
+ * only that"). Anyone who does checkoffs may do this; it ONLY adds the code as an alias barcode of the drug (nothing else
+ * in the supply list can be changed this way).
+ */
+export function linkDrugBarcode(prev: DbState, employeeId: ID, productId: ID, code: string): DbState {
+  const e = prev.employees.find((x) => x.id === employeeId && x.active)
+  if (!e || !can(e.role, 'checkoff.perform')) throw new OpError('You do not have permission to do that.')
+  const c = code.trim()
+  if (!c) throw new OpError('No barcode to link.')
+  const s = structuredClone(prev)
+  const p = s.products.find((x) => x.id === productId && !x.archived)
+  if (!p || p.tracking !== 'individual') throw new OpError('Only drugs can be linked here.')
+  if (p.barcode === c || p.barcodeAliases.includes(c)) return prev
+  checkCodeFree(s, c, p.id)
+  if (p.barcode) p.barcodeAliases = [...p.barcodeAliases, c]
+  else p.barcode = c
+  s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId, action: 'catalog.link_barcode', detail: `Barcode ${c} linked to ${p.name} (drug audit)` })
+  return s
+}
+
+export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID, checks: DrugAuditCheck[], today = todayLocal(), extras: DrugAuditExtra[] = []): DbState {
   const e = prev.employees.find((x) => x.id === employeeId && x.active)
   if (!e || !can(e.role, 'checkoff.perform')) throw new OpError('You do not have permission to do that.')
   const loc = prev.locations.find((l) => l.id === locationId && !l.archived)
   if (!loc || loc.kind !== 'ambulance') throw new OpError('The drug audit is for MICUs only.')
-  if (!checks.length) throw new OpError('Scan at least one vial.')
+  if (!checks.length && !extras.length) throw new OpError('Scan at least one vial.')
   const s = structuredClone(prev)
   const vials = s.items.filter((i) => i.locationId === locationId && i.status === 'in_stock' && s.products.find((p) => p.id === i.productId)?.tracking === 'individual')
   const seen = new Set<ID>()
@@ -109,8 +133,25 @@ export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID,
     it.expiration = c.expiration
     if (c.expiration <= addDays(today, 1)) expired++
   }
-  const rec: DrugAuditRecord = { id: newId(), locationId, employeeId, at: new Date().toISOString(), date: today, vials: vials.length, checked: checks.length, setAll: checks.filter((c) => c.setAll).length, expired }
+  // extra vials found (not in the app): added to the unit where they were found — par stays as it is
+  const at = new Date().toISOString()
+  const uids = new Set(s.items.map((i) => i.uid))
+  const byProduct = new Map<ID, ID[]>()
+  for (const x of extras) {
+    const p = s.products.find((q) => q.id === x.productId && !q.archived)
+    if (!p || p.tracking !== 'individual') throw new OpError('Only drug vials can be added on the drug audit.')
+    if (x.sectionId && !s.sections.some((c) => c.id === x.sectionId && c.locationId === locationId)) throw new OpError('That compartment is not on this unit.')
+    if (!isDate(x.expiration)) throw new OpError('Every added vial needs its expiration date.')
+    const uid = newItemUid(uids)
+    uids.add(uid)
+    const id = newId()
+    s.items.push({ id, uid, productId: p.id, locationId, status: 'in_stock', lot: '', expiration: x.expiration, serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: at, ...(x.sectionId ? { sectionId: x.sectionId } : {}) })
+    byProduct.set(p.id, [...(byProduct.get(p.id) ?? []), id])
+    if (x.expiration <= addDays(today, 1)) expired++
+  }
+  if (byProduct.size) s.transactions.push({ id: newId(), requestId: newId(), type: 'adjust', at, employeeId, fromLocationId: null, toLocationId: locationId, lines: [...byProduct].map(([productId, ids]) => ({ productId, qty: ids.length, itemIds: ids })), reason: 'Found on drug expiration audit (not in the app before)' })
+  const rec: DrugAuditRecord = { id: newId(), locationId, employeeId, at, date: today, vials: vials.length + extras.length, checked: checks.length + extras.length, setAll: checks.filter((c) => c.setAll).length, expired, ...(extras.length ? { added: extras.length } : {}) }
   s.drugAudits = [...(s.drugAudits ?? []), rec]
-  s.audit.push({ id: newId(), at: rec.at, employeeId, action: 'drugaudit.done', detail: `${loc.name} drug expiration audit: ${rec.checked} of ${rec.vials} vials checked (${rec.setAll} by "Set all"), ${expired} expired / expiring` })
+  s.audit.push({ id: newId(), at: rec.at, employeeId, action: 'drugaudit.done', detail: `${loc.name} drug expiration audit: ${rec.checked} of ${rec.vials} vials checked (${rec.setAll} by "Set all"), ${expired} expired / expiring${extras.length ? `, ${extras.length} extra vial${extras.length === 1 ? '' : 's'} found and added` : ''}` })
   return s
 }

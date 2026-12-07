@@ -129,6 +129,8 @@ export interface Item {
   manufacturerBarcode: string
   rfidEpc: string | null // reserved for future RFID
   receivedAt: string
+  /** Compartment the vial was found in on a drug audit (extra vials not on the unit's list, owner 2026-12-07); else vials are split by par (`vialsBySpot`). */
+  sectionId?: ID
 }
 
 export type TxType = 'transfer' | 'receive' | 'adjust' | 'layout' | 'reset' | 'catalog'

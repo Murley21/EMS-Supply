@@ -407,7 +407,7 @@ export function saveLayout(prev: DbState, employeeId: ID, locationId: ID, draft:
 
 // ---------------------------------------------------------------- catalog & barcodes
 
-function checkCodeFree(s: DbState, code: string, productId: ID) {
+export function checkCodeFree(s: DbState, code: string, productId: ID) {
   const others = productsUsingCode(s, code).filter((id) => id !== productId)
   if (others.length) {
     const p = s.products.find((x) => x.id === others[0])

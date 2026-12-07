@@ -11,12 +11,20 @@ export const productById = (s: DbState, id: ID): Product | undefined => s.produc
  * their own, so each compartment gets its par's worth in order; extra vials count in the first compartment.
  */
 export function vialsBySpot(s: DbState, locationId: ID, productId: ID): { sectionId: ID | null; items: Item[] }[] {
-  const vials = itemsAt(s, locationId, productId)
+  const all = itemsAt(s, locationId, productId)
+  const secIds = new Set(s.sections.filter((x) => x.locationId === locationId).map((x) => x.id))
+  const pinned = all.filter((i) => i.sectionId && secIds.has(i.sectionId)) // extra vials found on a drug audit stay where they were found
+  const vials = all.filter((i) => !pinned.includes(i))
   const st = s.stock.find((x) => x.locationId === locationId && x.productId === productId)
   const spots = st?.spots?.length ? st.spots.map((x) => ({ sectionId: x.sectionId as ID | null, par: x.par })) : [{ sectionId: st?.sectionId ?? null, par: vials.length }]
   let i = 0
   const out = spots.map((sp) => { const items = vials.slice(i, i + Math.max(0, sp.par)); i += items.length; return { sectionId: sp.sectionId, items } })
   out[0].items.push(...vials.slice(i))
+  for (const v of pinned) {
+    const o = out.find((x) => x.sectionId === v.sectionId)
+    if (o) o.items.push(v)
+    else out.push({ sectionId: v.sectionId!, items: [v] })
+  }
   return out.filter((x) => x.items.length)
 }
 

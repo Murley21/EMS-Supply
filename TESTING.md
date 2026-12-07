@@ -106,3 +106,10 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 1. Open any scanner → Camera tab. Under the picture: Lens buttons; the highlighted one should be "Triple (auto close-up)" (Pro) or "Dual Wide (auto close-up)".
 2. Hold a vial 3–4 inches away: the barcode should be sharp, not the background. If not, tap "Ultra Wide (close-up)" or hold farther back and tap Zoom 2×.
 3. Close and reopen the scanner: the lens you picked is still highlighted.
+
+### Drug audit round 4
+1. As Riley Medic: start the audit → Cabinet A → Scan vials → scan a barcode the app doesn't know → "Which drug is this?" → tap the drug → its pop-up opens. Scan it again later: recognized at once.
+2. In a drug's pop-up: "Add a vial that's here but not in the app" → type its date → Save. Finish: the unit has one more vial; Administration → Rooms / Units par is the same.
+3. In Cabinet A scan a drug kept only in the Drug Box → "Go to Drug Box" → the Drug Box opens with that drug's pop-up.
+4. iPhone: tapping Scan vials brings the number keyboard up; after each scan you can type the month straight away.
+5. Camera tab: no Lens buttons any more.

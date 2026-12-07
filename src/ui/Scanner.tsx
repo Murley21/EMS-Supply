@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Badge, Button, Icon, Modal, inputCls } from './kit'
 import { readBarcode } from './wasmReader'
-import { backLenses, chooseLens, lensName, saveLens, type Lens } from './cameraLens'
+import { backLenses, chooseLens, saveLens } from './cameraLens'
 
 export type ScanSource = 'camera' | 'photo' | 'keyboard' | 'simulated'
 export interface SimSample {
@@ -70,9 +70,7 @@ export function Scanner({
   const [last, setLast] = useState('')
   const video = useRef<HTMLVideoElement>(null)
   // which back lens (owner 2026-12-07: the camera focused on the background instead of the vial) — see cameraLens.ts
-  const [lenses, setLenses] = useState<Lens[]>([])
   const [lensChoice, setLensChoice] = useState('') // deviceId asked for ('' = let the phone pick, then switch to the best)
-  const [activeLens, setActiveLens] = useState('')
   const [zoom, setZoom] = useState<{ min: number; max: number; value: number } | null>(null)
   const trackRef = useRef<MediaStreamTrack | null>(null)
   const typedRef = useRef<HTMLInputElement>(null)
@@ -121,12 +119,10 @@ export function Scanner({
         const track = stream.getVideoTracks()[0]
         trackRef.current = track
         const nowId = track?.getSettings().deviceId ?? ''
-        setActiveLens(nowId)
         // Lens names are only known once the camera is allowed: list the back lenses, and switch to the best one
         // for close-ups (or the one picked before) if the phone started on another.
         const found = backLenses(await navigator.mediaDevices.enumerateDevices().catch(() => []))
         if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return }
-        setLenses(found)
         if (!lensChoice) {
           const best = chooseLens(found)
           if (best && nowId && best.id !== nowId) { stream.getTracks().forEach((t) => t.stop()); setLensChoice(best.id); return }
@@ -171,7 +167,6 @@ export function Scanner({
     }
   }, [open, mode, lensChoice])
 
-  const pickLens = (l: Lens) => { saveLens(l.label); setLensChoice(l.id) }
   const setZoomTo = (value: number) => {
     const t = trackRef.current
     if (!t || !zoom) return
@@ -240,17 +235,7 @@ export function Scanner({
               <div className="pointer-events-none absolute inset-8 rounded-xl border-4 border-white/70" />
             </div>
           )}
-          {!camErr && lenses.length > 1 && (
-            <div>
-              <div className="mb-1 text-sm font-semibold">Lens <span className="font-normal text-slate-500">— background in focus instead of the vial? Try another lens.</span></div>
-              <div className="flex flex-wrap gap-1.5">
-                {lenses.map((l) => (
-                  <button key={l.id} type="button" aria-pressed={l.id === activeLens} onClick={() => pickLens(l)}
-                    className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${l.id === activeLens ? 'bg-red-700 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>{lensName(l.label)}</button>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* owner 2026-12-07: lens buttons removed ("that one works great") — the best close-up lens is still picked by itself */}
           {!camErr && zoom && (
             <div>
               <div className="mb-1 text-sm font-semibold">Zoom <span className="font-normal text-slate-500">— hold the phone farther back and zoom in</span></div>

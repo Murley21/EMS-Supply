@@ -1,14 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
-import { drugAuditStatus, type DrugAuditCheck } from '../domain/drugAudit'
+import { drugAuditStatus, type DrugAuditCheck, type DrugAuditExtra } from '../domain/drugAudit'
 import { needsReplacing } from '../domain/checkoff'
 import { expiredToPull } from '../domain/ops'
 import { itemsAt, layoutOf, locationById, productById, vialsBySpot } from '../domain/queries'
 import { resolveScan } from '../domain/scan'
 import type { ID, Item } from '../domain/types'
-import { fmtDate } from '../domain/util'
+import { fmtDate, newId } from '../domain/util'
 import { go, goBack } from '../router'
-import { Badge, Button, Card, ConfirmDialog, Empty, Modal, PageHeader, toast } from '../ui/kit'
+import { Badge, Button, Card, ConfirmDialog, Empty, inputCls, Modal, PageHeader, toast } from '../ui/kit'
 import { simSamples } from '../ui/samples'
 import { Scanner } from '../ui/Scanner'
 import { ExpiryInput } from '../ui/VialDate'
@@ -35,13 +35,20 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const [ask, setAsk] = useState<{ productId: ID; sectionId: ID | null; scannedId: ID; scannedExp?: string } | null>(null)
   const [finishAsk, setFinishAsk] = useState(false)
   const [discardAsk, setDiscardAsk] = useState(false)
-  const [finished, setFinished] = useState<{ checked: number; vials: number; expired: number } | null>(null)
+  const [finished, setFinished] = useState<{ checked: number; vials: number; expired: number; added: number } | null>(null)
+  // owner 2026-12-07: vials found that the app doesn't have (e.g. a 6 mg Adenosine besides the 12 mg) — only for this audit, par unchanged
+  const [extraVials, setExtraVials] = useState<Item[]>([])
+  const [pick, setPick] = useState<{ code: string; exp?: string } | null>(null) // unknown barcode: "Which drug is this?"
+  const [notHere, setNotHere] = useState<{ productId: ID; exp?: string } | null>(null) // drug not listed in this compartment
+  // owner: "as soon as I scan a drug the keyboard should come up" — iPhones only open the keyboard from a tap, so a hidden box
+  // is focused when Scan vials is tapped; focus then moves straight to the date box when a vial is scanned.
+  const proxy = useRef<HTMLInputElement>(null)
+  const lastCode = useRef({ code: '', at: 0 })
 
   if (!loc || loc.kind !== 'ambulance') return <Empty icon="ambulance" title="MICU not found" />
   if (!allowed) return <Empty icon="lock" title="Not allowed">Drug audits are done by people who do checkoffs.</Empty>
 
   const vials = itemsAt(db, locationId).filter((i) => productById(db, i.productId)?.tracking === 'individual')
-  const vialsOf = (productId: ID) => vials.filter((v) => v.productId === productId)
   // Compartments in layout order, only those holding drugs. A drug kept in several compartments shows in each, with
   // that compartment's vials (owner: "it knows how many calcium chlorides are in cabinet A and how many are in the red bag").
   const lay = layoutOf(db, locationId)
@@ -50,6 +57,11 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
     const st = db.stock.find((x) => x.locationId === locationId && x.productId === pid)
     return vialsBySpot(db, locationId, pid).map((sp) => ({ pid, sectionId: sp.sectionId, items: sp.items, sort: st?.spots?.find((x) => x.sectionId === sp.sectionId)?.sort ?? st?.sort ?? 0 }))
   })
+  for (const x of extraVials) {
+    const e = entries.find((y) => y.pid === x.productId && y.sectionId === (x.sectionId ?? null))
+    if (e) e.items = [...e.items, x]
+    else entries.push({ pid: x.productId, sectionId: x.sectionId ?? null, items: [x], sort: Number.MAX_SAFE_INTEGER })
+  }
   const groups: { id: string; area?: string; name: string; rows: Entry[] }[] = lay.sections
     .map(({ section }) => ({ id: section.id, area: section.area, name: section.name, rows: entries.filter((e) => e.sectionId === section.id).sort((a, b) => a.sort - b.sort) }))
     .filter((g) => g.rows.length)
@@ -59,33 +71,43 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const groupOf = (e: Entry) => (lay.sections.some((x) => x.section.id === e.sectionId) ? (e.sectionId as string) : 'other')
   const cur = groups.find((g) => g.id === open)
   const entryOf = (pid: ID, sectionId: ID | null) => entries.find((e) => e.pid === pid && e.sectionId === sectionId)
-  const checkedCount = vials.filter((v) => checks[v.id]).length
+  const allVials = [...vials, ...extraVials]
+  const checkedCount = allVials.filter((v) => checks[v.id]).length
   const status = drugAuditStatus(db, locationId)
 
+  const keepKeyboard = () => proxy.current?.focus()
+  const closePopup = () => { lastCode.current.at = Date.now(); keepKeyboard() } // don't reopen at once for the vial still in front of the camera
+  const unchecked = (e: Entry) => e.items.find((i) => !checks[i.id]) ?? e.items[0]
+  const curSectionId = cur && cur.id !== 'other' ? cur.id : null
+  const addExtra = (productId: ID, sectionId: ID | null): Item => {
+    const it: Item = { id: `extra-${newId()}`, uid: '', productId, locationId, status: 'in_stock', lot: '', expiration: '', serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: '', ...(sectionId ? { sectionId } : {}) }
+    setExtraVials((x) => [...x, it])
+    return it
+  }
+  const removeExtra = (id: ID) => {
+    setExtraVials((x) => x.filter((v) => v.id !== id))
+    setChecks((c) => { const n = { ...c }; delete n[id]; return n })
+  }
+  /** A drug was scanned (or picked): its vials in this compartment pop up — or, when it isn't listed here, where it is. */
+  const openDrug = (productId: ID, exp?: string, itemId?: ID) => {
+    const mine = entries.filter((e) => e.pid === productId && (!cur || groupOf(e) === cur.id))
+    const entry = (itemId && mine.find((e) => e.items.some((i) => i.id === itemId))) || mine.find((e) => e.items.some((i) => !checks[i.id])) || mine[0]
+    if (!entry) return setNotHere({ productId, exp })
+    setAsk({ productId, sectionId: entry.sectionId, scannedId: itemId && entry.items.some((i) => i.id === itemId) ? itemId : unchecked(entry).id, scannedExp: exp })
+  }
   const onScan = (code: string) => {
+    if (ask || pick || notHere) return
+    const now = Date.now()
+    if (code === lastCode.current.code && now - lastCode.current.at < 4000) return
+    lastCode.current = { code, at: now }
     const r = resolveScan(db, code, locationId)
-    let vial: Item | undefined
-    let productId: ID
-    let entry: Entry | undefined
     if (r.kind === 'item') {
       if (r.item.locationId !== locationId || r.item.status !== 'in_stock') return toast(`${r.item.uid} is not on ${loc.name}.`, 'err')
-      vial = r.item
-      productId = r.product.id
-      entry = entries.find((e) => e.items.some((i) => i.id === r.item.id))
-      if (entry && cur && groupOf(entry) !== cur.id) return toast(`${r.product.name} ${r.item.uid} belongs to ${nameOf(entry.sectionId)}, not ${cur.name}.`, 'err')
-    } else if (r.kind === 'individual-product') {
-      productId = r.product.id
-      if (!vialsOf(productId).length) return toast(`The app has no ${r.product.name} on ${loc.name}.`, 'err')
-      // only this compartment's vials of the drug
-      const mine = entries.filter((e) => e.pid === productId && (!cur || groupOf(e) === cur.id))
-      if (!mine.length) return toast(`${r.product.name} isn't kept in ${cur?.name ?? loc.name}.`, 'err')
-      entry = mine.find((e) => e.items.some((i) => !checks[i.id])) ?? mine[0]
-      vial = entry?.items.find((i) => !checks[i.id]) ?? entry?.items[0]
-    } else if (r.kind === 'bulk') return toast(`${r.product.name} is not a drug — only drug vials are audited.`, 'err')
-    else return toast(`Barcode ${code} is not a drug the app knows. Link it in Receiving first.`, 'err')
-    if (!entry || !vial) return
-    setScanOpen(false)
-    setAsk({ productId, sectionId: entry.sectionId, scannedId: vial.id, scannedExp: r.kind === 'individual-product' ? r.gs1?.expiration : undefined })
+      return openDrug(r.product.id, undefined, r.item.id)
+    }
+    if (r.kind === 'individual-product') return openDrug(r.product.id, r.gs1?.expiration)
+    if (r.kind === 'bulk') return toast(`${r.product.name} is not a drug — only drug vials are audited.`, 'err')
+    setPick({ code: r.gs1?.gtin ?? code, exp: r.gs1?.expiration }) // owner: link an unknown barcode right here (medics too)
   }
   const saveGroup = (productId: ID, items: Item[], rows: Record<ID, Check>) => {
     setChecks((c) => {
@@ -101,10 +123,12 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
 
   const finish = () => {
     const list: DrugAuditCheck[] = vials.filter((v) => checks[v.id]).map((v) => ({ itemId: v.id, expiration: checks[v.id].expiration, setAll: checks[v.id].setAll }))
-    const err = api.completeDrugAudit(locationId, list)
+    const extras: DrugAuditExtra[] = extraVials.filter((v) => checks[v.id]).map((v) => ({ productId: v.productId, sectionId: v.sectionId ?? null, expiration: checks[v.id].expiration }))
+    const err = api.completeDrugAudit(locationId, list, extras)
     if (err) return toast(err, 'err')
-    setFinished({ checked: list.length, vials: vials.length, expired: list.filter((c) => needsReplacing(c.expiration)).length })
+    setFinished({ checked: list.length + extras.length, vials: vials.length + extras.length, expired: [...list, ...extras].filter((c) => needsReplacing(c.expiration)).length, added: extras.length })
     setChecks({})
+    setExtraVials([])
   }
 
   if (finished) {
@@ -113,6 +137,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
         <PageHeader back={() => go('checkoffs', true)} title={`${loc.name} drug audit done`} />
         <Card className="p-5">
           <p className="text-lg font-bold">{finished.checked} of {finished.vials} vials checked</p>
+          {finished.added > 0 && <p className="text-sm text-slate-600 dark:text-slate-300">{finished.added} extra vial{finished.added === 1 ? '' : 's'} the app didn't have {finished.added === 1 ? 'was' : 'were'} added to the unit (par not changed).</p>}
           {finished.checked < finished.vials && <p className="text-sm text-amber-700 dark:text-amber-400">{finished.vials - finished.checked} vial{finished.vials - finished.checked === 1 ? '' : 's'} not scanned kept their old date.</p>}
           {finished.expired > 0
             ? <p className="mt-2 font-semibold text-red-700 dark:text-red-400">{finished.expired} expired / expiring vial{finished.expired === 1 ? '' : 's'} found — remove and replace them.</p>
@@ -130,7 +155,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
         <>
           <PageHeader back={() => (checkedCount ? setDiscardAsk(true) : goBack('checkoffs'))} title={`${loc.name} drug expiration audit`}
             subtitle={`Go compartment by compartment. Only compartments with drugs are listed.${status ? ` Due ${fmtDate(status.due)}.` : ''}`} />
-          <Card className="p-4"><div className="num text-2xl font-bold">{checkedCount} / {vials.length}</div><div className="text-sm text-slate-500">vials checked</div></Card>
+          <Card className="p-4"><div className="num text-2xl font-bold">{checkedCount} / {allVials.length}</div><div className="text-sm text-slate-500">vials checked</div></Card>
           {groups.length === 0 ? <Empty icon="box" title="No drugs on this unit in the app" /> : (
             <ul className="space-y-2">
               {groups.map((g) => {
@@ -156,7 +181,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
             </ul>
           )}
           <div className="fixed inset-x-0 bottom-16 z-20 px-4 sm:bottom-4 lg:left-64">
-            <Button variant="success" size="lg" className="w-full shadow-lg" disabled={!checkedCount} onClick={() => (checkedCount < vials.length ? setFinishAsk(true) : finish())}>Finish audit ({checkedCount} of {vials.length} checked)</Button>
+            <Button variant="success" size="lg" className="w-full shadow-lg" disabled={!checkedCount} onClick={() => (checkedCount < allVials.length ? setFinishAsk(true) : finish())}>Finish audit ({checkedCount} of {allVials.length} checked)</Button>
           </div>
         </>
       ) : (() => {
@@ -168,7 +193,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
             <PageHeader back={() => setOpen(null)} title={`${loc.name} · ${cur.name}`} subtitle={`${cur.area ? `${cur.area}. ` : ''}Scan a vial: every vial of that drug in ${cur.name} pops up. Type the date, "Set all", then fix any vial with a different date.`} />
             <Card className="flex flex-wrap items-center gap-3 p-4">
               <div className="flex-1"><div className="num text-2xl font-bold">{done} / {all.length}</div><div className="text-sm text-slate-500">vials checked in {cur.name}</div></div>
-              <Button variant="primary" size="lg" icon="scan" onClick={() => setScanOpen(true)}>Scan vials</Button>
+              <Button variant="primary" size="lg" icon="scan" onClick={() => { keepKeyboard(); setScanOpen(true) }}>Scan vials</Button>
             </Card>
             <Card>
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -199,17 +224,51 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
       })()}
 
       <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title={`Drug audit · ${cur ? cur.name : loc.name}`} samples={simSamples(db, locationId)} onScan={onScan}
-        status={<div className="text-sm font-semibold">{cur ? `${cur.rows.flatMap((r) => r.items).filter((v) => checks[v.id]).length} of ${cur.rows.flatMap((r) => r.items).length} vials checked in ${cur.name}` : `${checkedCount} of ${vials.length} vials checked`}</div>} />
+        status={<div className="text-sm font-semibold">{cur ? `${cur.rows.flatMap((r) => r.items).filter((v) => checks[v.id]).length} of ${cur.rows.flatMap((r) => r.items).length} vials checked in ${cur.name}` : `${checkedCount} of ${allVials.length} vials checked`}</div>} />
 
       {ask && entryOf(ask.productId, ask.sectionId) && (
         <GroupDates key={`${ask.productId}-${ask.sectionId}`} name={productById(db, ask.productId)?.name ?? ''} where={nameOf(ask.sectionId)} vials={entryOf(ask.productId, ask.sectionId)!.items}
           scannedId={ask.scannedId} scannedExp={ask.scannedExp} current={checks}
-          onSave={(rows) => { saveGroup(ask.productId, entryOf(ask.productId, ask.sectionId)!.items, rows); setAsk(null); setScanOpen(true) }}
-          onClose={() => { setAsk(null); setScanOpen(true) }} />
+          isExtra={(id) => id.startsWith('extra-')}
+          onAdd={() => addExtra(ask.productId, ask.sectionId).id}
+          onRemove={(id) => { if (entryOf(ask.productId, ask.sectionId)!.items.length === 1) { setAsk(null); closePopup() } removeExtra(id) }}
+          onSave={(rows) => { saveGroup(ask.productId, entryOf(ask.productId, ask.sectionId)!.items, rows); setAsk(null); closePopup() }}
+          onClose={() => { setAsk(null); closePopup() }} />
       )}
+      {notHere && cur && (() => {
+        const p = productById(db, notHere.productId)
+        const elsewhere = groups.filter((g) => g.id !== cur.id && g.rows.some((r) => r.pid === notHere.productId))
+        const close = () => { setNotHere(null); closePopup() }
+        return (
+          <Modal center open onClose={close} title={`${p?.name} isn't on the list for ${cur.name}`} footer={<Button onClick={close}>Cancel</Button>}>
+            <div className="space-y-2">
+              {elsewhere.length > 0 && <p className="text-sm text-slate-500">The app has {p?.name} in:</p>}
+              {elsewhere.map((g) => {
+                const e = g.rows.find((r) => r.pid === notHere.productId)!
+                return <Button key={g.id} variant="primary" size="lg" className="w-full" onClick={() => { setNotHere(null); setOpen(g.id); setAsk({ productId: e.pid, sectionId: e.sectionId, scannedId: unchecked(e).id, scannedExp: notHere.exp }) }}>Go to {[g.area, g.name].filter(Boolean).join(' · ')}</Button>
+              })}
+              <Button size="lg" className="w-full" onClick={() => { const it = addExtra(notHere.productId, curSectionId); setNotHere(null); setAsk({ productId: it.productId, sectionId: curSectionId, scannedId: it.id, scannedExp: notHere.exp }) }}>It's here — add it to {cur.name}</Button>
+              <p className="text-xs text-slate-500">Adding it counts this vial on the unit for the audit. The par list is not changed.</p>
+            </div>
+          </Modal>
+        )
+      })()}
+      {pick && (
+        <WhichDrug code={pick.code} first={cur?.rows.map((r) => r.pid) ?? []}
+          onPick={(productId) => {
+            const err = api.linkDrugBarcode(productId, pick.code)
+            if (err) return toast(err, 'err')
+            toast(`Barcode saved to ${productById(db, productId)?.name} — it will be recognized from now on.`)
+            const exp = pick.exp
+            setPick(null)
+            openDrug(productId, exp)
+          }}
+          onClose={() => { setPick(null); closePopup() }} />
+      )}
+      <input ref={proxy} aria-hidden tabIndex={-1} inputMode="numeric" className="pointer-events-none fixed left-0 top-0 h-px w-px text-base opacity-0" onChange={(e) => { e.target.value = '' }} />
 
       <ConfirmDialog open={finishAsk} onClose={() => setFinishAsk(false)} title="Finish the drug audit?" confirmLabel="Finish audit"
-        body={<>{vials.length - checkedCount} vial{vials.length - checkedCount === 1 ? ' was' : 's were'} not scanned and will keep their old date. Finish anyway? (Cancel to keep scanning.)</>}
+        body={<>{allVials.length - checkedCount} vial{allVials.length - checkedCount === 1 ? ' was' : 's were'} not scanned and will keep their old date. Finish anyway? (Cancel to keep scanning.)</>}
         onConfirm={finish} />
       <ConfirmDialog open={discardAsk} onClose={() => setDiscardAsk(false)} title="Leave the drug audit?" danger confirmLabel="Leave without saving"
         body="The vials you scanned are not saved until you tap Finish audit." onConfirm={() => goBack('checkoffs')} />
@@ -221,13 +280,17 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
  * Pop-up after scanning a drug (owner 2026-12-07): every vial of that drug in its compartment. Type the scanned
  * vial's date → "Set all N to <date>" → tap Edit on any vial with a different date. Vials left without a date stay unchecked.
  */
-function GroupDates({ name, where, vials, scannedId, scannedExp, current, onSave, onClose }: {
+function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtra, onAdd, onRemove, onSave, onClose }: {
   name: string
   where: string
   vials: Item[]
   scannedId: ID
   scannedExp?: string
   current: Record<ID, Check>
+  isExtra: (id: ID) => boolean
+  /** add a vial the app doesn't have (owner: "allow drugs that aren't on the MICU par list"); returns its id */
+  onAdd: () => ID
+  onRemove: (id: ID) => void
   onSave: (rows: Record<ID, Check>) => void
   onClose: () => void
 }) {
@@ -263,15 +326,42 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, onSave
               <li key={v.id} className="px-3 py-2" data-vial={i + 1}>
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="font-semibold">Vial {i + 1}{v.id === scannedId && <span className="font-normal text-slate-500"> · scanned</span>}</div>
+                    <div className="font-semibold">Vial {i + 1}{v.id === scannedId && <span className="font-normal text-slate-500"> · scanned</span>}{isExtra(v.id) && <span className="font-normal text-amber-700 dark:text-amber-400"> · extra (not in the app)</span>}</div>
                     <div className={`text-sm ${exp && needsReplacing(exp) ? 'font-bold text-red-700 dark:text-red-400' : 'text-slate-500'}`}>{exp ? <>Exp {fmtDate(exp)}{needsReplacing(exp) && ' — EXPIRED / EXPIRING'}</> : 'No date yet'}</div>
                   </div>
-                  <Button size="sm" variant={open ? 'primary' : 'secondary'} aria-label={`${open ? 'Done' : 'Edit'} vial ${i + 1}`} onClick={() => setEditing(open ? null : v.id)}>{open ? 'Done' : 'Edit'}</Button>
+                  <div className="flex gap-1">
+                    {isExtra(v.id) && <Button size="sm" variant="ghost" aria-label={`Remove vial ${i + 1}`} onClick={() => { setRows((r) => { const n = { ...r }; delete n[v.id]; return n }); onRemove(v.id) }}>Remove</Button>}
+                    <Button size="sm" variant={open ? 'primary' : 'secondary'} aria-label={`${open ? 'Done' : 'Edit'} vial ${i + 1}`} onClick={() => setEditing(open ? null : v.id)}>{open ? 'Done' : 'Edit'}</Button>
+                  </div>
                 </div>
                 {open && <div className="mt-2"><ExpiryInput key={`${v.id}-${ver}`} autoFocus value={exp} onChange={(e) => setOne(v.id, e)} /></div>}
               </li>
             )
           })}
+        </ul>
+        <Button size="sm" variant="ghost" icon="plus" onClick={() => setEditing(onAdd())}>Add a vial that's here but not in the app</Button>
+        <p className="text-xs text-slate-500">e.g. a different strength than usual. When you finish, it's added to the unit's vials so its date is tracked — the par list is not changed.</p>
+      </div>
+    </Modal>
+  )
+}
+
+/** Unknown barcode on the drug audit: pick the drug, the code is saved as its alias barcode (owner 2026-12-07; medics too, only this). */
+function WhichDrug({ code, first, onPick, onClose }: { code: string; first: ID[]; onPick: (productId: ID) => void; onClose: () => void }) {
+  const db = useDb()
+  const [q, setQ] = useState('')
+  const drugs = db.products.filter((p) => p.tracking === 'individual' && !p.archived)
+  const rank = (id: ID) => (first.includes(id) ? first.indexOf(id) : first.length)
+  const list = drugs.filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
+  return (
+    <Modal center open onClose={onClose} title="Which drug is this?" footer={<Button onClick={onClose}>Cancel</Button>}>
+      <div className="space-y-2">
+        <p className="text-sm text-slate-500">The app doesn't know barcode <span className="font-mono">{code}</span> yet. Tap the drug it belongs to — it's saved, so next time it scans right away.</p>
+        <input className={inputCls} aria-label="Search drugs" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <ul className="max-h-[50dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+          {list.map((p) => (
+            <li key={p.id}><button type="button" className="w-full px-3 py-3 text-left font-semibold active:bg-slate-50 dark:active:bg-slate-800" onClick={() => onPick(p.id)}>{p.name}{first.includes(p.id) && <span className="ml-2 text-xs font-normal text-slate-500">in this compartment</span>}</button></li>
+          ))}
         </ul>
       </div>
     </Modal>

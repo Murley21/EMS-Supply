@@ -412,3 +412,10 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner: "The audit should go by compartment. So compartment A, audit the medications in compartment A, etc. but only include locations with medications".
 - Audit opens on a list of only the compartments with drugs (M102: Cabinet A, Drug Box, M102 Fridge, New Cab E, Red Bag medicine cell…). Tap one → only its drugs → Scan vials → Next: <compartment>.
 - A drug kept in two compartments (e.g. Calcium Chloride: 2 in Cabinet A, 1 elsewhere) shows in each with that compartment's count from the M102 list.
+
+## Drug audit round 4 (2026-12-07) ✅
+- Unknown barcode on the audit → "Which drug is this?" → saved as an alias barcode. Firefighter / Paramedics can do this (only this — Administration stays locked).
+- Extra vials not in the app (e.g. a 6 mg Adenosine besides the 12 mg): "Add a vial that's here but not in the app" in the pop-up. Added to the unit when the audit is finished; par never changes.
+- Scanning a drug that isn't listed in the open compartment → "Go to <compartment>" (switches there and opens the drug) or "It's here — add it".
+- Keyboard: opens when Scan vials is tapped and goes straight to the Month box on each scan (iPhone only allows the keyboard after a tap — not yet tried on a real iPhone).
+- Camera lens buttons removed (the best lens is still picked by itself).
