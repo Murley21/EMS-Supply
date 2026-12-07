@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Badge, Button, Icon, Modal, inputCls } from './kit'
 import { readBarcode } from './wasmReader'
+import { backLenses, chooseLens, lensName, saveLens, type Lens } from './cameraLens'
 
 export type ScanSource = 'camera' | 'photo' | 'keyboard' | 'simulated'
 export interface SimSample {
@@ -68,6 +69,12 @@ export function Scanner({
   const [busy, setBusy] = useState(false)
   const [last, setLast] = useState('')
   const video = useRef<HTMLVideoElement>(null)
+  // which back lens (owner 2026-12-07: the camera focused on the background instead of the vial) — see cameraLens.ts
+  const [lenses, setLenses] = useState<Lens[]>([])
+  const [lensChoice, setLensChoice] = useState('') // deviceId asked for ('' = let the phone pick, then switch to the best)
+  const [activeLens, setActiveLens] = useState('')
+  const [zoom, setZoom] = useState<{ min: number; max: number; value: number } | null>(null)
+  const trackRef = useRef<MediaStreamTrack | null>(null)
   const typedRef = useRef<HTMLInputElement>(null)
   const lastHit = useRef({ code: '', at: 0 })
 
@@ -108,8 +115,27 @@ export function Scanner({
       try {
         // Live camera with the strong reader (zxing-wasm): it reads pharmacy DataBar and curved-vial
         // Data Matrix codes the old reader could not. Tries a frame several times a second until one reads.
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+        const size = { width: { ideal: 1920 }, height: { ideal: 1080 } }
+        const stream = await navigator.mediaDevices.getUserMedia({ video: lensChoice ? { deviceId: { exact: lensChoice }, ...size } : { facingMode: 'environment', ...size }, audio: false })
         if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return }
+        const track = stream.getVideoTracks()[0]
+        trackRef.current = track
+        const nowId = track?.getSettings().deviceId ?? ''
+        setActiveLens(nowId)
+        // Lens names are only known once the camera is allowed: list the back lenses, and switch to the best one
+        // for close-ups (or the one picked before) if the phone started on another.
+        const found = backLenses(await navigator.mediaDevices.enumerateDevices().catch(() => []))
+        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return }
+        setLenses(found)
+        if (!lensChoice) {
+          const best = chooseLens(found)
+          if (best && nowId && best.id !== nowId) { stream.getTracks().forEach((t) => t.stop()); setLensChoice(best.id); return }
+        }
+        // keep refocusing (where the browser allows it); zoom buttons where the lens supports zoom
+        const caps = (track?.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { focusMode?: string[]; zoom?: { min: number; max: number } }
+        if (caps.focusMode?.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {})
+        const z = (track.getSettings() as MediaTrackSettings & { zoom?: number }).zoom
+        setZoom(caps.zoom && caps.zoom.max > caps.zoom.min ? { min: caps.zoom.min, max: caps.zoom.max, value: z ?? caps.zoom.min } : null)
         const v = video.current!
         v.srcObject = stream
         await v.play().catch(() => {})
@@ -128,8 +154,10 @@ export function Scanner({
           if (!cancelled) timer = window.setTimeout(tick, 120)
         }
         void tick()
-        stop = () => { window.clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); v.srcObject = null }
+        stop = () => { window.clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); v.srcObject = null; trackRef.current = null }
       } catch (e) {
+        // the lens picked before isn't there any more: start again with the phone's choice
+        if (lensChoice && !cancelled) { saveLens(''); setLensChoice(''); return }
         setCamErr(
           (e as Error)?.name === 'NotAllowedError' || (e as Error)?.name === 'SecurityError'
             ? 'Camera access is blocked here. Inside the Claude app, use "Photo" instead: take the picture with your phone’s Camera app, then choose it there.'
@@ -141,7 +169,14 @@ export function Scanner({
       cancelled = true
       stop?.()
     }
-  }, [open, mode])
+  }, [open, mode, lensChoice])
+
+  const pickLens = (l: Lens) => { saveLens(l.label); setLensChoice(l.id) }
+  const setZoomTo = (value: number) => {
+    const t = trackRef.current
+    if (!t || !zoom) return
+    t.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] }).then(() => setZoom({ ...zoom, value })).catch(() => {})
+  }
 
   const onPhoto = async (file: File | undefined) => {
     if (!file) return
@@ -203,6 +238,28 @@ export function Scanner({
             <div className="relative overflow-hidden rounded-2xl bg-black">
               <video ref={video} className="aspect-[4/3] w-full object-cover" muted playsInline />
               <div className="pointer-events-none absolute inset-8 rounded-xl border-4 border-white/70" />
+            </div>
+          )}
+          {!camErr && lenses.length > 1 && (
+            <div>
+              <div className="mb-1 text-sm font-semibold">Lens <span className="font-normal text-slate-500">— background in focus instead of the vial? Try another lens.</span></div>
+              <div className="flex flex-wrap gap-1.5">
+                {lenses.map((l) => (
+                  <button key={l.id} type="button" aria-pressed={l.id === activeLens} onClick={() => pickLens(l)}
+                    className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${l.id === activeLens ? 'bg-red-700 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>{lensName(l.label)}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!camErr && zoom && (
+            <div>
+              <div className="mb-1 text-sm font-semibold">Zoom <span className="font-normal text-slate-500">— hold the phone farther back and zoom in</span></div>
+              <div className="flex flex-wrap gap-1.5">
+                {[...new Set([zoom.min, 1, 1.5, 2, 3, 4].map((x) => Math.min(zoom.max, Math.max(zoom.min, x))))].map((x) => (
+                  <button key={x} type="button" aria-pressed={Math.abs(zoom.value - x) < 0.05} onClick={() => setZoomTo(x)}
+                    className={`min-h-10 min-w-12 rounded-lg px-3 text-sm font-semibold ${Math.abs(zoom.value - x) < 0.05 ? 'bg-red-700 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>{+x.toFixed(1)}×</button>
+                ))}
+              </div>
             </div>
           )}
           <p className="text-sm text-slate-500">Point the camera at the barcode and hold steady. On a round vial, turn it so the code faces the camera. Reads drug barcodes (DataBar, Data Matrix), UPC, EAN, Code 128 and QR.</p>

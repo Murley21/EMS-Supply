@@ -398,3 +398,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Audit page: Scan vials → type the label date (month/year) → **Set all N <drug>** in the pop-up, or Save vial and later "Set all N other <drug> to <date>" on the drug's row. Expired ones show red. **Finish audit** saves the dates; vials not scanned keep their old date (you're asked first). Finish screen offers Remove expiring drugs.
 - OWNER CHANGE (same day): "I meant last day of the month" → due the LAST DAY OF EVERY MONTH (first Dec 31, 2026). Administration is just ON/OFF now. Start button shows 7 days before; missed = OVERDUE.
 - Owner: "add a button so I can test it now" → MICU card shows a small **Try drug audit now (early — doesn't count for <due date>)** button before the last 7 days. It saves the vial dates; it doesn't mark the month done.
+
+## Camera picks the right lens for close-up vials (2026-12-07) ✅
+- Owner: "write something so my camera knows which lens to use. If there are things in the background it's focusing on that instead of the vials".
+- Live camera now switches by itself to the lens that can focus closest (iPhone Pro: "Triple" — switches to macro by itself; other iPhones: "Dual Wide"). Lens buttons and Zoom buttons under the picture; the lens you pick is remembered.
+- Not yet tried on a real iPhone (tested with a pretend iPhone camera). Live camera works on the GitHub test page, not inside the Claude app.

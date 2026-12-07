@@ -101,3 +101,8 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 - Transferring an **expired** medication is allowed with a red warning — by design (owner decision).
 - Firefighter / Paramedics cannot transfer at all (they request via Daily Checkoffs). Only
   Administrators can transfer out of the Main Closet; FTOs can transfer between other locations: Main Closet shows a lock.
+
+### Camera lens (iPhone, GitHub test page — the Claude app blocks the live camera)
+1. Open any scanner → Camera tab. Under the picture: Lens buttons; the highlighted one should be "Triple (auto close-up)" (Pro) or "Dual Wide (auto close-up)".
+2. Hold a vial 3–4 inches away: the barcode should be sharp, not the background. If not, tap "Ultra Wide (close-up)" or hold farther back and tap Zoom 2×.
+3. Close and reopen the scanner: the lens you picked is still highlighted.

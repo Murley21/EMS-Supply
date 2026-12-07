@@ -10,7 +10,7 @@
     "test": "vitest run",
     "preview": "vite preview --host",
     "lint": "oxlint",
-    "test:e2e": "npm run build:single && node tests/acceptance.e2e.mjs",
+    "test:e2e": "npm run build:single && node tests/acceptance.e2e.mjs && node tests/camera.e2e.mjs",
     "test:db": "bash supabase/test_schema.sh"
   },
   "dependencies": {
