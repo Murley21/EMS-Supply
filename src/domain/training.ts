@@ -1,5 +1,6 @@
 import { requestRestockNow, saveRestockSettings } from './schedule'
 import { createSeed } from './seed'
+import { endOfThisWeek } from './drugAudit'
 import type { DbState } from './types'
 import { addDays, newId, todayLocal } from './util'
 
@@ -20,6 +21,8 @@ export function createTrainingData(today = todayLocal()): DbState {
   const ADMIN = 'emp-admin'
   // Real supplies on M102 and Station 2 only (owner 2026-12-06). No checkoffs done yet: every MICU starts "Not done today".
   // No practice drug vials (owner 2026-12-06): real vials come in through Receiving and are kept through sign-ins (keepVials).
+  // Monthly drug expiration audit ON, first one the last day of this week (owner 2026-12-07)
+  s.drugAuditSettings = { on: true, start: endOfThisWeek(today) }
   // Scheduled restock every 14 days (next one in a week), count reminder due today; open request for Station 2 now
   s = saveRestockSettings(s, ADMIN, {
     sameForAll: true,
@@ -68,4 +71,10 @@ export function keepVials(fresh: DbState, old: DbState | null | undefined): DbSt
   const locations = new Set(fresh.locations.map((l) => l.id))
   const keep = old.items.filter((i) => i.status === 'in_stock' && products.has(i.productId) && locations.has(i.locationId) && !/-DEMO-/.test(i.lot))
   return { ...fresh, items: keep.map((i) => ({ ...i })) }
+}
+
+/** The drug audit setting (on/off, date) and the audits already done survive the training reset (owner 2026-12-07). */
+export function keepDrugAudit(fresh: DbState, old: DbState | null | undefined): DbState {
+  if (!old || (fresh.migrations ?? []).includes('test-fixture')) return fresh
+  return { ...fresh, ...(old.drugAuditSettings ? { drugAuditSettings: { ...old.drugAuditSettings } } : {}), drugAudits: [...(old.drugAudits ?? [])] }
 }

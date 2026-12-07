@@ -230,6 +230,9 @@ export interface DbState {
   replenishments: Replenishment[]
   /** Scheduled restock of station closets from Main Inventory (see domain/schedule.ts). */
   restock?: import('./schedule').RestockSettings
+  /** Monthly drug expiration audit for MICUs (see domain/drugAudit.ts). */
+  drugAuditSettings?: import('./drugAudit').DrugAuditSettings
+  drugAudits?: import('./drugAudit').DrugAuditRecord[]
   /** Narcotics module — DEMO / TESTING ONLY (see domain/narcotics.ts). */
   narcotics?: NarcState
   /** One-time data updates already applied to this saved data (see store.ts upgrade()). */

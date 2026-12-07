@@ -56,10 +56,17 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   as that supply; form / strength / container rules only where two supplies share an ingredient (Epi 1:10000 = 0.1 mg/mL, Epi 1:1000 = 1 mg/mL not
   1 mL vial / auto-injector, Epi 1:1 vial = 1 mg/mL 1 mL vial, Zofran inj vs ODT, Dextrose 10% only 100 mg/mL); single-ingredient only; no vial may
   match two supplies (`fdaMatch.test.ts` checks the whole FDA list). Oral Glucose and Tetracaine are not in the FDA list; FDA data shown as "check against the label";
+  MONTHLY DRUG EXPIRATION AUDIT (owner 2026-12-07; `domain/drugAudit.ts`, `pages/DrugAudit.tsx` `#drugaudit-<id>`, admin page `#admin-drug-audit`):
+  on/off + first audit date (default = last day of this week, Saturday, `endOfThisWeek`), then due monthly on the same day; may be done up to
+  7 days early (`EARLY_DAYS`); only the current month counts (no pile-up); MICU card on Daily Checkoffs shows due / OVERDUE / done + "Start drug audit"
+  (within 7 days or overdue). Audit: scan each vial (Scanner, keepOpen) → pop-up types the label date (2D date = no typing) → pop-up button
+  "Set all N <drug>" or row button "Set all N other <drug> to <date>" (owner: "scan one and then say set to all"); nothing saved until
+  "Finish audit" (`completeDrugAudit`: dates replace the records, unscanned vials keep their date, record in `s.drugAudits`); finish screen
+  offers Remove expiring drugs. Setting + finished audits survive the training reset (`keepDrugAudit`).
   RECEIVING (owner 2026-12-07) = ONLY from the supplier (Bound Tree Medical, `SUPPLIER` in queries.ts — just a name, NO Bound Tree integration) into the Main Closet (`receivingLocation`: the restricted closet); no location picker; `receive` in ops refuses any other location; everything else moves by transfer;
   NO Archive buttons; Rooms / Units is NOT in the menu — it opens from a button inside Administration.
   Administration (owner 2026-12-06) = ONLY a list of buttons, each option its own page with Back: Rooms / Units (`#units`), Scheduled restock
-  (`#admin-restock`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.
+  (`#admin-restock`), Drug expiration audit (`#admin-drug-audit`), Supply list (`#catalog`), Employees & roles (`#admin-people`), Audit log (`#admin-audit`), Data storage (`#admin-data`) — `pages/Admin.tsx` OPTIONS.
   SUPPLY DETAILS popup (`StockDetail`: par, bin barcode, check mode, adjust quantity) opens ONLY through Administration → Rooms / Units →
   Supplies (`#manage-<id>`, LocationPage in manage mode; Supply list location chips go there too). Inventory pages (`#inv-`, `#loc-`) are VIEW ONLY (owner 2026-12-06).
   ROOMS / UNITS (owner 2026-12-06): each row = "Supplies" + "Edit"; Edit opens a menu of 3: Edit room layout / Edit MICU layout (`#layout-`),

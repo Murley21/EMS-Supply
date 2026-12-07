@@ -297,6 +297,53 @@ const moved = s.items.filter((i) => i.productId === drug.id && i.locationId === 
 check('M102 gets 3 Amiodarone with the dates from the labels (not the record)', moved.join() === '2026-11-30,2026-11-30,2029-05-31', moved.join())
 await page.goto(url + '#dashboard')
 
+// Monthly drug expiration audit (owner 2026-12-07): on by default, first one the last day of this week; scan, Set all, finish
+s = await db()
+const m102drugs = {}
+for (const i of s.items.filter((i) => i.locationId === 'loc-m102' && i.status === 'in_stock')) m102drugs[i.productId] = (m102drugs[i.productId] ?? 0) + 1
+const [bigId, bigN] = Object.entries(m102drugs).sort((a, b) => b[1] - a[1])[0]
+const big = s.products.find((p) => p.id === bigId)
+const other = s.products.find((p) => p.id === Object.entries(m102drugs).find(([id, n]) => id !== bigId && n >= 2)[0])
+await page.goto(url + '#checkoffs')
+const m102card = page.locator('main .rounded-2xl', { has: page.getByText('M102', { exact: true }) }).first()
+check('M102 card shows the monthly drug audit due this Saturday with a Start button', /Monthly drug audit due .*\(in \d day/.test(await m102card.innerText()) && (await m102card.getByRole('button', { name: 'Start drug audit' }).count()) === 1, await m102card.innerText())
+await m102card.getByRole('button', { name: 'Start drug audit' }).click()
+await page.getByRole('heading', { name: 'M102 drug expiration audit' }).waitFor()
+await page.getByRole('button', { name: 'Scan vials' }).click()
+await typeCode(big.barcode)
+await page.getByLabel('Expiration month').waitFor()
+await setExp(page, '2027-04-30')
+await page.screenshot({ path: `${shots}/41-drug-audit-popup.png` })
+await page.getByRole('button', { name: `Set all ${bigN} ${big.name}` }).click()
+await page.waitForTimeout(200)
+await typeCode(other.barcode)
+await setExp(page, '2026-11-30')
+await page.getByRole('button', { name: 'Save vial', exact: true }).click()
+await page.keyboard.press('Escape')
+await page.waitForTimeout(200)
+const row = page.locator('main li', { hasText: other.name }).first()
+check('After one vial, the drug row offers "Set all N other <drug> to <date>"', (await row.getByRole('button', { name: new RegExp(`^Set all \\d+ other ${other.name} to Nov 30, 2026`) }).count()) === 1, await row.innerText())
+await row.getByRole('button', { name: /^Set all/ }).click()
+check('Checked vials show their date; expired ones in red', (await page.locator('main li', { hasText: big.name }).first().innerText()).includes(`${bigN}/${bigN}`) && (await row.innerText()).includes('EXPIRED'))
+await page.screenshot({ path: `${shots}/42-drug-audit.png`, fullPage: true })
+await page.getByRole('button', { name: /^Finish audit/ }).click()
+await page.getByRole('dialog').getByRole('button', { name: 'Finish audit' }).click()
+await page.getByRole('heading', { name: 'M102 drug audit done' }).waitFor()
+s = await db()
+check('Finished audit saves the dates (Set all included) and records the audit', s.items.filter((i) => i.productId === big.id && i.locationId === 'loc-m102').every((i) => i.expiration === '2027-04-30') && s.drugAudits?.length === 1 && s.drugAudits[0].setAll >= bigN - 1 && s.drugAudits[0].expired === m102drugs[other.id], JSON.stringify(s.drugAudits))
+await page.getByRole('button', { name: 'Back to Daily Checkoffs' }).click()
+check('M102 card: drug audit done, next one in a month', /Drug audit done .* next due/.test(await m102card.innerText()))
+// Administration → Drug expiration audit: turn it off
+await page.goto(url + '#admin')
+await page.getByRole('button', { name: /Drug expiration audit/ }).click()
+await page.getByLabel('Monthly drug expiration audit on').uncheck()
+await page.getByRole('button', { name: 'Save' }).click()
+await page.goto(url + '#checkoffs')
+check('Turned off in Administration: no drug audit on the MICU cards', (await page.locator('main').getByText(/drug audit/i).count()) === 0, (await page.locator('main').getByText(/drug audit/i).allInnerTexts()).join(' | ') + JSON.stringify((await db()).drugAuditSettings))
+await page.goto(url + '#admin-drug-audit')
+await page.getByLabel('Monthly drug expiration audit on').check()
+await page.getByRole('button', { name: 'Save' }).click()
+
 // Training reset keeps linked barcodes (owner 2026-12-06): link a code to Adenosine, sign out and in again
 await page.evaluate(() => {
   const k = 'ems-inventory:db:v1'

@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
+import * as drugAudit from '../domain/drugAudit'
 import * as schedule from '../domain/schedule'
 import { todayLocal } from '../domain/util'
-import { createTrainingData, keepLinkedBarcodes, keepVials, TRAINING_DATA_VERSION } from '../domain/training'
+import { createTrainingData, keepDrugAudit, keepLinkedBarcodes, keepVials, TRAINING_DATA_VERSION } from '../domain/training'
 import { createFixtureSeed, createFixtureTraining } from '../domain/fixture'
 import { makeNdcLookup } from '../domain/ndc'
 import * as narc from '../domain/narcotics'
@@ -43,7 +44,7 @@ export async function initStore(b?: Backend) {
     loaded = await backend.load()
   }
   if (loaded && loaded.schemaVersion === SCHEMA_VERSION && isOldTraining(loaded)) {
-    state = keepLinkedBarcodes(freshTraining(), loaded) // training data changed since it was saved: load the new version (linked barcodes kept)
+    state = keepDrugAudit(keepLinkedBarcodes(freshTraining(), loaded), loaded) // training data changed since it was saved: load the new version (linked barcodes kept)
     await backend.save(state)
   } else if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
   else {
@@ -210,7 +211,7 @@ export const api = {
   signInAs(id: ID) {
     // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
     // Remove when real individual logins are added.
-    commit(keepVials(keepLinkedBarcodes(freshTraining(), state), state)) // received vials + linked vial barcodes survive the reset (owner 2026-12-06)
+    commit(keepDrugAudit(keepVials(keepLinkedBarcodes(freshTraining(), state), state), state)) // received vials + linked vial barcodes survive the reset (owner 2026-12-06)
     userId = id
     signedIn = true
     try {
@@ -245,6 +246,8 @@ export const api = {
     if (!err) runDueSchedules()
     return err
   },
+  saveDrugAuditSettings: (next: drugAudit.DrugAuditSettings) => run((s) => drugAudit.saveDrugAuditSettings(s, userId, next)),
+  completeDrugAudit: (locationId: ID, checks: drugAudit.DrugAuditCheck[]) => run((s) => drugAudit.completeDrugAudit(s, userId, locationId, checks)),
   requestRestockNow: (locationId: ID) => run((s) => schedule.requestRestockNow(s, userId, locationId)),
   // Narcotics — DEMO / TESTING ONLY. The signed-in person is always the one giving / moving / receiving.
   narcMedicTransfer: (inp: { requestId: ID; pin: string; receiving: narc.Signer; vialIds: ID[] }) =>

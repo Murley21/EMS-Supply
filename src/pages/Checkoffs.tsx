@@ -12,6 +12,8 @@ import { UnitRequest } from './OpenRequests'
 import { PullExpired } from './PullExpired'
 import { prefillFromRequest, setTransferPreset } from './Transfers'
 import { canTransferFrom, expiredToPull } from '../domain/ops'
+import { drugAuditStatus } from '../domain/drugAudit'
+import { fmtDate } from '../domain/util'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -68,6 +70,7 @@ function Overview() {
                 </div>
                 {d && <button className="mt-2 text-left text-sm text-slate-500 underline" onClick={() => setView(d)}>By {d.signature} at {fmtDateTime(d.completedAt)}</button>}
                 <UnitRequest locationId={l.id} />
+                <DrugAuditLine locationId={l.id} canPerform={canPerform} />
                 <div className="mt-3 flex flex-wrap gap-2">
                   {canPerform && <Button variant={d ? 'secondary' : 'primary'} icon="clipboard" onClick={() => go(`checkoff-${l.id}`)}>{d ? 'Check again' : 'Start checkoff'}</Button>}
                   {canConfig && <Button variant="ghost" icon="gear" onClick={() => setConfig(l)}>Configure</Button>}
@@ -549,3 +552,22 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
   )
 }
 
+
+/** Monthly drug expiration audit on a MICU card (owner 2026-12-07; on/off in Administration). */
+function DrugAuditLine({ locationId, canPerform }: { locationId: ID; canPerform: boolean }) {
+  const db = useDb()
+  const st = drugAuditStatus(db, locationId)
+  if (!st) return null
+  if (st.done) {
+    return <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">✓ Drug audit done {fmtDate(st.done.date)} · next due {fmtDate(st.next)}</p>
+  }
+  const soon = st.daysLeft <= 7
+  const tone = st.overdue ? 'text-red-700 dark:text-red-400 font-bold' : soon ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-slate-500'
+  const when = st.overdue ? `OVERDUE since ${fmtDate(st.due)}` : st.daysLeft === 0 ? 'due TODAY' : `due ${fmtDate(st.due)}${soon ? ` (in ${st.daysLeft} day${st.daysLeft === 1 ? '' : 's'})` : ''}`
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <span className={`text-sm ${tone}`}>Monthly drug audit {when}</span>
+      {canPerform && soon && <Button size="sm" icon="scan" onClick={() => go(`drugaudit-${locationId}`)}>Start drug audit</Button>}
+    </div>
+  )
+}

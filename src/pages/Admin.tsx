@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { api, backendInfo, useCan, useDb, useMe } from '../api/store'
 import { ROLE_PERMISSIONS } from '../domain/permissions'
 import { ROLE_LABELS, type Role } from '../domain/types'
-import { fmtDateTime } from '../domain/util'
+import { addMonths, fmtDate, fmtDateTime } from '../domain/util'
 import { go, goBack } from '../router'
 import { RestockScheduleCard } from './RestockSchedule'
+import { drugAuditSettings } from '../domain/drugAudit'
 import { Button, Card, ConfirmDialog, done, Icon, inputCls, PageHeader } from '../ui/kit'
 
 /**
@@ -14,6 +15,7 @@ import { Button, Card, ConfirmDialog, done, Icon, inputCls, PageHeader } from '.
 const OPTIONS: { route: string; icon: string; title: string; sub: string }[] = [
   { route: 'units', icon: 'closet', title: 'Rooms / Units', sub: 'Add or rename supply rooms and MICUs, open a shelf layout.' },
   { route: 'admin-restock', icon: 'clock', title: 'Scheduled restock', sub: 'How often stations restock from Main Inventory, count reminders.' },
+  { route: 'admin-drug-audit', icon: 'flask', title: 'Drug expiration audit', sub: 'Monthly scan of every drug on the MICUs: turn on or off, choose the date.' },
   { route: 'catalog', icon: 'box', title: 'Supply list', sub: 'Add a new supply or fix its name or barcode.' },
   { route: 'admin-people', icon: 'user', title: 'Employees & roles', sub: 'Who has which role, and what each role can do.' },
   { route: 'admin-audit', icon: 'clipboard', title: 'Audit log', sub: 'Every setting change, with who and when.' },
@@ -29,6 +31,7 @@ export default function AdminPage({ route = 'admin' }: { route?: string }) {
       <div className="space-y-6">
         <PageHeader back={() => goBack('admin')} title={sub.title} subtitle="Administration" />
         {route === 'admin-restock' && <RestockScheduleCard />}
+        {route === 'admin-drug-audit' && <DrugAuditSettingsCard />}
         {route === 'admin-people' && <People />}
         {route === 'admin-audit' && <Audit />}
         {route === 'admin-data' && <DataStorage />}
@@ -114,4 +117,37 @@ function DataStorage() {
       <ConfirmDialog open={reset} onClose={() => setReset(false)} danger title="Reset all test data?" confirmLabel="Reset data" body="This erases every change (layouts, transfers, counts, barcodes) and restores the starting demo data." onConfirm={() => done(api.resetDemoData(), 'Test data reset')} />
     </Card>
   )
+}
+
+/** Administration → Drug expiration audit (owner 2026-12-07): on/off + first audit date, then monthly. */
+function DrugAuditSettingsCard() {
+  const db = useDb()
+  const canEdit = useCan('locations.manage')
+  const cur = drugAuditSettings(db)
+  const [on, setOn] = useState(cur.on)
+  const [start, setStart] = useState(cur.start)
+  const changed = on !== cur.on || start !== cur.start
+  const save = () => done(api.saveDrugAuditSettings({ on, start }), on ? `Drug audit on — first one ${fmtDate(start)}, then every month` : 'Drug audit turned off')
+  return (
+    <Card className="space-y-4 p-5">
+      <p className="text-sm text-slate-500">Once a month every drug vial on each MICU is scanned and its expiration date checked. When it's on, each MICU's card on Daily Checkoffs shows when the audit is due, with a button to start it.</p>
+      <label className="flex items-center gap-3 text-lg font-semibold">
+        <input type="checkbox" className="size-6 accent-red-700" checked={on} disabled={!canEdit} onChange={(e) => setOn(e.target.checked)} aria-label="Monthly drug expiration audit on" />
+        Monthly drug expiration audit {on ? 'ON' : 'OFF'}
+      </label>
+      {on && (
+        <div className="max-w-xs">
+          <label className="block"><span className="mb-1 block text-sm font-semibold">First audit date</span>
+            <input type="date" aria-label="First audit date" className={inputCls} value={start} disabled={!canEdit} onChange={(e) => setStart(e.target.value)} />
+          </label>
+          <p className="mt-1 text-sm text-slate-500">Then due every month on the same day ({monthlyLine(start)}). It can be done up to 7 days early.</p>
+        </div>
+      )}
+      {canEdit ? <Button variant="primary" disabled={!changed || (on && !start)} onClick={save}>Save</Button> : <p className="text-sm text-slate-500">Only administrators can change this.</p>}
+    </Card>
+  )
+}
+function monthlyLine(start: string) {
+  if (!start) return ''
+  return [0, 1, 2].map((k) => fmtDate(addMonths(start, k))).join(', ') + ' …'
 }

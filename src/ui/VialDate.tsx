@@ -62,7 +62,7 @@ export function ExpiryInput({ value, onChange, autoFocus }: { value: string; onC
  * Pop-up after scanning a drug barcode that has no date in it (owner 2026-12-06): asks for the
  * expiration on the vial's label. Lot is optional. Starts empty — never pre-filled from the app's records.
  */
-export function VialDateModal({ title, note, initial, last, record, saveLabel = 'Save vial', onSave, onClose }: {
+export function VialDateModal({ title, note, initial, last, record, saveLabel = 'Save vial', onSave, allLabel, onSaveAll, hideLot, onClose }: {
   title: string
   note?: string
   initial: { lot: string; expiration: string }
@@ -70,12 +70,16 @@ export function VialDateModal({ title, note, initial, last, record, saveLabel = 
   record?: string // what the app's record says (shown as a hint only)
   saveLabel?: string
   onSave: (v: { lot: string; expiration: string }) => void
+  /** Drug audit: "Set all N <drug> to this date" (owner 2026-12-07) */
+  allLabel?: string
+  onSaveAll?: (v: { lot: string; expiration: string }) => void
+  hideLot?: boolean
   onClose: () => void
 }) {
   const [v, setV] = useState(initial)
   const [k, setK] = useState(0) // remount the date field when "same as last vial" is tapped
   return (
-    <Modal center open onClose={onClose} title={title} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" size="lg" disabled={!v.expiration} onClick={() => onSave({ lot: v.lot.trim(), expiration: v.expiration })}>{saveLabel}</Button></>}>
+    <Modal center open onClose={onClose} title={title} footer={<><Button onClick={onClose}>Cancel</Button>{onSaveAll && allLabel && <Button size="lg" disabled={!v.expiration} onClick={() => onSaveAll({ lot: v.lot.trim(), expiration: v.expiration })}>{allLabel}</Button>}<Button variant="primary" size="lg" disabled={!v.expiration} onClick={() => onSave({ lot: v.lot.trim(), expiration: v.expiration })}>{saveLabel}</Button></>}>
       <div className="space-y-3">
         <p className="text-sm text-slate-500">{note ?? "This vial's barcode has no expiration in it. Type the date printed on the label."}</p>
         {!!record && <p className="text-sm text-slate-500" data-was={record}>The app's record says Exp {fmtDate(record)}.</p>}
@@ -83,7 +87,7 @@ export function VialDateModal({ title, note, initial, last, record, saveLabel = 
         {last && last !== v.expiration && (
           <Button size="sm" onClick={() => { setV({ ...v, expiration: last }); setK(k + 1) }}>Same as last vial: {fmtDate(last)}</Button>
         )}
-        <Field label="Lot (optional)"><input aria-label="Vial lot" className={inputCls} value={v.lot} onChange={(e) => setV({ ...v, lot: e.target.value.toUpperCase() })} autoCapitalize="characters" /></Field>
+        {!hideLot && <Field label="Lot (optional)"><input aria-label="Vial lot" className={inputCls} value={v.lot} onChange={(e) => setV({ ...v, lot: e.target.value.toUpperCase() })} autoCapitalize="characters" /></Field>}
       </div>
     </Modal>
   )

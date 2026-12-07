@@ -16,6 +16,7 @@ import ReportsPage from './pages/Reports'
 import { Placeholder } from './pages/Placeholder'
 import ReceivingPage from './pages/Receiving'
 import CheckoffsPage from './pages/Checkoffs'
+import { DrugAudit } from './pages/DrugAudit'
 import ManualCount from './pages/ManualCount'
 import UnitsPage from './pages/Units'
 import LoginScreen from './pages/Login'
@@ -62,6 +63,7 @@ function Page({ route }: { route: string }) {
   if (route === 'narcotics' || route.startsWith('narc-')) return <NarcoticsPage route={route} />
   if (route.startsWith('admin-')) return <AdminPage route={route} />
   if (route.startsWith('par-')) return <ParEditor locationId={route.slice(4)} />
+  if (route.startsWith('drugaudit-')) return <DrugAudit locationId={route.slice('drugaudit-'.length)} />
   if (route === 'checkoffs' || route.startsWith('checkoff-')) return <CheckoffsPage route={route} />
   switch (route) {
     case 'inventory':
@@ -95,7 +97,7 @@ export default function App() {
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') ? 'checkoffs' : route === 'catalog' || route === 'units' || route.startsWith('admin-') || route.startsWith('par-') || route.startsWith('manage-') ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') || route.startsWith('drugaudit-') ? 'checkoffs' : route === 'catalog' || route === 'units' || route.startsWith('admin-') || route.startsWith('par-') || route.startsWith('manage-') ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
 
   const navList = (onClick?: () => void) => (
     <>

@@ -390,3 +390,10 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Changed again (owner: "Manually type in a day"): the expiration is TYPED in three boxes Month / Day / Year on the number pad; the cursor jumps to the next box by itself (e.g. type 4 → 15 → 27). Day can be skipped when the label has none (= end of the month). The date it will save shows underneath.
 - Changed again (owner: "reduce this one to just month/year" + bring back "the label has a day"): typed Month / Year boxes; the "The label shows a day too" link adds a Day box.
 - Tests: the browser tests now load the app from a small local web server instead of a file — the random "lost save on reload" failures are gone.
+
+## Monthly drug expiration audit for MICUs (2026-12-07) ✅
+- Owner: monthly drug expiration audit for the MICUs, first one the last day of this week; on/off in admin; drugs scanned with a barcode scanner; "set all" of one drug to the first vial's date.
+- Administration → **Drug expiration audit**: ON/OFF + first audit date (default Saturday Dec 12, 2026), then due every month on the same day. Can be done up to 7 days early.
+- Daily Checkoffs: each MICU card shows "Monthly drug audit due … / OVERDUE / done" and a **Start drug audit** button (from 7 days before).
+- Audit page: Scan vials → type the label date (month/year) → **Set all N <drug>** in the pop-up, or Save vial and later "Set all N other <drug> to <date>" on the drug's row. Expired ones show red. **Finish audit** saves the dates; vials not scanned keep their old date (you're asked first). Finish screen offers Remove expiring drugs.
+- Assumption to confirm with the owner: "monthly on the same day as the first audit" (12th of each month).
