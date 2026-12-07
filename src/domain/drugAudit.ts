@@ -3,10 +3,11 @@
 //  This needs to be something that can be turned off and on somewhere in admin. The drugs are to be scanned with a
 //  barcode scanner. An option should be available to set all of one type of drug to the first drug date."
 //
-// Settings (Administration → Drug expiration audit): on/off + the first audit date (default: the last day of this
-// week, Saturday). After that it is due every month on the same day. Each MICU's audit is shown on its Daily
-// Checkoffs card. An audit counts for a due date when it is done in the 7 days before it, or any time after it
-// (until the 7 days before the next one).
+// OWNER CHANGE 2026-12-07: "I meant last day of the month" — the audit is due on the LAST DAY OF EVERY MONTH.
+// Settings (Administration → Drug expiration audit): on/off only. `start` = the first due date (the last day of the
+// month it was turned on), so months before it never show as missed. Each MICU's audit is shown on its Daily Checkoffs
+// card. An audit counts for a month's due date when it is done in the 7 days before it, or after it (until the 7 days
+// before the next month's).
 import { can } from './permissions'
 import { OpError } from './ops'
 import type { DbState, ID } from './types'
@@ -16,7 +17,7 @@ const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(d + 'T00
 
 export interface DrugAuditSettings {
   on: boolean
-  start: string // first audit date (YYYY-MM-DD); then monthly on the same day
+  start: string // first due date (YYYY-MM-DD, a month's last day); then the last day of every month
 }
 export interface DrugAuditRecord {
   id: ID
@@ -31,15 +32,16 @@ export interface DrugAuditRecord {
 }
 export interface DrugAuditCheck { itemId: ID; expiration: string; setAll?: boolean }
 
-/** Last day of the current week (Saturday). */
-export function endOfThisWeek(today = todayLocal()): string {
-  const [y, m, d] = today.split('-').map(Number)
-  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay() // 0 Sun … 6 Sat
-  return addDays(today, 6 - dow)
+/** Last day of the month of a date. */
+export function endOfMonthOf(iso: string): string {
+  const [y, m] = iso.split('-').map(Number)
+  return `${iso.slice(0, 7)}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`
 }
+/** Last day of the month n months after the month of `iso`. */
+const monthEnd = (iso: string, n: number) => endOfMonthOf(addMonths(iso.slice(0, 7) + '-01', n))
 
 export function drugAuditSettings(s: DbState, today = todayLocal()): DrugAuditSettings {
-  return s.drugAuditSettings ?? { on: false, start: endOfThisWeek(today) }
+  return s.drugAuditSettings ?? { on: false, start: endOfMonthOf(today) }
 }
 
 export const EARLY_DAYS = 7 // an audit up to 7 days before the due date counts for it
@@ -51,35 +53,36 @@ export const EARLY_DAYS = 7 // an audit up to 7 days before the due date counts 
 export function drugAuditStatus(s: DbState, locationId: ID, today = todayLocal()): { on: boolean; due: string; done?: DrugAuditRecord; overdue: boolean; daysLeft: number; next: string } | null {
   const set = drugAuditSettings(s, today)
   if (!set.on || !isDate(set.start)) return null
-  // current due date: the latest one on or before today (or the first one when it's still ahead)
-  let k = 0
-  while (addMonths(set.start, k + 1) <= today) k++
+  const first = endOfMonthOf(set.start)
   const audits = (s.drugAudits ?? []).filter((a) => a.locationId === locationId)
-  const doneFor = (kk: number) => {
-    const from = addDays(addMonths(set.start, kk), -EARLY_DAYS)
-    const to = addDays(addMonths(set.start, kk + 1), -EARLY_DAYS)
+  // an audit counts for due date `d` when done in [d − 7 days, next month's due − 7 days)
+  const doneFor = (d: string) => {
+    const from = addDays(d, -EARLY_DAYS)
+    const to = addDays(monthEnd(d, 1), -EARLY_DAYS)
     return audits.filter((a) => a.date >= from && a.date < to).at(-1)
   }
   const days = (iso: string) => Math.round((Date.parse(iso) - Date.parse(today)) / 86400000)
-  const due = addMonths(set.start, k)
-  const cur = doneFor(k)
-  if (cur) {
-    // done for this month; within 7 days of the next one, show that one instead
-    const next = addMonths(set.start, k + 1)
-    if (days(next) <= EARLY_DAYS) return { on: true, due: next, done: doneFor(k + 1), overdue: false, daysLeft: days(next), next: addMonths(set.start, k + 2) }
-    return { on: true, due, done: cur, overdue: false, daysLeft: days(due), next }
+  const thisMonth = monthEnd(today, 0)
+  const lastMonth = monthEnd(today, -1)
+  // last 7 days of the month (or the first due date is still ahead): this month's audit
+  if (days(thisMonth) <= EARLY_DAYS || lastMonth < first) {
+    const due = thisMonth < first ? first : thisMonth
+    return { on: true, due, done: doneFor(due), overdue: false, daysLeft: days(due), next: monthEnd(due, 1) }
   }
-  return { on: true, due, overdue: due < today, daysLeft: days(due), next: addMonths(set.start, k + 1) }
+  // earlier in the month: last month's audit, if it wasn't done it's overdue (only last month counts — no pile-up)
+  const done = doneFor(lastMonth)
+  return { on: true, due: lastMonth, done, overdue: !done, daysLeft: days(lastMonth), next: thisMonth }
 }
 
-/** Administrator: turn the audit on/off and choose the first audit date. */
+/** Administrator: turn the audit on/off. Turning it on starts with this month's last day. */
 export function saveDrugAuditSettings(prev: DbState, employeeId: ID, next: DrugAuditSettings): DbState {
   const e = prev.employees.find((x) => x.id === employeeId && x.active)
   if (!e || !can(e.role, 'locations.manage')) throw new OpError('Only administrators can change the drug audit.')
   if (!isDate(next.start)) throw new OpError('Choose the first audit date.')
   const s = structuredClone(prev)
-  s.drugAuditSettings = { on: !!next.on, start: next.start }
-  s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId, action: 'drugaudit.settings', detail: `Monthly drug expiration audit ${next.on ? `ON, first ${next.start}, then monthly` : 'OFF'}` })
+  const start = endOfMonthOf(next.start)
+  s.drugAuditSettings = { on: !!next.on, start }
+  s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId, action: 'drugaudit.settings', detail: `Monthly drug expiration audit ${next.on ? `ON, first ${start}, then the last day of every month` : 'OFF'}` })
   return s
 }
 

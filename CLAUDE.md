@@ -57,8 +57,8 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   1 mL vial / auto-injector, Epi 1:1 vial = 1 mg/mL 1 mL vial, Zofran inj vs ODT, Dextrose 10% only 100 mg/mL); single-ingredient only; no vial may
   match two supplies (`fdaMatch.test.ts` checks the whole FDA list). Oral Glucose and Tetracaine are not in the FDA list; FDA data shown as "check against the label";
   MONTHLY DRUG EXPIRATION AUDIT (owner 2026-12-07; `domain/drugAudit.ts`, `pages/DrugAudit.tsx` `#drugaudit-<id>`, admin page `#admin-drug-audit`):
-  on/off + first audit date (default = last day of this week, Saturday, `endOfThisWeek`), then due monthly on the same day; may be done up to
-  7 days early (`EARLY_DAYS`); only the current month counts (no pile-up); MICU card on Daily Checkoffs shows due / OVERDUE / done + "Start drug audit"
+  OWNER CHANGE 2026-12-07 "I meant last day of the month": due the LAST DAY OF EVERY MONTH (`endOfMonthOf`); admin = on/off only (`start` =
+  first due month-end, set when turned on; earlier months never count); may be done up to 7 days early (`EARLY_DAYS`); missed → OVERDUE until the 7 days before the next; only the current month counts (no pile-up); MICU card on Daily Checkoffs shows due / OVERDUE / done + "Start drug audit"
   (within 7 days or overdue). Audit: scan each vial (Scanner, keepOpen) → pop-up types the label date (2D date = no typing) → pop-up button
   "Set all N <drug>" or row button "Set all N other <drug> to <date>" (owner: "scan one and then say set to all"); nothing saved until
   "Finish audit" (`completeDrugAudit`: dates replace the records, unscanned vials keep their date, record in `s.drugAudits`); finish screen

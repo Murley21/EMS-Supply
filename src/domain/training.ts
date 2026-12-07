@@ -1,6 +1,6 @@
 import { requestRestockNow, saveRestockSettings } from './schedule'
 import { createSeed } from './seed'
-import { endOfThisWeek } from './drugAudit'
+import { endOfMonthOf } from './drugAudit'
 import type { DbState } from './types'
 import { addDays, newId, todayLocal } from './util'
 
@@ -22,7 +22,7 @@ export function createTrainingData(today = todayLocal()): DbState {
   // Real supplies on M102 and Station 2 only (owner 2026-12-06). No checkoffs done yet: every MICU starts "Not done today".
   // No practice drug vials (owner 2026-12-06): real vials come in through Receiving and are kept through sign-ins (keepVials).
   // Monthly drug expiration audit ON, first one the last day of this week (owner 2026-12-07)
-  s.drugAuditSettings = { on: true, start: endOfThisWeek(today) }
+  s.drugAuditSettings = { on: true, start: endOfMonthOf(today) }
   // Scheduled restock every 14 days (next one in a week), count reminder due today; open request for Station 2 now
   s = saveRestockSettings(s, ADMIN, {
     sameForAll: true,

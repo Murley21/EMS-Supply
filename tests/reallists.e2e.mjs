@@ -297,7 +297,7 @@ const moved = s.items.filter((i) => i.productId === drug.id && i.locationId === 
 check('M102 gets 3 Amiodarone with the dates from the labels (not the record)', moved.join() === '2026-11-30,2026-11-30,2029-05-31', moved.join())
 await page.goto(url + '#dashboard')
 
-// Monthly drug expiration audit (owner 2026-12-07): on by default, first one the last day of this week; scan, Set all, finish
+// Monthly drug expiration audit (owner 2026-12-07): on by default, due the LAST DAY OF EVERY MONTH; scan, Set all, finish
 s = await db()
 const m102drugs = {}
 for (const i of s.items.filter((i) => i.locationId === 'loc-m102' && i.status === 'in_stock')) m102drugs[i.productId] = (m102drugs[i.productId] ?? 0) + 1
@@ -306,8 +306,12 @@ const big = s.products.find((p) => p.id === bigId)
 const other = s.products.find((p) => p.id === Object.entries(m102drugs).find(([id, n]) => id !== bigId && n >= 2)[0])
 await page.goto(url + '#checkoffs')
 const m102card = page.locator('main .rounded-2xl', { has: page.getByText('M102', { exact: true }) }).first()
-check('M102 card shows the monthly drug audit due this Saturday with a Start button', /Monthly drug audit due .*\(in \d day/.test(await m102card.innerText()) && (await m102card.getByRole('button', { name: 'Start drug audit' }).count()) === 1, await m102card.innerText())
-await m102card.getByRole('button', { name: 'Start drug audit' }).click()
+const nowD = new Date(), monthEndD = new Date(nowD.getFullYear(), nowD.getMonth() + 1, 0)
+const auditSoon = monthEndD.getDate() - nowD.getDate() <= 7
+const monthEndTxt = monthEndD.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+check('M102 card shows the monthly drug audit due the last day of this month (Start button only in the last 7 days)', (await m102card.innerText()).includes(`Monthly drug audit due ${monthEndTxt}`) && (await m102card.getByRole('button', { name: 'Start drug audit' }).count()) === (auditSoon ? 1 : 0), await m102card.innerText())
+if (auditSoon) await m102card.getByRole('button', { name: 'Start drug audit' }).click()
+else await page.goto(url + '#drugaudit-loc-m102')
 await page.getByRole('heading', { name: 'M102 drug expiration audit' }).waitFor()
 await page.getByRole('button', { name: 'Scan vials' }).click()
 await typeCode(big.barcode)
@@ -332,7 +336,7 @@ await page.getByRole('heading', { name: 'M102 drug audit done' }).waitFor()
 s = await db()
 check('Finished audit saves the dates (Set all included) and records the audit', s.items.filter((i) => i.productId === big.id && i.locationId === 'loc-m102').every((i) => i.expiration === '2027-04-30') && s.drugAudits?.length === 1 && s.drugAudits[0].setAll >= bigN - 1 && s.drugAudits[0].expired === m102drugs[other.id], JSON.stringify(s.drugAudits))
 await page.getByRole('button', { name: 'Back to Daily Checkoffs' }).click()
-check('M102 card: drug audit done, next one in a month', /Drug audit done .* next due/.test(await m102card.innerText()))
+check('M102 card: drug audit done, next one in a month (counts only in the last 7 days)', auditSoon ? /Drug audit done .* next due/.test(await m102card.innerText()) : (await m102card.innerText()).includes(`due ${monthEndTxt}`), await m102card.innerText())
 // Administration → Drug expiration audit: turn it off
 await page.goto(url + '#admin')
 await page.getByRole('button', { name: /Drug expiration audit/ }).click()

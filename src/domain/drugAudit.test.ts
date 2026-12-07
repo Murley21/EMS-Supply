@@ -1,32 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { completeDrugAudit, drugAuditStatus, endOfThisWeek, saveDrugAuditSettings } from './drugAudit'
+import { completeDrugAudit, drugAuditStatus, endOfMonthOf, saveDrugAuditSettings } from './drugAudit'
 import { itemsAt } from './queries'
 import { createTrainingData, keepDrugAudit } from './training'
 
 describe('monthly drug expiration audit (owner 2026-12-07)', () => {
-  it('first audit = the last day of this week (Saturday), on by default in the training data', () => {
-    expect(endOfThisWeek('2026-12-07')).toBe('2026-12-12') // Monday → Saturday
-    expect(endOfThisWeek('2026-12-12')).toBe('2026-12-12')
-    expect(endOfThisWeek('2026-12-13')).toBe('2026-12-19') // Sunday starts a new week
+  it('due the LAST DAY OF EVERY MONTH (owner: "I meant last day of the month"); on by default in the training data', () => {
+    expect(endOfMonthOf('2026-12-07')).toBe('2026-12-31')
+    expect(endOfMonthOf('2027-02-03')).toBe('2027-02-28')
     const s = createTrainingData('2026-12-07')
-    expect(s.drugAuditSettings).toEqual({ on: true, start: '2026-12-12' })
+    expect(s.drugAuditSettings).toEqual({ on: true, start: '2026-12-31' })
   })
 
-  it('due dates: monthly on the same day; can be done up to 7 days early; overdue after', () => {
+  it('due dates: last day of the month; Start shows 7 days before; overdue after; months before it was turned on never count', () => {
     let s = createTrainingData('2026-12-07')
-    s.drugAuditSettings = { on: true, start: '2026-12-12' }
-    expect(drugAuditStatus(s, 'loc-m102', '2026-12-07')).toMatchObject({ due: '2026-12-12', daysLeft: 5, overdue: false })
-    expect(drugAuditStatus(s, 'loc-m102', '2026-12-13')).toMatchObject({ due: '2026-12-12', overdue: true })
+    // Dec 7: first one Dec 31, November never counts
+    expect(drugAuditStatus(s, 'loc-m102', '2026-12-07')).toMatchObject({ due: '2026-12-31', daysLeft: 24, overdue: false, done: undefined })
+    expect(drugAuditStatus(s, 'loc-m102', '2026-12-24')).toMatchObject({ due: '2026-12-31', daysLeft: 7 })
+    // not done → overdue in January (until the 7 days before Jan 31)
+    expect(drugAuditStatus(s, 'loc-m102', '2027-01-05')).toMatchObject({ due: '2026-12-31', overdue: true, next: '2027-01-31' })
     const vial = itemsAt(s, 'loc-m102')[0]
-    s = completeDrugAudit(s, 'emp-medic', 'loc-m102', [{ itemId: vial.id, expiration: '2027-04-30' }], '2026-12-10')
-    expect(drugAuditStatus(s, 'loc-m102', '2026-12-13')).toMatchObject({ done: { date: '2026-12-10' }, next: '2027-01-12' })
-    expect(drugAuditStatus(s, 'loc-m101', '2026-12-13')).toMatchObject({ overdue: true }) // other MICU not done
-    // within 7 days of the January one: due again
-    expect(drugAuditStatus(s, 'loc-m102', '2027-01-06')).toMatchObject({ due: '2027-01-12', done: undefined, daysLeft: 6 })
-    // a missed month doesn't pile up: in February only February's counts
-    expect(drugAuditStatus(s, 'loc-m102', '2027-02-14')).toMatchObject({ due: '2027-02-12', overdue: true })
+    s = completeDrugAudit(s, 'emp-medic', 'loc-m102', [{ itemId: vial.id, expiration: '2027-04-30' }], '2026-12-28')
+    expect(drugAuditStatus(s, 'loc-m102', '2026-12-30')).toMatchObject({ due: '2026-12-31', done: { date: '2026-12-28' }, next: '2027-01-31' })
+    expect(drugAuditStatus(s, 'loc-m102', '2027-01-05')).toMatchObject({ done: { date: '2026-12-28' }, overdue: false, next: '2027-01-31' })
+    expect(drugAuditStatus(s, 'loc-m101', '2027-01-05')).toMatchObject({ overdue: true }) // other MICU not done
+    // within 7 days of Jan 31: due again
+    expect(drugAuditStatus(s, 'loc-m102', '2027-01-25')).toMatchObject({ due: '2027-01-31', done: undefined, daysLeft: 6 })
+    // a missed month doesn't pile up: in March only February's counts (Feb 28)
+    expect(drugAuditStatus(s, 'loc-m102', '2027-03-03')).toMatchObject({ due: '2027-02-28', overdue: true })
     // off = nothing shown
-    s = saveDrugAuditSettings(s, 'emp-admin', { on: false, start: '2026-12-12' })
+    s = saveDrugAuditSettings(s, 'emp-admin', { on: false, start: '2026-12-31' })
     expect(drugAuditStatus(s, 'loc-m102', '2026-12-13')).toBeNull()
   })
 
@@ -40,9 +42,9 @@ describe('monthly drug expiration audit (owner 2026-12-07)', () => {
     expect(() => completeDrugAudit(s, 'emp-medic', 'loc-st2', [{ itemId: itemsAt(s, 'loc-st2')[0].id, expiration: '2027-01-31' }])).toThrow(/MICUs only/)
     expect(() => saveDrugAuditSettings(s, 'emp-medic', { on: false, start: '2026-12-12' })).toThrow(/administrators/)
     // setting + finished audits survive the training reset
-    const off = saveDrugAuditSettings(t, 'emp-admin', { on: false, start: '2026-12-19' })
+    const off = saveDrugAuditSettings(t, 'emp-admin', { on: false, start: '2027-01-15' })
     const fresh = keepDrugAudit(createTrainingData('2026-12-07'), off)
-    expect(fresh.drugAuditSettings).toEqual({ on: false, start: '2026-12-19' })
+    expect(fresh.drugAuditSettings).toEqual({ on: false, start: '2027-01-31' })
     expect(fresh.drugAudits!.length).toBe(1)
   })
 })
