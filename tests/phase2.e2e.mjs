@@ -2,20 +2,20 @@
 // Usage: npm run build:single && node tests/phase2.e2e.mjs [url]
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { serveDist } from './serve.mjs'
 import path from 'node:path'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
-// Expiration pop-up (owner 2026-12-07): typed in Month / Day / Year boxes; day left empty when it's the end of the month (label without a day)
+// Expiration pop-up (owner 2026-12-07): typed Month / Year boxes; "The label shows a day too" adds the Day box
 async function setExp(pg, iso) {
   const [y, m, d] = iso.split('-').map(Number)
   const dlg = pg.getByRole('dialog').last()
   await dlg.getByLabel('Expiration month').fill(String(m).padStart(2, '0'))
-  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0'))
+  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) { await dlg.getByRole('button', { name: 'The label shows a day too' }).click(); await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0')) }
   await dlg.getByLabel('Expiration year').fill(String(y))
 }
 
-const url = (process.argv[2] ?? pathToFileURL(path.resolve('dist/index.html')).href).split('#')[0]
+const url = (process.argv[2] ?? await serveDist()).split('#')[0]
 const shots = path.resolve('tests/screenshots')
 mkdirSync(shots, { recursive: true })
 

@@ -388,3 +388,5 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Labels with only month/year → end of that month. A small number box takes the day only when the label shows one. "Same as last vial" still fills the previous date in one tap.
 - Same buttons in Receiving.
 - Changed again (owner: "Manually type in a day"): the expiration is TYPED in three boxes Month / Day / Year on the number pad; the cursor jumps to the next box by itself (e.g. type 4 → 15 → 27). Day can be skipped when the label has none (= end of the month). The date it will save shows underneath.
+- Changed again (owner: "reduce this one to just month/year" + bring back "the label has a day"): typed Month / Year boxes; the "The label shows a day too" link adds a Day box.
+- Tests: the browser tests now load the app from a small local web server instead of a file — the random "lost save on reload" failures are gone.

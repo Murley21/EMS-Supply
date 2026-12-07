@@ -9,13 +9,14 @@ export function endOfMonth(ym: string): string {
 }
 /**
  * Expiration as printed on a vial, TYPED on the number pad (owner 2026-12-07: "Manually type in a day" —
- * no date wheel, no buttons). Three boxes Month / Day / Year; the cursor jumps to the next box by itself.
- * Day may be left empty (labels like "Exp: 2027/04" = the last day of that month). Year: 27 or 2027.
+ * no date wheel, no buttons). Month / Year boxes (owner: "reduce this one to just month/year"); "The label shows a day too" adds a Day box.
+ * The cursor jumps to the next box by itself. Without a day (labels like "Exp: 2027/04" = the last day of that month). Year: 27 or 2027.
  */
 export function ExpiryInput({ value, onChange, autoFocus }: { value: string; onChange: (iso: string) => void; autoFocus?: boolean }) {
   const [m, setM] = useState(value ? String(Number(value.slice(5, 7))) : '')
   const [d, setD] = useState(value && endOfMonth(value.slice(0, 7)) !== value ? String(Number(value.slice(8))) : '')
   const [y, setY] = useState(value ? value.slice(0, 4) : '')
+  const [showDay, setShowDay] = useState(!!d) // owner 2026-12-07: month / year by default; "The label shows a day too" adds the day box
   const dayRef = useRef<HTMLInputElement>(null)
   const yearRef = useRef<HTMLInputElement>(null)
   const emit = (mm: string, dd: string, yy: string) => {
@@ -34,20 +35,25 @@ export function ExpiryInput({ value, onChange, autoFocus }: { value: string; onC
       <div className="flex items-end gap-2">
         <label className="flex-1 text-center text-xs text-slate-500">Month
           <input inputMode="numeric" pattern="[0-9]*" autoFocus={autoFocus} aria-label="Expiration month" placeholder="MM" className={box} value={m}
-            onChange={(e) => { const v = digits(e.target.value, 2); setM(v); emit(v, d, y); if (v.length === 2 || Number(v) > 1) dayRef.current?.focus() }} />
+            onChange={(e) => { const v = digits(e.target.value, 2); setM(v); emit(v, d, y); if (v.length === 2 || Number(v) > 1) (showDay ? dayRef : yearRef).current?.focus() }} />
         </label>
+        {showDay && <>
         <span className="pb-3 text-2xl text-slate-400">/</span>
         <label className="flex-1 text-center text-xs text-slate-500">Day
           <input ref={dayRef} inputMode="numeric" pattern="[0-9]*" aria-label="Expiration day" placeholder="DD" className={box} value={d}
             onChange={(e) => { const v = digits(e.target.value, 2); setD(v); emit(m, v, y); if (v.length === 2 || Number(v) > 3) yearRef.current?.focus() }} />
         </label>
+        </>}
         <span className="pb-3 text-2xl text-slate-400">/</span>
         <label className="flex-[1.4] text-center text-xs text-slate-500">Year
           <input ref={yearRef} inputMode="numeric" pattern="[0-9]*" aria-label="Expiration year" placeholder="YYYY" className={box} value={y}
             onChange={(e) => { const v = digits(e.target.value, 4); setY(v); emit(m, d, v) }} />
         </label>
       </div>
-      <p className="mt-2 text-sm font-semibold">{value ? <>Expires {fmtDate(value)}{!d && <span className="font-normal text-slate-500"> (no day on the label = end of the month)</span>}</> : <span className="font-normal text-slate-500">Type it as on the label. No day on the label? Skip the day box.</span>}</p>
+      <button type="button" className="mt-2 text-sm font-semibold text-red-700 underline dark:text-red-400" onClick={() => { if (showDay) { setD(''); emit(m, '', y) } setShowDay(!showDay); if (!showDay) setTimeout(() => dayRef.current?.focus(), 0) }}>
+        {showDay ? 'The label shows only month / year' : 'The label shows a day too'}
+      </button>
+      <p className="mt-1 text-sm font-semibold">{value ? <>Expires {fmtDate(value)}{!d && <span className="font-normal text-slate-500"> (end of the month)</span>}</> : <span className="font-normal text-slate-500">Type the month and year from the label.</span>}</p>
     </div>
   )
 }
