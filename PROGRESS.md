@@ -382,3 +382,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 
 ## M102 drugs = M102 PDF counts (2026-12-07) ✅
 - Owner: "Yes, use the M102 counts too." M102 drug vials = the on-hand from the M102 inventory, expiration "not entered yet" (filled in when scanned), same as Station 2.
+
+## Faster expiration entry (2026-12-07) ✅
+- Owner: the iPhone date wheel "takes too long to scroll". Now: tap the month (12 big buttons), tap the year (last year → 5 years ahead), tap Add vial — 3 taps.
+- Labels with only month/year → end of that month. A small number box takes the day only when the label shows one. "Same as last vial" still fills the previous date in one tap.
+- Same buttons in Receiving.

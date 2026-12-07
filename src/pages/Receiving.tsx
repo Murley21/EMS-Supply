@@ -287,11 +287,9 @@ function SheetView({ sheet, setSheet, canCatalog, assignUnknown, onAddBulk, onAd
     <Modal open onClose={close} title={`Register units: ${p.name}`} footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" size="lg" disabled={!valid} onClick={() => onAddUnits({ productId: p.id, count: s.count, lot: s.lot.trim(), expiration: s.expiration, serial: s.serial.trim(), manufacturerBarcode: s.mfr })}>Add {s.count} unit{s.count === 1 ? '' : 's'}</Button></>}>
       <div className="space-y-4">
         {s.fromBarcode && <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Filled in from the barcode. Check against the package.</div>}
-        {!s.fromBarcode && <div className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">This barcode has no lot or expiration in it. Type them from the label.</div>}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={`Lot number${p.trackLot ? '' : ' (optional)'}`}><input className={inputCls} value={s.lot} onChange={(e) => setSheet({ ...s, lot: e.target.value.toUpperCase() })} autoCapitalize="characters" /></Field>
-          <Field label={`Expiration${p.trackExpiration ? '' : ' (optional)'}`}><ExpiryInput value={s.expiration} onChange={(expiration) => setSheet({ ...s, expiration })} /></Field>
-        </div>
+        {!s.fromBarcode && <div className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">This barcode has no expiration in it. Tap the month and year from the label.</div>}
+        <div><div className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-300">Expiration on the label{p.trackExpiration ? '' : ' (optional)'}</div><ExpiryInput value={s.expiration} onChange={(expiration) => setSheet({ ...s, expiration })} /></div>
+        <Field label={`Lot number${p.trackLot ? '' : ' (optional)'}`}><input className={inputCls} value={s.lot} onChange={(e) => setSheet({ ...s, lot: e.target.value.toUpperCase() })} autoCapitalize="characters" /></Field>
         {!s.fromBarcode && (s.lot || s.expiration) && <p className="-mt-2 text-xs text-slate-500">Lot and expiration are remembered from the last batch of this product — change them if this batch is different.</p>}
         {s.serial ? <Field label="Serial number"><input className={inputCls} value={s.serial} onChange={(e) => setSheet({ ...s, serial: e.target.value })} /></Field> : (
           <div>

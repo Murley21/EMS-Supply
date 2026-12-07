@@ -6,6 +6,15 @@ import { pathToFileURL } from 'node:url'
 import path from 'node:path'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
+// Expiration pop-up (owner 2026-12-07): tap month, tap year; day box only when the label shows a day
+async function setExp(pg, iso) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dlg = pg.getByRole('dialog').last()
+  await dlg.getByRole('group', { name: 'Month' }).getByRole('button', { name: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1], exact: true }).click()
+  await dlg.getByRole('group', { name: 'Year' }).getByRole('button', { name: String(y), exact: true }).click()
+  if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) await dlg.getByLabel('Day on the label').fill(String(d))
+}
+
 const url = (process.argv[2] ?? pathToFileURL(path.resolve('dist/index.html')).href).split('#')[0]
 const shots = path.resolve('tests/screenshots')
 mkdirSync(shots, { recursive: true })
@@ -41,7 +50,7 @@ async function scanAllVials(pg) {
     if (!c) break
     await btns.nth(i % c).click()
     await pg.waitForTimeout(100)
-    if (await pg.getByRole('button', { name: 'Save vial' }).count()) { await pg.getByRole('button', { name: 'The label shows a day too' }).click(); await pg.getByLabel('Vial expiration date').fill(await pg.locator('[data-was]').getAttribute('data-was')); await pg.getByRole('button', { name: 'Save vial' }).click() }
+    if (await pg.getByRole('button', { name: 'Save vial' }).count()) { await setExp(pg, await pg.locator('[data-was]').getAttribute('data-was')); await pg.getByRole('button', { name: 'Save vial' }).click() }
     const m = await remaining()
     if (m === n) i++
     n = m
@@ -81,15 +90,15 @@ await modal().getByRole('button', { name: 'Add to shipment' }).click()
 
 await page.getByRole('button', { name: 'Add without scanning' }).click()
 await modal().getByRole('button', { name: /Zofran/ }).click()
-await modal().locator('input').nth(0).fill('ZF-TEST-9')
-await modal().locator('input[type=month]').fill('2028-05')
+await modal().getByLabel(/Lot number/).fill('ZF-TEST-9')
+await setExp(page, '2028-05-31')
 await modal().getByRole('button', { name: '5', exact: true }).click()
 await modal().getByRole('button', { name: 'Add 5 units' }).click()
 
 await page.getByRole('button', { name: /More units of Zofran/ }).click()
-const reusedLot = await modal().locator('input').nth(0).inputValue()
-const reusedExp = await modal().locator('input[type=month]').inputValue()
-check('Receiving reuses lot and expiration for the next batch', reusedLot === 'ZF-TEST-9' && reusedExp === '2028-05', `${reusedLot} ${reusedExp}`)
+const reusedLot = await modal().getByLabel(/Lot number/).inputValue()
+const reusedExp = (await modal().locator('[aria-pressed=true]').allTextContents()).join(' ')
+check('Receiving reuses lot and expiration for the next batch', reusedLot === 'ZF-TEST-9' && reusedExp === 'May 2028', `${reusedLot} ${reusedExp}`)
 await modal().getByRole('button', { name: 'Add 1 unit' }).click()
 
 // GS1 DataMatrix for an unknown product code → assign to Zofran → lot/exp/serial auto-filled
@@ -132,7 +141,7 @@ await modal().getByRole('button', { name: 'Add to transfer' }).click()
 for (let i = 0; i < 2; i++) {
   await page.getByRole('button', { name: 'Simulate' }).click()
   await page.getByRole('button', { name: /Vial barcode: Epinephrine/ }).click()
-  if (i === 0) await page.getByLabel('Vial expiration month').fill('2026-11')
+  if (i === 0) await setExp(page, '2026-11-30')
   else await page.getByRole('button', { name: /Same as last vial/ }).click()
   await page.getByRole('button', { name: 'Add vial' }).click()
   await page.waitForTimeout(150)
@@ -320,8 +329,7 @@ await page.getByRole('button', { name: 'Simulate' }).click()
 check('Only plain vial barcodes are simulated', (await page.getByRole('dialog').getByRole('button', { name: /^Vial 2D code/ }).count()) === 0 && (await page.getByRole('dialog').getByRole('button', { name: /^Vial barcode \(no date\)/ }).count()) === 2)
 await page.getByRole('dialog').getByRole('button', { name: /Vial barcode \(no date\): Zofran/ }).click()
 await page.getByLabel('Vial lot').fill('NEW-ZF-TEST')
-await page.getByRole('button', { name: 'The label shows a day too' }).click()
-await page.getByLabel('Vial expiration date').fill('2027-03-15')
+await setExp(page, '2027-03-15')
 await page.getByRole('button', { name: 'Save vial' }).click()
 check('Scanner reopens for the next vial', (await page.getByRole('dialog').getByText('11 of 12 vials left').count()) === 1)
 await page.getByRole('button', { name: 'Done scanning' }).click()
@@ -414,8 +422,7 @@ check('Request with drugs opens the vial scanner right away', (await page.getByR
 for (let i = 0; i < 2; i++) {
   await page.getByRole('button', { name: 'Simulate' }).click()
   await page.getByRole('dialog').getByRole('button', { name: /Vial barcode \(no date\): Epinephrine/ }).click()
-  await page.getByRole('button', { name: 'The label shows a day too' }).click()
-  await page.getByLabel('Vial expiration date').fill(await page.locator('[data-was]').getAttribute('data-was'))
+  await setExp(page, await page.locator('[data-was]').getAttribute('data-was'))
   await page.getByRole('button', { name: 'Save vial' }).click()
 }
 await page.getByRole('heading', { name: 'Daily Checkoffs' }).waitFor()
