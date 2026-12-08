@@ -146,6 +146,11 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Browser tests load the app over a local http server (`tests/serve.mjs`), NOT file:// (file pages lost localStorage saves on reload → flaky tests).
   AUTOMATED TESTS run on the old 5-supply set: `domain/fixture.ts` (unit tests import it; browser tests set localStorage
   `ems-inventory:fixture`=1). `tests/reallists.e2e.mjs` checks the real lists. Old saved data without `REAL_SUPPLY_LISTS` is replaced.
+- PARKED IDEAS — owner 2026-12-08: "side table this idea for now. Just ask me about it periodically" → bring it up now and then (e.g. after a
+  feature is done, or when talking about the city database): AI PHOTO DATES on the drug audit — point the LIVE camera at a row of boxes of one drug,
+  "Read dates", AI reads every expiration date, fills #1, #2…, adds extras of that drug only; dates highlighted until checked, never saves by itself.
+  Needs (owner's OK + his accounts): Anthropic API account with a monthly spending limit (~1–2¢/photo), a small key-holding server (e.g. Cloudflare
+  free tier, later the city's server), only signed-in users. NOT the Claude-artifact `sample` route — owner wants live camera, which the artifact blocks.
 - Fictional demo data only. Never store patient-identifying information.
 - Never commit secrets (.env is git-ignored). Never claim regulatory compliance.
 

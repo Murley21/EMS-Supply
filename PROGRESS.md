@@ -452,3 +452,7 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Typing a date moves straight to the next one of the same drug (no Edit / Done taps).
 - Year is 2 digits (YY).
 - Going back to a typed date (Edit, or tapping its boxes) clears it — no backspacing.
+
+## Parked: AI reads expiration dates from the live camera (2026-12-08)
+- Owner's idea: point the live camera at all the boxes of one drug, the AI reads every date and fills them in (extras of that drug added).
+- Parked by the owner ("side table this idea for now — ask me about it periodically"). Needs his OK on cost (~1–2¢ per photo, with a monthly spending limit), an Anthropic API account and a small key-holding server (or the city's server later).
