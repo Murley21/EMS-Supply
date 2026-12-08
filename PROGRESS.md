@@ -459,4 +459,4 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 
 ## Sign in on a unit (2026-12-08) ✅
 - Owner: Firefighter / Paramedics "log into a unit during the log in screen… on M102 they can't be doing inventory transfers to M101. Same with Daily Check Offs. Allow Expiration audits but give a pop up… Continue/Cancel".
-- After name + PIN, medics tap their MICU (or "Not on a MICU today"). Checkoffs and supply transfers to other MICUs are blocked; auditing another unit asks first. "Unit: M102 · change" in the menu. FTO / supply managers / admins aren't limited.
+- After name + PIN, medics tap their MICU (or "Not on a MICU today"). Checkoffs and supply transfers to other MICUs are blocked; auditing another unit asks first. The menu shows "Unit: M102"; to change units, sign out and back in (owner removed the change link). FTO / supply managers / admins aren't limited.

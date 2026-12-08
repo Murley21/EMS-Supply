@@ -20,7 +20,7 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   (fictional people, demo PINs shown on the sign-in screen: `pages/Login.tsx`, `domain/pin.ts` DEMO_PINS — Alex Admin 1111, Pat Supervisor/FTO 2222,
   Riley Medic 3333, Morgan Medic 4444, Drew Medic 5555), real accounts later;
   UNIT SIGN-IN (owner 2026-12-08): Firefighter / Paramedics (fill_unit roles, `unitBound` in ops.ts) pick "Which unit are you on today?" right
-  after signing in (`pages/UnitPicker.tsx`, App gate while `assignedUnit` is undefined; "Not on a MICU today" = null; "Unit: X · change" in the sidebar user box);
+  after signing in (`pages/UnitPicker.tsx`, App gate while `assignedUnit` is undefined; "Not on a MICU today" = null; "Unit: X" shown in the sidebar user box — NO change link (owner 2026-12-08 "Remove it": the unit changes only by signing in again);
   stored in `s.unitAssignments` (`setUnitAssignment`, audit 'session.unit'; the training reset clears it, so every sign-in asks). Checkoffs and
   transfers/holds/Mark filled TO a MICU only for that unit (`onAssignedUnit` in `canTransferFrom`, `canCloseRequest`, `completeCheckoff`, `transfer`
   with `notYourUnitMsg`); other cards show "You're signed in on X — checkoff only for your unit"; drug audit of another unit → pop-up "You are

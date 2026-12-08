@@ -22,7 +22,7 @@ import UnitsPage from './pages/Units'
 import { Badge, Chevrons, Wordmark } from './ui/Brand'
 import LoginScreen from './pages/Login'
 import NarcoticsPage from './pages/Narcotics'
-import { ChangeUnitModal, UnitPickerScreen } from './pages/UnitPicker'
+import { UnitPickerScreen } from './pages/UnitPicker'
 import { assignedUnit, unitBound } from './domain/ops'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean; sub?: boolean }[] = [
@@ -97,7 +97,6 @@ export default function App() {
   const [dark, setDark] = useTheme()
   const [menu, setMenu] = useState(false)
   const [lookup, setLookup] = useState(false)
-  const [unitAsk, setUnitAsk] = useState(false)
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
@@ -128,7 +127,7 @@ export default function App() {
       <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-400"><Icon name="user" className="size-3.5" /> Signed in as</span>
       <div className="mt-0.5 flex items-center justify-between gap-2">
         <span className="min-w-0"><span className="block truncate font-semibold text-white">{me.name}</span><span className="block text-xs text-slate-400">{ROLE_LABELS[me.role]}</span>
-          {unitBound(db, me.id) && <button onClick={() => { setMenu(false); setUnitAsk(true) }} className="mt-0.5 block text-left text-xs font-semibold text-amber-300 underline" aria-label="Change unit">Unit: {db.locations.find((l) => l.id === assignedUnit(db, me.id))?.name ?? 'none today'} · change</button>}</span>
+          {unitBound(db, me.id) && <span className="mt-0.5 block text-xs font-semibold text-amber-300">Unit: {db.locations.find((l) => l.id === assignedUnit(db, me.id))?.name ?? 'none today'}</span>}</span>
         <button onClick={() => { setMenu(false); api.signOut() }} className="rounded-lg px-2 py-1 text-sm font-semibold text-red-400 hover:bg-white/10">Sign out</button>
       </div>
     </div>
@@ -140,7 +139,6 @@ export default function App() {
   return (
     <div className="min-h-dvh lg:pl-64">
       <Toaster />
-      {unitAsk && <ChangeUnitModal onClose={() => setUnitAsk(false)} />}
       {/* Sidebar (desktop) */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-1 bg-[#14161b] p-3 text-slate-200 lg:flex">
         <Brand dept={db.department.name} onDark />

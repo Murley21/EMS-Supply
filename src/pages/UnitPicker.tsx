@@ -1,16 +1,16 @@
 import { api, useDb, useMe } from '../api/store'
 import { activeLocations } from '../domain/queries'
-import { Button, Icon, Modal } from '../ui/kit'
+import { Button, Icon } from '../ui/kit'
 import { Badge, Chevrons, NightScene } from '../ui/Brand'
 
 /**
  * OWNER 2026-12-08: Firefighter / Paramedics "log into a unit during the log in screen". Which MICU are you on today?
  * Checkoffs and supplies sent to a MICU are limited to that unit (ops.ts `onAssignedUnit`); drug audits of another unit ask first.
  */
-function UnitButtons({ onDone }: { onDone?: () => void }) {
+function UnitButtons() {
   const db = useDb()
   const units = activeLocations(db).filter((l) => l.kind === 'ambulance')
-  const pick = (id: string | null) => { const err = api.setMyUnit(id); if (!err) onDone?.() }
+  const pick = (id: string | null) => { api.setMyUnit(id) }
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
@@ -42,14 +42,5 @@ export function UnitPickerScreen() {
         </div>
       </div>
     </div>
-  )
-}
-
-/** "Change unit" from the menu. */
-export function ChangeUnitModal({ onClose }: { onClose: () => void }) {
-  return (
-    <Modal center open onClose={onClose} title="Which unit are you on?" footer={<Button onClick={onClose}>Cancel</Button>}>
-      <UnitButtons onDone={onClose} />
-    </Modal>
   )
 }
