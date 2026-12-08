@@ -54,6 +54,7 @@ describe('saved records', () => {
     expect(r.tables[0].rows).toHaveLength(1)
     expect(r.tables.find((t) => t.title === 'Every medication checked')!.rows).toHaveLength(vials.length)
     expect(r.facts).toContainEqual(['Time taken', '20 min'])
+    expect(r.facts).toContainEqual(['Expired (replace now)', '1'])
   })
 
   it('counts fixed during a transfer show on that transfer', () => {

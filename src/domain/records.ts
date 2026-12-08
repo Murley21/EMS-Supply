@@ -77,11 +77,13 @@ export function drugAuditRecord(s: DbState, a: DrugAuditRecord, today = todayLoc
   if (a.itemIds) tables.push({ title: 'Every medication checked', columns: ['Drug', 'Expiration', ''], rows: items.map((i) => ({ cells: [productName(s, i.productId), fmtDate(i.expiration), label(i.expiration)], ...(tone(i.expiration) ? { tone: tone(i.expiration) } : {}) })) })
   if (a.itemIds && missed.size) tables.push({ title: 'Not checked on this audit', columns: ['Drug', 'How many'], rows: [...missed].sort((x, y) => productName(s, x[0]).localeCompare(productName(s, y[0]))).map(([pid, n]) => ({ cells: [productName(s, pid), String(n)], tone: 'warn' })) })
   const took = duration(a.startedAt, a.at)
+  const nBad = a.itemIds ? items.filter((i) => tone(i.expiration) === 'bad').length : a.expired
+  const nSoon = items.filter((i) => tone(i.expiration) === 'warn').length
   return {
     ...base(s, 'drug_audit', a.id, a.at, a.employeeId, [a.locationId]),
     title: `${unit} expiration audit`,
-    summary: `${a.checked} of ${a.vials} meds checked · ${a.expired ? `${a.expired} expired / expiring` : 'none expired'}${a.added ? ` · ${a.added} extra found` : ''}`,
-    facts: [['Unit', unit], ['Done by', nameOf(s, a.employeeId)], ...(took ? [['Time taken', took] as [string, string]] : []), ['Meds checked', `${a.checked} of ${a.vials}${a.setAll ? ` (${a.setAll} with "Set all")` : ''}`], ['Expired / expiring', String(a.expired)], ...(a.added ? [['Extra meds found and added', String(a.added)] as [string, string]] : [])],
+    summary: `${a.checked} of ${a.vials} meds checked · ${nBad ? `${nBad} expired` : 'none expired'}${nSoon ? ` · ${nSoon} expire within a month` : ''}${a.added ? ` · ${a.added} extra found` : ''}`,
+    facts: [['Unit', unit], ['Done by', nameOf(s, a.employeeId)], ...(took ? [['Time taken', took] as [string, string]] : []), ['Meds checked', `${a.checked} of ${a.vials}${a.setAll ? ` (${a.setAll} with "Set all")` : ''}`], ['Expired (replace now)', String(nBad)], ['Expire within a month', String(nSoon)], ...(a.added ? [['Extra meds found and added', String(a.added)] as [string, string]] : [])],
     tables,
   }
 }
