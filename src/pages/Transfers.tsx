@@ -94,7 +94,10 @@ export default function TransfersPage() {
   const [sheet, setSheet] = useState<{ productId: ID; qty: number; editing: boolean } | null>(null)
   const [pickOpen, setPickOpenRaw] = useState(false)
   const [pickQ, setPickQ] = useState('') // search in the supply picker (owner 2026-12-06)
-  const setPickOpen = (v: boolean) => { setPickOpenRaw(v); if (v) setPickQ('') }
+  // OWNER 2026-12-08: "it needs to stay on the screen with the search bar to continue selecting multiple supplies and then have a
+  // button to add them all" — the picker keeps a list of picks (supply → how many) and adds them all at once
+  const [picks, setPicks] = useState<Record<ID, number>>({})
+  const setPickOpen = (v: boolean) => { setPickOpenRaw(v); if (v) { setPickQ(''); setPicks({}) } }
   const [medSheet, setMedSheet] = useState<{ productId: ID; lotKey: string; qty: number; ambiguous: boolean } | null>(null)
   const [review, setReview] = useState(false)
   const [verifying, setVerifying] = useState(() => auto && !!fromRequest?.itemIds.length)
@@ -377,30 +380,71 @@ export default function TransfersPage() {
 
       <Scanner open={scanOpen} onClose={() => setScanOpen(false)} keepOpen title={`Scan at ${fromLoc?.name}`} samples={simSamples(db, from!)} onScan={onScan} />
 
-      <Modal open={pickOpen} onClose={() => setPickOpen(false)} title={`Supplies at ${fromLoc?.name}`}>
-        {productsHere.length === 0 ? <p className="text-slate-500">Nothing on hand here.</p> : (
-          <div className="space-y-2">
-            <div className="sticky -top-4 z-10 -mx-5 -mt-4 bg-white px-5 pt-4 pb-2 dark:bg-slate-900">
-              <input type="search" aria-label="Search supplies" placeholder="Search supplies…" className={inputCls} value={pickQ} onChange={(e) => setPickQ(e.target.value)} />
-            </div>
-            {productsHere.filter((p) => p.name.toLowerCase().includes(pickQ.trim().toLowerCase())).length === 0 && <p className="py-4 text-center text-slate-500">No supply matches “{pickQ}”.</p>}
-            {productsHere.filter((p) => p.name.toLowerCase().includes(pickQ.trim().toLowerCase())).map((p) => (
-              <Button key={p.id} className="w-full justify-between" onClick={() => {
-                setPickOpen(false)
-                const openIt = () => openProduct(p.id)
-                const left = availableAt(db, from!, p.id, fromRequest?.r.id) - (p.tracking === 'bulk' ? 0 : itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === p.id).length)
-                if (left <= 0 && !(p.id in bulk)) return setFix({ productId: p.id, then: openIt })
-                if (p.tracking === 'bulk') return setSheet({ productId: p.id, qty: bulk[p.id] ?? 1, editing: p.id in bulk })
-                const g = lotsAt(db, from!, p.id, [...itemIds, ...heldItemIds(db, fromRequest?.r.id)])
-                if (!g.length) return toast(`All ${p.name} here is already on this transfer.`, 'warn')
-                setMedSheet({ productId: p.id, lotKey: g[0].key, qty: 1, ambiguous: g.length > 1 })
-              }}>
-                {p.name} <span className={`num font-normal ${availableAt(db, from!, p.id, fromRequest?.r.id) > 0 ? 'text-slate-500' : 'text-amber-700 dark:text-amber-400'}`}>{availableAt(db, from!, p.id, fromRequest?.r.id)} available</span>
-              </Button>
-            ))}
-          </div>
-        )}
-      </Modal>
+      {pickOpen && (() => {
+        const onTransfer = (pid: ID) => (bulk[pid] ?? 0) + itemIds.filter((i) => db.items.find((x) => x.id === i)?.productId === pid).length
+        const canAdd = (pid: ID) => Math.max(0, availableAt(db, from!, pid, fromRequest?.r.id) - onTransfer(pid))
+        const shown = productsHere.filter((p) => p.name.toLowerCase().includes(pickQ.trim().toLowerCase()))
+        const chosen = Object.entries(picks).filter(([, n]) => n > 0)
+        const total = chosen.reduce((a, [, n]) => a + n, 0)
+        const setPick = (pid: ID, n: number) => setPicks((x) => { const y = { ...x }; if (n > 0) y[pid] = Math.min(n, canAdd(pid)); else delete y[pid]; return y })
+        const addAll = () => {
+          const held = heldItemIds(db, fromRequest?.r.id)
+          const vials: ID[] = []
+          const nb = { ...bulk }
+          for (const [pid, n] of chosen) {
+            const p = productById(db, pid)
+            if (!p) continue
+            if (p.tracking === 'bulk') nb[pid] = (nb[pid] ?? 0) + n
+            else vials.push(...itemsAt(db, from!, pid).filter((i) => !itemIds.includes(i.id) && !held.has(i.id)).slice(0, n).map((i) => i.id)) // earliest first; each is scanned before review
+          }
+          setBulk(nb)
+          if (vials.length) setItemIds((x) => [...x, ...vials])
+          setPickOpenRaw(false)
+          toast(`Added ${chosen.length} suppl${chosen.length === 1 ? 'y' : 'ies'} (${total} item${total === 1 ? '' : 's'}) to the transfer`)
+        }
+        return (
+          <Modal open stay onClose={() => setPickOpen(false)} title={`Supplies at ${fromLoc?.name}`}
+            footer={<><Button onClick={() => setPickOpen(false)}>Cancel</Button><Button variant="primary" size="lg" disabled={!chosen.length} onClick={addAll}>{chosen.length ? `Add ${chosen.length} suppl${chosen.length === 1 ? 'y' : 'ies'} (${total})` : 'Pick supplies'}</Button></>}>
+            {productsHere.length === 0 ? <p className="text-slate-500">Nothing on hand here.</p> : (
+              <div className="space-y-2">
+                <div className="sticky -top-4 z-10 -mx-5 -mt-4 bg-white px-5 pt-4 pb-2 dark:bg-slate-900">
+                  <input type="search" aria-label="Search supplies" placeholder="Search supplies…" className={inputCls} value={pickQ} onChange={(e) => setPickQ(e.target.value)} />
+                  <p className="mt-1 text-xs text-slate-500">Tap each supply you need, set how many, then press Add at the bottom.</p>
+                </div>
+                {shown.length === 0 && <p className="py-4 text-center text-slate-500">No supply matches “{pickQ}”.</p>}
+                {shown.map((p) => {
+                  const avail = availableAt(db, from!, p.id, fromRequest?.r.id)
+                  const already = onTransfer(p.id)
+                  const room = canAdd(p.id)
+                  const n = picks[p.id] ?? 0
+                  const tap = () => {
+                    if (n) return
+                    if (room <= 0) return setFix({ productId: p.id, then: () => setPicks((x) => ({ ...x, [p.id]: 1 })) }) // on the shelf but the app shows none
+                    setPick(p.id, 1)
+                  }
+                  return (
+                    <div key={p.id} className={`rounded-xl ring-1 ${n ? 'bg-emerald-50 ring-2 ring-emerald-600 dark:bg-emerald-950/40' : 'bg-white ring-slate-300 dark:bg-slate-800 dark:ring-slate-600'}`}>
+                      <button onClick={tap} aria-pressed={!!n} className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left font-semibold">
+                        <span className="flex items-center gap-2">{n ? <Icon name="check" className="size-5 text-emerald-700" /> : null}{p.name}</span>
+                        <span className={`num shrink-0 text-sm font-normal ${avail > 0 ? 'text-slate-500' : 'text-amber-700 dark:text-amber-400'}`}>{avail} available{already ? ` · ${already} on transfer` : ''}</span>
+                      </button>
+                      {n > 0 && (
+                        <div className="flex items-center gap-2 px-3 pb-2.5">
+                          <button aria-label={`Fewer ${p.name}`} onClick={() => setPick(p.id, n - 1)} className="grid size-11 place-items-center rounded-xl bg-white ring-1 ring-slate-300 dark:bg-slate-900 dark:ring-slate-600"><Icon name={n === 1 ? 'x' : 'minus'} /></button>
+                          <input aria-label={`${p.name} quantity`} inputMode="numeric" className="h-11 w-16 rounded-xl bg-white text-center text-xl font-bold ring-1 ring-slate-300 dark:bg-slate-900 dark:ring-slate-600" value={String(n)} onChange={(e) => setPick(p.id, Number(e.target.value.replace(/\D/g, '')) || 1)} />
+                          <button aria-label={`More ${p.name}`} disabled={n >= room} onClick={() => setPick(p.id, n + 1)} className="grid size-11 place-items-center rounded-xl bg-white ring-1 ring-slate-300 disabled:opacity-40 dark:bg-slate-900 dark:ring-slate-600"><Icon name="plus" /></button>
+                          <span className="text-sm text-slate-500">of {room}</span>
+                          {n >= room && <button className="ml-auto text-sm font-semibold text-red-700 underline dark:text-red-400" onClick={() => setFix({ productId: p.id, then: () => {} })}>More on the shelf?</button>}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Modal>
+        )
+      })()}
 
       {sheet && (() => {
         const p = productById(db, sheet.productId)!

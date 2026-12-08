@@ -118,3 +118,7 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 1. As Riley Medic (M102): do a checkoff and a transfer Station 2 → M102. Administration has no Records button.
 2. Sign in as Alex Admin: Administration → Records → the three tabs show the checkoff and the transfer. Open one: Print / Save as PDF and Copy for Excel work.
 3. As Alex Admin, transfer something Main Closet → Station 2. Sign in as Pat Supervisor (FTO): red "1" on Administration, "1 NEW" on Records, banner "Station 2 supply room restocked". Open it → the badge goes away.
+
+### Transfers: pick many supplies at once
+1. Transfer Station 2 → M102 → Add supplies. Search "iv", tap two catheters, press + on one. Search "syringe", tap one.
+2. The list never closes; the bottom button says "Add 3 supplies (N)". Press it: all three are on the transfer list.

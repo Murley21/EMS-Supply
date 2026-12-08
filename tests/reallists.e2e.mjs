@@ -259,6 +259,21 @@ await page.getByRole('dialog').evaluate((d) => { d.querySelector('.overflow-y-au
 const box = await page.getByLabel('Search supplies').boundingBox()
 const head = await page.getByRole('dialog').locator('h2').boundingBox()
 check('Search box floats at the top after scrolling', box.y > head.y && box.y < head.y + 120, `${box.y} vs ${head.y}`)
+// OWNER 2026-12-08: pick several supplies without leaving the list, then add them all with one button
+const dlgP = page.getByRole('dialog')
+await page.getByLabel('Search supplies').fill('syringe')
+const syr = (await dlgP.locator('button[aria-pressed]', { hasText: 'available' }).allTextContents()).map((t) => t.replace(/\d+ available.*$/, '').trim())
+await dlgP.locator('button[aria-pressed]').nth(0).click()
+await dlgP.locator('button[aria-pressed]').nth(1).click()
+await dlgP.getByRole('button', { name: `More ${syr[1]}` }).click()
+await page.getByLabel('Search supplies').fill('backboard')
+await dlgP.locator('button[aria-pressed]').first().click()
+check('Picking supplies keeps the list open; search again and keep picking; one button shows the total', (await dlgP.getByRole('button', { name: 'Add 3 supplies (4)' }).count()) === 1 && (await page.getByLabel('Search supplies').count()) === 1, syr.join(' | '))
+await page.screenshot({ path: `${shots}/61-multi-pick.png` })
+await dlgP.getByRole('button', { name: 'Add 3 supplies (4)' }).click()
+await page.waitForTimeout(200)
+check('Add puts all of them on the transfer at once', (await page.getByRole('dialog').count()) === 0 && (await page.getByText('4 units · 3 products').count()) === 1, await page.locator('main').innerText().catch(() => ''))
+await page.getByRole('button', { name: 'Add supplies' }).click()
 
 // Owner 2026-12-06: no practice vials. Real vials come in through Receiving (expiration as month / year like the label);
 // in a transfer each scanned drug barcode pops up "Expiration on the label" (a 2D code with a date adds the vial straight away)
@@ -364,8 +379,8 @@ if (zero) {
   await page.getByRole('dialog').locator('button', { hasText: zp.name }).first().click()
   await page.getByRole('dialog').last().getByLabel('How many are really on the shelf').fill('3')
   await page.getByRole('dialog').last().getByRole('button', { name: 'Fix the count' }).click()
-  await page.getByRole('dialog').last().getByText('Quantity to transfer').waitFor()
-  check('A supply at 0 is still in "Add supplies"; fixing its count opens "how many to transfer"', (await db()).stock.find((x) => x.locationId === 'loc-st2' && x.productId === zp.id).qty === 3, zp.name)
+  await page.getByRole('dialog').last().getByLabel(`${zp.name} quantity`).waitFor()
+  check('A supply at 0 is still in "Add supplies"; fixing its count picks it in the list (how many)', (await db()).stock.find((x) => x.locationId === 'loc-st2' && x.productId === zp.id).qty === 3, zp.name)
 } else check('A supply at 0 exists at Station 2 to test', false)
 await page.goto(url + '#dashboard')
 

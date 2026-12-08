@@ -468,3 +468,7 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Unit check: every line, problems, what was requested, time taken. Audit: every med's date, expired / expiring, ones not checked, time taken. Transfer: what moved (with dates) and any count fixed during it.
 - Station supply room restocked from Main → red badge on Administration + "NEW" on Records until opened (for the "bean counter"; the person who did it doesn't get it).
 - Not yet: narcotics records (owner: "eventually"); automatic e-mails and real phone notifications (need the shared online database and a sending service — owner's OK first).
+
+## Transfers: pick many supplies at once (2026-12-08) ✅
+- Owner: "it needs to stay on the screen with the search bar to continue selecting multiple supplies and then have a button to add them all."
+- Add supplies → tap each supply (it turns green, set how many with − / +), search again, keep tapping; the list stays open. "Add 3 supplies (7)" at the bottom adds them all.

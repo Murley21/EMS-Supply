@@ -135,8 +135,9 @@ await page.locator('main button', { hasText: 'M101' }).nth(1).click()
 await page.getByRole('button', { name: /Continue/ }).click()
 await page.getByRole('button', { name: 'Add supplies' }).click()
 await modal().getByRole('button', { name: /16g IV catheter/ }).click()
-await modal().getByRole('button', { name: '5', exact: true }).click()
-await modal().getByRole('button', { name: 'Add to transfer' }).click()
+await modal().getByLabel('16g IV catheter quantity').fill('5')
+await modal().getByRole('button', { name: /^Add 1 supply \(5\)/ }).click()
+await page.getByRole('button', { name: 'Scan drugs' }).click()
 // two Epi vials, scanned one by one; the label says Nov 2026 (expired) → typed in the pop-up
 for (let i = 0; i < 2; i++) {
   await page.getByRole('button', { name: 'Simulate' }).click()

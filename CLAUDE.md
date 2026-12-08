@@ -34,7 +34,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   par on medic units is allowed and must never be blocked or flagged as a problem; on a
   checkoff, "All present" = par and a negative count means "request extra" (par − count); checkoff lines start unchecked; a "Set all to All present" button fills every line in one tap (`allPresent` in pages/Checkoffs.tsx) — medic then changes only what is short;
   NO scanning on checkoffs; on transfers most supplies are picked from a list
-  ("Add supplies", with a search box pinned on top), only drugs are scanned ("Scan drugs"); MICU par comes from the real M102 list; stock.min = "Reorder", stock.max = "Par" in the UI;
+  ("Add supplies", with a search box pinned on top; MULTI-PICK (owner 2026-12-08 "it needs to stay on the screen with the search bar to continue
+  selecting multiple supplies and then have a button to add them all"): tap a supply = picked (green, qty 1, − / + / typed, max = available − already
+  on the transfer), the list stays open, search again and keep picking, footer "Add N supplies (total)" adds all at once (`picks` in Transfers.tsx;
+  drugs picked here = earliest-expiring vials, still scanned before review); a supply at 0 → Fix count pop-up, then it's picked), only drugs are scanned ("Scan drugs"); MICU par comes from the real M102 list; stock.min = "Reorder", stock.max = "Par" in the UI;
   station closets have NO reorder (par only; demo supplies 20, drugs 6); scheduled restock
   (station → Main every X days, optional count reminder every Y days, one-for-all checkbox) lives in
   `domain/schedule.ts` + `pages/RestockSchedule.tsx` — runs while the app is open in the prototype;
