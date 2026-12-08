@@ -235,6 +235,10 @@ export interface DbState {
   /** Monthly drug expiration audit for MICUs (see domain/drugAudit.ts). */
   drugAuditSettings?: import('./drugAudit').DrugAuditSettings
   drugAudits?: import('./drugAudit').DrugAuditRecord[]
+  /** OWNER 2026-12-08: the MICU each Firefighter / Paramedic signed in on (null = no unit today). Missing = not chosen yet. */
+  unitAssignments?: Record<ID, ID | null>
+  /** TEST DATA ONLY (fixture): no unit sign-in. */
+  noUnitSignIn?: boolean
   /** Narcotics module — DEMO / TESTING ONLY (see domain/narcotics.ts). */
   narcotics?: NarcState
   /** One-time data updates already applied to this saved data (see store.ts upgrade()). */

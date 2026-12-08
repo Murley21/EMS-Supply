@@ -124,6 +124,7 @@ export function createFixtureSeed(today = todayLocal()): DbState {
     checkoffs: [],
     replenishments: [],
     migrations: ['demo-micu-par-5', 'demo-micu-drug-par-2', 'no-archive', 'demo-station-par', 'station-no-reorder', REAL_SUPPLY_LISTS, FIXTURE],
+    noUnitSignIn: true, // the old automated tests predate signing in on a unit (owner 2026-12-08); tests/reallists.e2e.mjs checks it
     audit: [{ id: 'aud-seed', at: now, employeeId: 'emp-admin', action: 'data.seed', detail: 'Fictional demonstration data loaded' }],
   }))
 }

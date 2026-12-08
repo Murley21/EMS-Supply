@@ -238,6 +238,7 @@ export const api = {
   setEmployeeRole: (id: ID, role: Employee['role']) => run((s) => ops.setEmployeeRole(s, userId, id, role)),
   resetDemoData: () => run((s) => ops.resetDemoData(s, userId)),
   receive: (inp: Omit<ops.ReceiveInput, 'employeeId'>) => run((s) => ops.receive(s, { ...inp, employeeId: userId })),
+  setMyUnit: (unitId: ID | null) => run((s) => ops.setUnitAssignment(s, userId, unitId)),
   completeCheckoff: (inp: Omit<ops.CheckoffInput, 'employeeId'>) => run((s) => ops.completeCheckoff(s, { ...inp, employeeId: userId })),
   pullExpired: (locationId: ID, itemIds?: ID[]) => run((s) => ops.pullExpired(s, { requestId: newId(), employeeId: userId, locationId, itemIds })),
   holdForPickup: (inp: Omit<Parameters<typeof ops.holdForPickup>[1], 'employeeId'>) => run((s) => ops.holdForPickup(s, { ...inp, employeeId: userId })),

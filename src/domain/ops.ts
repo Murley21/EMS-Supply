@@ -19,11 +19,47 @@ export class OpError extends Error {}
  * Can this employee transfer out of this location (optionally: to this destination)?
  * Firefighter / Paramedics may only move supplies from a station closet to a MICU.
  */
+/**
+ * OWNER 2026-12-08: "have [Firefighter / Paramedics] log into a unit during the log in screen. If someone logs in and says
+ * they are on M102 they can't be doing inventory transfers to M101. Same with Daily Check Offs." Only roles that fill units
+ * (no general transfer right) are bound to a unit; supervisors / supply managers / admins are not.
+ */
+export function unitBound(s: DbState, employeeId: ID): boolean {
+  const e = s.employees.find((x) => x.id === employeeId)
+  return !s.noUnitSignIn && !!e && !can(e.role, 'inventory.transfer') && can(e.role, 'inventory.fill_unit')
+}
+/** The MICU this person signed in on: an id, null (no unit today), or undefined (not chosen yet). */
+export function assignedUnit(s: DbState, employeeId: ID): ID | null | undefined {
+  return s.unitAssignments?.[employeeId]
+}
+/** May this person work on this MICU (checkoff, supplies sent to it)? Always yes for people not bound to a unit. */
+export function onAssignedUnit(s: DbState, employeeId: ID, locationId: ID): boolean {
+  return !unitBound(s, employeeId) || assignedUnit(s, employeeId) === locationId
+}
+export function notYourUnitMsg(s: DbState, employeeId: ID, loc: Location): string {
+  const a = assignedUnit(s, employeeId)
+  const name = a ? s.locations.find((l) => l.id === a)?.name : null
+  return name ? `You're signed in on ${name}, not ${loc.name}. Sign in on ${loc.name} to work on it.` : `You're not signed in on a unit today, so you can't work on ${loc.name}. Sign in on ${loc.name} to work on it.`
+}
+
+/** Sign-in: which MICU (or none) a Firefighter / Paramedic is on today. */
+export function setUnitAssignment(prev: DbState, employeeId: ID, unitId: ID | null): DbState {
+  const s = structuredClone(prev)
+  const e = actor(s, employeeId)
+  if (unitId !== null) {
+    const l = s.locations.find((x) => x.id === unitId && !x.archived)
+    if (!l || l.kind !== 'ambulance') throw new OpError('Pick a MICU.')
+  }
+  s.unitAssignments = { ...(s.unitAssignments ?? {}), [employeeId]: unitId }
+  audit(s, employeeId, 'session.unit', `${e.name} signed in on ${unitId ? s.locations.find((l) => l.id === unitId)!.name : 'no unit'}`)
+  return s
+}
+
 export function canTransferFrom(s: DbState, employeeId: ID, loc: Location, to?: Location): boolean {
   const e = s.employees.find((x) => x.id === employeeId)
   if (!e) return false
   if (can(e.role, 'inventory.transfer')) return !loc.restricted || can(e.role, 'inventory.transfer_restricted')
-  return can(e.role, 'inventory.fill_unit') && loc.kind === 'closet' && !loc.restricted && (!to || to.kind === 'ambulance')
+  return can(e.role, 'inventory.fill_unit') && loc.kind === 'closet' && !loc.restricted && (!to || (to.kind === 'ambulance' && onAssignedUnit(s, employeeId, to.id)))
 }
 
 /** Can this employee mark this request filled / cancel it? */
@@ -31,7 +67,7 @@ export function canCloseRequest(s: DbState, employeeId: ID, r: { locationId: ID 
   const e = s.employees.find((x) => x.id === employeeId)
   if (!e) return false
   if (can(e.role, 'replenishment.manage')) return true
-  return status === 'filled' && can(e.role, 'inventory.fill_unit') && s.locations.find((l) => l.id === r.locationId)?.kind === 'ambulance'
+  return status === 'filled' && can(e.role, 'inventory.fill_unit') && s.locations.find((l) => l.id === r.locationId)?.kind === 'ambulance' && onAssignedUnit(s, employeeId, r.locationId)
 }
 
 function actor(s: DbState, employeeId: ID, perm?: Permission): Employee {
@@ -96,6 +132,7 @@ export function transfer(prev: DbState, inp: TransferInput): DbState {
   if (!canTransferFrom(s, inp.employeeId, from, to)) {
     const e = s.employees.find((x) => x.id === inp.employeeId)!
     if (!can(e.role, 'inventory.transfer') && !can(e.role, 'inventory.fill_unit')) throw new OpError('You do not have permission to do that.')
+    if (to.kind === 'ambulance' && !onAssignedUnit(s, inp.employeeId, to.id)) throw new OpError(notYourUnitMsg(s, inp.employeeId, to))
     throw new OpError(can(e.role, 'inventory.transfer') ? `Only supply managers and administrators can transfer out of ${from.name}.` : 'Firefighter / Paramedics can only transfer from a station closet to a MICU.')
   }
   if (from.id === to.id) throw new OpError('Origin and destination must be different.')
@@ -703,6 +740,7 @@ export function completeCheckoff(prev: DbState, inp: CheckoffInput): DbState {
   actor(s, inp.employeeId, 'checkoff.perform')
   if (s.checkoffs.some((c) => c.id === inp.id)) throw new OpError('This checkoff was already submitted.')
   const loc = activeLoc(s, inp.locationId)
+  if (loc.kind === 'ambulance' && !onAssignedUnit(s, inp.employeeId, loc.id)) throw new OpError(notYourUnitMsg(s, inp.employeeId, loc))
   if (!inp.signature.trim()) throw new OpError('Sign the checkoff by typing your full name.')
   for (const l of inp.lines) {
     if (!s.products.some((p) => p.id === l.productId)) throw new OpError('Unknown product on checklist.')

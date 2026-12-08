@@ -19,6 +19,12 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   restricted stockroom (only supply managers/admins transfer out); login = pick your NAME + 4-digit PIN
   (fictional people, demo PINs shown on the sign-in screen: `pages/Login.tsx`, `domain/pin.ts` DEMO_PINS — Alex Admin 1111, Pat Supervisor/FTO 2222,
   Riley Medic 3333, Morgan Medic 4444, Drew Medic 5555), real accounts later;
+  UNIT SIGN-IN (owner 2026-12-08): Firefighter / Paramedics (fill_unit roles, `unitBound` in ops.ts) pick "Which unit are you on today?" right
+  after signing in (`pages/UnitPicker.tsx`, App gate while `assignedUnit` is undefined; "Not on a MICU today" = null; "Unit: X · change" in the sidebar user box);
+  stored in `s.unitAssignments` (`setUnitAssignment`, audit 'session.unit'; the training reset clears it, so every sign-in asks). Checkoffs and
+  transfers/holds/Mark filled TO a MICU only for that unit (`onAssignedUnit` in `canTransferFrom`, `canCloseRequest`, `completeCheckoff`, `transfer`
+  with `notYourUnitMsg`); other cards show "You're signed in on X — checkoff only for your unit"; drug audit of another unit → pop-up "You are
+  auditing M101, a unit you are not assigned to" Continue / Cancel. Supervisors / supply managers / admins are not bound. Test fixture sets `noUnitSignIn`.
   Firefighter / Paramedics request through daily checkoffs and may transfer ONLY station closet → MICU
   to fill those requests (`inventory.fill_unit`, `canTransferFrom(s, emp, from, to)`; they can Mark filled a MICU
   request after its transfer, never Cancel, never touch station→Main restocks); medics don't even SEE closet↔closet requests/transfers

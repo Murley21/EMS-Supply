@@ -36,6 +36,7 @@ await page.goto(url)
 await page.getByLabel('Your name').selectOption({ label: 'Riley Medic — Firefighter / Paramedic' })
 await page.getByLabel('PIN').fill('3333')
 await page.getByRole('button', { name: 'Sign in' }).click()
+await page.getByRole('button', { name: 'M102' }).click() // which unit are you on today?
 await page.locator('main').waitFor()
 await page.goto(url + '#drugaudit-loc-m102')
 await page.locator('main ul > li > button').first().click() // the audit goes compartment by compartment

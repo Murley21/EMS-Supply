@@ -11,7 +11,7 @@ import { closetLabel, SECTIONS } from './InventoryLocations'
 import { UnitRequest } from './OpenRequests'
 import { PullExpired } from './PullExpired'
 import { prefillFromRequest, setTransferPreset } from './Transfers'
-import { canTransferFrom, expiredToPull } from '../domain/ops'
+import { assignedUnit, canTransferFrom, expiredToPull, notYourUnitMsg, onAssignedUnit } from '../domain/ops'
 import { drugAuditStatus } from '../domain/drugAudit'
 import { fmtDate } from '../domain/util'
 
@@ -31,6 +31,7 @@ export default function CheckoffsPage({ route }: { route: string }) {
 // ======================================================================= overview
 function Overview() {
   const db = useDb()
+  const me = useMe()
   const canConfig = useCan('layout.edit')
   const canPerform = useCan('checkoff.perform')
   const [config, setConfig] = useState<Location | null>(null)
@@ -72,7 +73,9 @@ function Overview() {
                 <UnitRequest locationId={l.id} />
                 <DrugAuditLine locationId={l.id} canPerform={canPerform} />
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {canPerform && <Button variant={d ? 'secondary' : 'primary'} icon="clipboard" onClick={() => go(`checkoff-${l.id}`)}>{d ? 'Check again' : 'Start checkoff'}</Button>}
+                  {canPerform && (onAssignedUnit(db, me.id, l.id)
+                    ? <Button variant={d ? 'secondary' : 'primary'} icon="clipboard" onClick={() => go(`checkoff-${l.id}`)}>{d ? 'Check again' : 'Start checkoff'}</Button>
+                    : <span className="text-sm text-slate-500">You're signed in on {db.locations.find((x) => x.id === assignedUnit(db, me.id))?.name ?? 'no unit'} — checkoff only for your unit.</span>)}
                   {canConfig && <Button variant="ghost" icon="gear" onClick={() => setConfig(l)}>Configure</Button>}
                 </div>
               </Card>
@@ -201,6 +204,7 @@ function CheckoffRun({ locationId }: { locationId: ID }) {
   const [area, setArea] = useState<string | null>(null)
 
   if (!loc) return <Empty title="Location not found" />
+  if (loc.kind === 'ambulance' && !onAssignedUnit(db, me.id, loc.id)) return <Empty icon="lock" title="Not your unit">{notYourUnitMsg(db, me.id, loc)}</Empty>
   const set = (i: number, patch: Partial<CheckoffLine>) => {
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
     setTouched((t) => new Set(t).add(i))

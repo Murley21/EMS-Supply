@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildChecklist, needsReplacing, lineMin, lineStatus, suggestedQty } from './checkoff'
-import { completeCheckoff, receive, saveLayout, setPars } from './ops'
+import { completeCheckoff, receive, saveLayout, setPars, setUnitAssignment } from './ops'
 import { expiringSoon, onHand, itemsAt } from './queries'
 import { createSeed } from './seed'
 import { createTrainingData, keepLinkedBarcodes, keepVials } from './training'
@@ -41,7 +41,7 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     cl[j].found = 4 // 1 short
     expect(lineStatus(cl[i], lineMin(s, 'loc-m102', cl[i]))).toBe('short')
     expect(suggestedQty(cl[i], lineMin(s, 'loc-m102', cl[i])) + suggestedQty(cl[j], lineMin(s, 'loc-m102', cl[j]))).toBe(3)
-    const t = completeCheckoff(s, { id: 'c1', employeeId: 'emp-medic', locationId: 'loc-m102', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines: cl, equipment: [], notes: '', replenish: [{ productId: 'prod-iv18', qty: 3 }], sourceLocationId: 'loc-st2' })
+    const t = completeCheckoff(setUnitAssignment(s, 'emp-medic', 'loc-m102'), { id: 'c1', employeeId: 'emp-medic', locationId: 'loc-m102', startedAt: new Date().toISOString(), signature: 'Riley Medic', lines: cl, equipment: [], notes: '', replenish: [{ productId: 'prod-iv18', qty: 3 }], sourceLocationId: 'loc-st2' })
     expect(t.checkoffs.at(-1)!.lines.filter((l) => l.status !== 'ok').length).toBeGreaterThanOrEqual(2)
   })
 

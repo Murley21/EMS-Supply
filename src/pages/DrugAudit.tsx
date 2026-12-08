@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, useCan, useDb } from '../api/store'
+import { api, useCan, useDb, useMe } from '../api/store'
+import { assignedUnit, onAssignedUnit } from '../domain/ops'
 import { auditLinked, drugAuditStatus, type DrugAuditCheck, type DrugAuditExtra } from '../domain/drugAudit'
 import { needsReplacing } from '../domain/checkoff'
 import { expiredToPull } from '../domain/ops'
@@ -28,6 +29,8 @@ type Check = { expiration: string; setAll?: boolean }
 export function DrugAudit({ locationId }: { locationId: ID }) {
   const db = useDb()
   const allowed = useCan('checkoff.perform')
+  const me = useMe()
+  const [otherUnitOk, setOtherUnitOk] = useState(false) // owner 2026-12-08: auditing a unit you're not on asks first
   const loc = locationById(db, locationId)
   const [checks, setChecks] = useState<Record<ID, Check>>({})
   const [scanOpen, setScanOpen] = useState(false)
@@ -60,6 +63,15 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
 
   if (!loc || loc.kind !== 'ambulance') return <Empty icon="ambulance" title="MICU not found" />
   if (!allowed) return <Empty icon="lock" title="Not allowed">Drug audits are done by people who do checkoffs.</Empty>
+  if (!otherUnitOk && !onAssignedUnit(db, me.id, locationId)) {
+    const mine = locationById(db, assignedUnit(db, me.id) ?? '')?.name
+    return (
+      <Modal center stay open onClose={() => goBack('checkoffs')} title="This isn't your unit"
+        footer={<><Button onClick={() => goBack('checkoffs')}>Cancel</Button><Button variant="primary" size="lg" onClick={() => setOtherUnitOk(true)}>Continue</Button></>}>
+        <p>You are auditing <b>{loc.name}</b>, a unit you are not assigned to{mine ? <> (you're signed in on <b>{mine}</b>)</> : <> (you're not signed in on a unit today)</>}.</p>
+      </Modal>
+    )
+  }
 
   const vials = itemsAt(db, locationId).filter((i) => productById(db, i.productId)?.tracking === 'individual')
   // Compartments in layout order, only those holding drugs. A drug kept in several compartments shows in each, with
