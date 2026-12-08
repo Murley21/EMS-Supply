@@ -10,7 +10,7 @@ async function setExp(pg, iso) {
   const dlg = pg.getByRole('dialog').last()
   await dlg.getByLabel('Expiration month').fill(String(m).padStart(2, '0'))
   if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) { await dlg.getByRole('button', { name: 'The label shows a day too' }).click(); await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0')) }
-  await dlg.getByLabel('Expiration year').fill(String(y))
+  await dlg.getByLabel('Expiration year').fill(String(y).slice(2))
 }
 import { mkdirSync } from 'node:fs'
 import { serveDist } from './serve.mjs'

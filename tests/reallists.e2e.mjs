@@ -9,7 +9,7 @@ async function setExp(pg, iso) {
   const dlg = pg.getByRole('dialog').last()
   await dlg.getByLabel('Expiration month').fill(String(m).padStart(2, '0'))
   if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) { await dlg.getByRole('button', { name: 'The label shows a day too' }).click(); await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0')) }
-  await dlg.getByLabel('Expiration year').fill(String(y))
+  await dlg.getByLabel('Expiration year').fill(String(y).slice(2))
 }
 import { mkdirSync } from 'node:fs'
 import { serveDist } from './serve.mjs'
@@ -430,15 +430,16 @@ await gdlg.getByLabel('Expiration month').waitFor()
 check('Scanning one vial pops up every vial of that drug in its compartment', (await gdlg.locator('li[data-vial]').count()) === bigN, String(await gdlg.locator('li[data-vial]').count()))
 await setExp(page, '2027-03-31')
 await page.screenshot({ path: `${shots}/41-drug-audit-popup.png` })
+if (bigN > 1) check('Date typed (YY year) → the next one opens by itself, cursor in its month box (owner 2026-12-08)', (await gdlg.locator('li[data-vial="2"]').getByLabel('Expiration month').count()) === 1 && await page.evaluate(() => document.activeElement?.closest('li')?.getAttribute('data-vial') === '2' && document.activeElement?.getAttribute('aria-label') === 'Expiration month'))
 await gdlg.getByRole('button', { name: `Set all ${bigN} ${big.name} to Mar 31, 2027` }).click()
 // owner: "4 3/27's and 1 5/27 — set all and then edit one"
 await gdlg.getByRole('button', { name: `Edit #${bigN}` }).click()
+check('Edit clears that one\'s date (no backspacing)', (await gdlg.getByLabel('Expiration month').inputValue()) === '' && (await gdlg.getByLabel('Expiration year').inputValue()) === '')
 await setExp(page, '2027-05-31')
-await gdlg.getByRole('button', { name: `Done #${bigN}` }).click()
+check('Last date typed → nothing left to date, the box closes by itself', (await gdlg.getByLabel('Expiration month').count()) === 0)
 // owner: "we have 2 6mg Adenosines and 1 12mg … we have an extra" — add a vial the app doesn't have
 await gdlg.getByRole('button', { name: "Add one that's here but not in the app" }).click()
 await setExp(page, '2028-01-31')
-await gdlg.getByRole('button', { name: `Done #${bigN + 1}` }).click()
 check('An extra vial (not in the app) can be added in the pop-up', (await gdlg.locator(`li[data-vial="${bigN + 1}"]`).innerText()).includes('extra'))
 check('After Set all, one vial edited to its own date', (await gdlg.locator(`li[data-vial="${bigN}"]`).innerText()).includes('May 31, 2027') && (await gdlg.locator('li[data-vial="1"]').innerText()).includes('Mar 31, 2027'))
 await page.screenshot({ path: `${shots}/41b-drug-audit-edit-one.png` })
@@ -450,6 +451,23 @@ await page.getByRole('dialog').last().getByRole('button', { name: /^Set all/ }).
 await page.getByRole('dialog').last().getByRole('button', { name: /^Save \(/ }).click()
 await page.keyboard.press('Escape')
 await page.waitForTimeout(200)
+// owner 2026-12-08: open a drug WITHOUT scanning it (the Afrin was out of the box) — "Enter dates" on its row
+await page.waitForTimeout(200)
+const enterBtn = page.locator('main li[data-drug]').getByRole('button', { name: 'Enter dates' }).first()
+if (await enterBtn.count()) {
+  await enterBtn.click()
+  const ed = page.getByRole('dialog').last()
+  await ed.getByLabel('Expiration month').waitFor()
+  check('"Enter dates" opens a drug without scanning, cursor in month', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Expiration month'))
+  await ed.getByLabel('Expiration month').fill('06')
+  await ed.getByRole('button', { name: 'The label shows a day too' }).click()
+  await page.waitForTimeout(50)
+  check('"The label shows a day too" puts the cursor back in MONTH (owner 2026-12-08)', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Expiration month'))
+  await ed.getByRole('button', { name: 'The label shows only month / year' }).click()
+  await ed.getByLabel('Expiration year').fill('2029')
+  check('Year is YY: only 2 digits are taken (typing 2029 keeps "20")', (await ed.innerText()).includes('Jun 30, 2020'))
+  await ed.getByRole('button', { name: 'Cancel' }).click()
+} else check('A drug row offers "Enter dates"', false)
 const exactRow = (n) => page.locator('main li').filter({ has: page.locator('b', { hasText: new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first()
 const bigRow = await exactRow(big.name).innerText()
 const parBefore = JSON.stringify(s.stock.filter((x) => x.locationId === 'loc-m102' && x.productId === big.id).map((x) => [x.max, x.spots]))

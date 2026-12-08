@@ -444,3 +444,11 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner: "we need a droperidol… there are 5 physical ones in the closet but somehow the count got messed up."
 - When the closet shows 0 / too few, a pop-up asks "Is it in the Station 2 supply room? How many are really on the shelf?" → the closet count goes up, recorded with the person's name, and the transfer carries on.
 - Only raises counts (lowering is still a Manual count). Not for narcotics.
+
+## Drug audit speed-ups (2026-12-08) ✅
+- Owner: 32 minutes for the M102 drug audit. Changes he asked for:
+- "Enter dates" on every drug row — open a drug without scanning it.
+- "The label shows a day too" puts the cursor back in Month.
+- Typing a date moves straight to the next one of the same drug (no Edit / Done taps).
+- Year is 2 digits (YY).
+- Going back to a typed date (Edit, or tapping its boxes) clears it — no backspacing.

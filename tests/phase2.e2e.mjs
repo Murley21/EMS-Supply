@@ -12,7 +12,7 @@ async function setExp(pg, iso) {
   const dlg = pg.getByRole('dialog').last()
   await dlg.getByLabel('Expiration month').fill(String(m).padStart(2, '0'))
   if (d !== new Date(Date.UTC(y, m, 0)).getUTCDate()) { await dlg.getByRole('button', { name: 'The label shows a day too' }).click(); await dlg.getByLabel('Expiration day').fill(String(d).padStart(2, '0')) }
-  await dlg.getByLabel('Expiration year').fill(String(y))
+  await dlg.getByLabel('Expiration year').fill(String(y).slice(2))
 }
 
 const url = (process.argv[2] ?? await serveDist()).split('#')[0]
@@ -98,7 +98,7 @@ await modal().getByRole('button', { name: 'Add 5 units' }).click()
 await page.getByRole('button', { name: /More units of Zofran/ }).click()
 const reusedLot = await modal().getByLabel(/Lot number/).inputValue()
 const reusedExp = `${await modal().getByLabel('Expiration month').inputValue()}/${await modal().getByLabel('Expiration year').inputValue()}`
-check('Receiving reuses lot and expiration for the next batch', reusedLot === 'ZF-TEST-9' && reusedExp === '5/2028', `${reusedLot} ${reusedExp}`)
+check('Receiving reuses lot and expiration for the next batch', reusedLot === 'ZF-TEST-9' && reusedExp === '5/28', `${reusedLot} ${reusedExp}`)
 await modal().getByRole('button', { name: 'Add 1 unit' }).click()
 
 // GS1 DataMatrix for an unknown product code → assign to Zofran → lot/exp/serial auto-filled

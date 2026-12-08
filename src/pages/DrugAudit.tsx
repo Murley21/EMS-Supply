@@ -89,7 +89,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const status = drugAuditStatus(db, locationId)
 
   const keepKeyboard = () => proxy.current?.focus()
-  const closePopup = () => { lastCode.current.at = Date.now(); keepKeyboard() } // don't reopen at once for the vial still in front of the camera
+  const closePopup = () => { lastCode.current.at = Date.now(); if (scanOpen) keepKeyboard(); else proxy.current?.blur() } // don't reopen at once for the vial still in front of the camera
   const unchecked = (e: Entry) => e.items.find((i) => !checks[i.id]) ?? e.items[0]
   const addExtra = (productId: ID, sectionId: ID | null): Item => {
     const it: Item = { id: `extra-${newId()}`, uid: '', productId, locationId, status: 'in_stock', lot: '', expiration: '', serial: '', manufacturerBarcode: '', rfidEpc: null, receivedAt: '', ...(sectionId ? { sectionId } : {}) }
@@ -226,7 +226,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         {d.length === vs.length ? <Badge tone="green">{d.length}/{vs.length} ✓</Badge> : <Badge tone={d.length ? 'amber' : 'slate'}>{d.length}/{vs.length}</Badge>}
-                        {d.length > 0 && <Button size="sm" variant="ghost" onClick={() => setAsk({ productId: pid, sectionId, scannedId: vs[0].id })}>Edit dates</Button>}
+                        <Button size="sm" variant={d.length ? 'ghost' : 'secondary'} onClick={() => { keepKeyboard(); setAsk({ productId: pid, sectionId, scannedId: (vs.find((v) => !checks[v.id]) ?? vs[0]).id }) }}>{d.length ? 'Edit dates' : 'Enter dates'}</Button>
                       </div>
                     </li>
                   )
@@ -247,6 +247,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
           isExtra={(id) => id.startsWith('extra-')}
           onAdd={() => addExtra(ask.productId, ask.sectionId).id}
           onRemove={(id) => { if (entryOf(ask.productId, ask.sectionId)!.items.length === 1) { setAsk(null); closePopup() } removeExtra(id) }}
+          keepKeyboard={keepKeyboard}
           onSave={(rows) => { saveGroup(ask.productId, entryOf(ask.productId, ask.sectionId)!.items, rows); setAsk(null); closePopup() }}
           wrongCode={ask.code && auditLinked(db, ask.productId, ask.code) ? ask.code : undefined}
           onWrong={() => {
@@ -303,7 +304,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
  * Pop-up after scanning a drug (owner 2026-12-07): every vial of that drug in its compartment. Type the scanned
  * vial's date → "Set all N to <date>" → tap Edit on any vial with a different date. Vials left without a date stay unchecked.
  */
-function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtra, onAdd, onRemove, onSave, onClose, wrongCode, onWrong }: {
+function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtra, onAdd, onRemove, onSave, onClose, wrongCode, onWrong, keepKeyboard }: {
   name: string
   where: string
   vials: Item[]
@@ -319,6 +320,7 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtr
   /** the scanned barcode was saved to this drug from the audit — offer to take it back (owner: "I accidentally gave glucose an Afrin barcode") */
   wrongCode?: string
   onWrong?: () => void
+  keepKeyboard?: () => void
 }) {
   const [wrongAsk, setWrongAsk] = useState(false)
   const order = [...vials.filter((v) => v.id === scannedId), ...vials.filter((v) => v.id !== scannedId)]
@@ -338,6 +340,13 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtr
     setVer(ver + 1)
   }
   const dated = vials.filter((v) => rows[v.id]?.expiration).length
+  // owner 2026-12-08: "When an expiration date is entered automatically move to the next medication instead of having to hit edit or done"
+  const moveOn = (id: ID) => {
+    const at = order.findIndex((v) => v.id === id)
+    const nxt = [...order.slice(at + 1), ...order.slice(0, at)].find((v) => !rows[v.id]?.expiration)
+    setEditing(nxt ? nxt.id : null)
+    if (!nxt) keepKeyboard?.()
+  }
   return (
     <Modal center stay open onClose={onClose} title={<span>{name}{where && <span className="block text-sm font-normal text-slate-500">{where} · {vials.length} on hand</span>}</span>}
       footer={<><Button onClick={onClose}>Cancel</Button><span className="w-6" /><Button variant="primary" size="lg" disabled={!dated} onClick={() => onSave(rows)}>Save ({dated} of {vials.length} dated)</Button></>}>
@@ -358,10 +367,10 @@ function GroupDates({ name, where, vials, scannedId, scannedExp, current, isExtr
                   </div>
                   <div className="flex gap-3">
                     {isExtra(v.id) && <Button variant="ghost" aria-label={`Remove #${i + 1}`} onClick={() => { setRows((r) => { const n = { ...r }; delete n[v.id]; return n }); onRemove(v.id) }}>Remove</Button>}
-                    <Button variant={open ? 'primary' : 'secondary'} className="min-w-20" aria-label={`${open ? 'Done' : 'Edit'} #${i + 1}`} onClick={() => setEditing(open ? null : v.id)}>{open ? 'Done' : 'Edit'}</Button>
+                    <Button variant={open ? 'primary' : 'secondary'} className="min-w-20" aria-label={`${open ? 'Done' : 'Edit'} #${i + 1}`} onClick={() => { if (open) return setEditing(null); if (exp) setOne(v.id, ''); setVer(ver + 1); setEditing(v.id) }}>{open ? 'Done' : 'Edit'}</Button>
                   </div>
                 </div>
-                {open && <div className="mt-2"><ExpiryInput key={`${v.id}-${ver}`} autoFocus value={exp} onChange={(e) => setOne(v.id, e)} /></div>}
+                {open && <div className="mt-2"><ExpiryInput key={`${v.id}-${ver}`} autoFocus value={exp} onChange={(e) => setOne(v.id, e)} onComplete={() => moveOn(v.id)} /></div>}
               </li>
             )
           })}
