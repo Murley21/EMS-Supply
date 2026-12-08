@@ -152,6 +152,16 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Browser tests load the app over a local http server (`tests/serve.mjs`), NOT file:// (file pages lost localStorage saves on reload → flaky tests).
   AUTOMATED TESTS run on the old 5-supply set: `domain/fixture.ts` (unit tests import it; browser tests set localStorage
   `ems-inventory:fixture`=1). `tests/reallists.e2e.mjs` checks the real lists. Old saved data without `REAL_SUPPLY_LISTS` is replaced.
+- RECORDS (owner 2026-12-08: "generate reports for daily unit checks, expiration date audits, inventory transfers and have them saved in a records
+  location under admin"): `domain/records.ts` + `pages/Records.tsx` — Administration → Records (`#admin-records`, one record `#record-<id>`), ONLY admin,
+  supply manager, FTO (`records.view`; owner: "all 3"). A record is a SNAPSHOT (`ReportRecord` in types.ts: title, summary, facts, tables of rows,
+  never edited/deleted) made by `addNewRecords(prev, next)` in store.ts `run()` for every new checkoff, drug audit (`DrugAuditRecord.itemIds`/`startedAt`
+  added for it) and transfer (counts fixed by the same person in the sending closet just before = "Counts fixed …" table). Tabs Daily unit checks |
+  Expiration audits | Transfers, filter unit/room + From/To dates, "Print / Save as PDF" (window.print + `.print-area`), "Copy for Excel". Records
+  survive the training reset (`keepRecords`). BEAN-COUNTER ALERT: a transfer from the restricted Main closet to a station closet = "Station 2 supply
+  room restocked", `alert` → red count on Administration (sidebar), dot on the phone Menu/More, "N NEW" on Records, banner on the Records page, until
+  each viewer opens it (`seenBy`, `markRecordSeen`; the person who did it never gets it). NOT YET: narcotics records (owner: "not yet but eventually");
+  auto e-mail and real phone push notifications — need the shared online database + a sending service (owner's OK before any paid service).
 - PARKED IDEAS — owner 2026-12-08: "side table this idea for now. Just ask me about it periodically" → bring it up now and then (e.g. after a
   feature is done, or when talking about the city database): AI PHOTO DATES on the drug audit — point the LIVE camera at a row of boxes of one drug,
   "Read dates", AI reads every expiration date, fills #1, #2…, adds extras of that drug only; dates highlighted until checked, never saves by itself.

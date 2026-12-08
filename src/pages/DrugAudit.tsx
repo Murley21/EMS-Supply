@@ -32,6 +32,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const me = useMe()
   const [otherUnitOk, setOtherUnitOk] = useState(false) // owner 2026-12-08: auditing a unit you're not on asks first
   const loc = locationById(db, locationId)
+  const [startedAt] = useState(() => new Date().toISOString()) // for "Time taken" on the saved report
   const [checks, setChecks] = useState<Record<ID, Check>>({})
   const [scanOpen, setScanOpen] = useState(false)
   const [open, setOpen] = useState<string | null>(null) // compartment being audited (owner: "compartment A — audit the medications in compartment A, etc.")
@@ -151,7 +152,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   const finish = () => {
     const list: DrugAuditCheck[] = vials.filter((v) => checks[v.id]).map((v) => ({ itemId: v.id, expiration: checks[v.id].expiration, setAll: checks[v.id].setAll }))
     const extras: DrugAuditExtra[] = extraVials.filter((v) => checks[v.id]).map((v) => ({ productId: v.productId, sectionId: v.sectionId ?? null, expiration: checks[v.id].expiration }))
-    const err = api.completeDrugAudit(locationId, list, extras)
+    const err = api.completeDrugAudit(locationId, list, extras, startedAt)
     if (err) return toast(err, 'err')
     setFinished({ checked: list.length + extras.length, vials: vials.length + extras.length, expired: [...list, ...extras].filter((c) => needsReplacing(c.expiration)).length, added: extras.length })
     setChecks({})

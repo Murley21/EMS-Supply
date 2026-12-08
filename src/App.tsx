@@ -24,6 +24,8 @@ import LoginScreen from './pages/Login'
 import NarcoticsPage from './pages/Narcotics'
 import { UnitPickerScreen } from './pages/UnitPicker'
 import { assignedUnit, unitBound } from './domain/ops'
+import { RecordView } from './pages/Records'
+import { unseenAlerts } from './domain/records'
 
 export const NAV: { route: string; label: string; icon: string; soon?: boolean; sub?: boolean }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: 'home' },
@@ -65,6 +67,7 @@ function Page({ route }: { route: string }) {
   if (route.startsWith('inv-')) return <LocationInventory locationId={route.slice(4)} />
   if (route === 'narcotics' || route.startsWith('narc-')) return <NarcoticsPage route={route} />
   if (route.startsWith('admin-')) return <AdminPage route={route} />
+  if (route.startsWith('record-')) return <RecordView id={route.slice('record-'.length)} />
   if (route.startsWith('par-')) return <ParEditor locationId={route.slice(4)} />
   if (route.startsWith('drugaudit-')) return <DrugAudit locationId={route.slice('drugaudit-'.length)} />
   if (route === 'checkoffs' || route.startsWith('checkoff-')) return <CheckoffsPage route={route} />
@@ -100,8 +103,9 @@ export default function App() {
   const me = useMe()
   const signedIn = useSignedIn()
   const db = useDb()
-  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') || route.startsWith('drugaudit-') ? 'checkoffs' : route === 'catalog' || route === 'units' || route.startsWith('admin-') || route.startsWith('par-') || route.startsWith('manage-') ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
+  const section = route.startsWith('loc-') || route.startsWith('layout-') || route.startsWith('inv-') || route.startsWith('count-') || route === 'transfers' ? 'inventory' : route.startsWith('checkoff-') || route.startsWith('drugaudit-') ? 'checkoffs' : route === 'catalog' || route === 'units' || route.startsWith('admin-') || route.startsWith('record-') || route.startsWith('par-') || route.startsWith('manage-') ? 'admin' : route.startsWith('narc-') ? 'narcotics' : route
 
+  const alerts = signedIn ? unseenAlerts(db, me.id).length : 0 // station supply room restocked, not opened yet
   const navList = (onClick?: () => void) => (
     <>
       {NAV.map((n) => navLink(n, onClick))}
@@ -118,6 +122,7 @@ export default function App() {
     >
       <Icon name={n.icon} className={n.sub ? 'size-4' : 'size-5'} />
       <span className="flex-1">{n.label}</span>
+      {n.route === 'admin' && alerts > 0 && <span aria-label={`${alerts} new`} className="num rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white ring-2 ring-white/20">{alerts}</span>}
       {n.soon && <span className={`text-[10px] font-bold uppercase ${section === n.route ? 'text-red-100' : 'text-slate-500'}`}>Soon</span>}
     </a>
   )
@@ -150,7 +155,7 @@ export default function App() {
       {/* Top bar */}
       <header className="sticky top-0 z-30 flex items-center gap-2 bg-white/90 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur dark:bg-slate-900/90">
         <Chevrons className="absolute inset-x-0 bottom-0 h-1" />
-        <button className="rounded-lg p-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><Icon name="menu" className="size-6" /></button>
+        <button className="relative rounded-lg p-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><Icon name="menu" className="size-6" />{alerts > 0 && <span className="absolute top-1 right-1 size-2.5 rounded-full bg-red-600" />}</button>
         <div className="lg:hidden"><Brand dept={db.department.name} compact /></div>
         <div className="flex-1" />
         {/* No scanning during a checkoff (owner decision): scanning is for transfers/receiving. */}
@@ -193,7 +198,7 @@ export default function App() {
           )
         })}
         <button onClick={() => setMenu(true)} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500">
-          <Icon name="menu" className="size-6" /> More
+          <span className="relative"><Icon name="menu" className="size-6" />{alerts > 0 && <span className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-red-600" />}</span> More
         </button>
       </nav>
 

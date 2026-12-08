@@ -6,13 +6,16 @@ import { addMonths, fmtDate, fmtDateTime, todayLocal } from '../domain/util'
 import { go, goBack } from '../router'
 import { RestockScheduleCard } from './RestockSchedule'
 import { drugAuditSettings, endOfMonthOf } from '../domain/drugAudit'
-import { Button, Card, ConfirmDialog, done, Icon, inputCls, PageHeader } from '../ui/kit'
+import { RecordsList } from './Records'
+import { unseenAlerts } from '../domain/records'
+import { Badge as Pill, Button, Card, ConfirmDialog, done, Icon, inputCls, PageHeader } from '../ui/kit'
 
 /**
  * Administration (owner 2026-12-06: unclutter) = a short list of buttons; each option is its own page
  * (`#units`, `#catalog`, `#admin-restock`, `#admin-people`, `#admin-audit`, `#admin-data`), Back returns here.
  */
 const OPTIONS: { route: string; icon: string; title: string; sub: string }[] = [
+  { route: 'admin-records', icon: 'clipboard', title: 'Records', sub: 'Saved reports of every daily unit check, expiration audit and transfer.' },
   { route: 'units', icon: 'closet', title: 'Rooms / Units', sub: 'Add or rename supply rooms and MICUs, open a shelf layout.' },
   { route: 'admin-restock', icon: 'clock', title: 'Scheduled restock', sub: 'How often stations restock from Main Inventory, count reminders.' },
   { route: 'admin-drug-audit', icon: 'flask', title: 'Drug expiration audit', sub: 'Monthly scan of every drug on the MICUs: turn on or off, choose the date.' },
@@ -25,11 +28,15 @@ const OPTIONS: { route: string; icon: string; title: string; sub: string }[] = [
 export default function AdminPage({ route = 'admin' }: { route?: string }) {
   const me = useMe()
   const canLoc = useCan('locations.manage')
+  const canRecords = useCan('records.view')
+  const db = useDb()
+  const alerts = unseenAlerts(db, me.id).length
   const sub = OPTIONS.find((o) => o.route === route)
   if (sub) {
     return (
       <div className="space-y-6">
         <PageHeader back={() => goBack('admin')} title={sub.title} subtitle="Administration" />
+        {route === 'admin-records' && <RecordsList />}
         {route === 'admin-restock' && <RestockScheduleCard />}
         {route === 'admin-drug-audit' && <DrugAuditSettingsCard />}
         {route === 'admin-people' && <People />}
@@ -43,11 +50,11 @@ export default function AdminPage({ route = 'admin' }: { route?: string }) {
       <PageHeader title="Administration" subtitle={`Signed in as ${me.name} (${ROLE_LABELS[me.role]})`} />
       {!canLoc && <Card className="bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">Most settings require the Administrator role.</Card>}
       <ul className="space-y-2">
-        {OPTIONS.map((o) => (
+        {OPTIONS.filter((o) => o.route !== 'admin-records' || canRecords).map((o) => (
           <li key={o.route}>
             <button onClick={() => go(o.route)} className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:ring-slate-800 dark:hover:bg-slate-800/50">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"><Icon name={o.icon} className="size-5" /></span>
-              <span className="min-w-0 flex-1"><span className="block text-lg font-bold">{o.title}</span><span className="block text-sm text-slate-500">{o.sub}</span></span>
+              <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-lg font-bold">{o.title}{o.route === 'admin-records' && alerts > 0 && <Pill tone="red">{alerts} NEW</Pill>}</span><span className="block text-sm text-slate-500">{o.sub}</span></span>
               <Icon name="chevron" className="size-5 text-slate-400" />
             </button>
           </li>

@@ -30,6 +30,10 @@ export interface DrugAuditRecord {
   setAll: number // of those, filled in with "Set all"
   expired: number // vials found expired / due for replacement
   added?: number // extra vials found that the app didn't have
+  /** Vials dated on this audit (checked + added) — for the saved report (owner 2026-12-08). */
+  itemIds?: ID[]
+  /** When the audit screen was opened (how long it took). */
+  startedAt?: string
 }
 export interface DrugAuditCheck { itemId: ID; expiration: string; setAll?: boolean }
 /** A vial found on the unit that the app didn't have (e.g. a 6 mg Adenosine besides the usual 12 mg) — owner 2026-12-07. Par is never changed. */
@@ -140,7 +144,7 @@ export function unlinkDrugBarcode(prev: DbState, employeeId: ID, productId: ID, 
   return s
 }
 
-export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID, checks: DrugAuditCheck[], today = todayLocal(), extras: DrugAuditExtra[] = []): DbState {
+export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID, checks: DrugAuditCheck[], today = todayLocal(), extras: DrugAuditExtra[] = [], startedAt?: string): DbState {
   const e = prev.employees.find((x) => x.id === employeeId && x.active)
   if (!e || !can(e.role, 'checkoff.perform')) throw new OpError('You do not have permission to do that.')
   const loc = prev.locations.find((l) => l.id === locationId && !l.archived)
@@ -178,7 +182,7 @@ export function completeDrugAudit(prev: DbState, employeeId: ID, locationId: ID,
     if (x.expiration <= addDays(today, 1)) expired++
   }
   if (byProduct.size) s.transactions.push({ id: newId(), requestId: newId(), type: 'adjust', at, employeeId, fromLocationId: null, toLocationId: locationId, lines: [...byProduct].map(([productId, ids]) => ({ productId, qty: ids.length, itemIds: ids })), reason: 'Found on drug expiration audit (not in the app before)' })
-  const rec: DrugAuditRecord = { id: newId(), locationId, employeeId, at, date: today, vials: vials.length + extras.length, checked: checks.length + extras.length, setAll: checks.filter((c) => c.setAll).length, expired, ...(extras.length ? { added: extras.length } : {}) }
+  const rec: DrugAuditRecord = { id: newId(), locationId, employeeId, at, date: today, vials: vials.length + extras.length, checked: checks.length + extras.length, setAll: checks.filter((c) => c.setAll).length, expired, ...(extras.length ? { added: extras.length } : {}), itemIds: [...seen, ...[...byProduct.values()].flat()], ...(startedAt ? { startedAt } : {}) }
   s.drugAudits = [...(s.drugAudits ?? []), rec]
   s.audit.push({ id: newId(), at: rec.at, employeeId, action: 'drugaudit.done', detail: `${loc.name} drug expiration audit: ${rec.checked} of ${rec.vials} vials checked (${rec.setAll} by "Set all"), ${expired} expired / expiring${extras.length ? `, ${extras.length} extra vial${extras.length === 1 ? '' : 's'} found and added` : ''}` })
   return s

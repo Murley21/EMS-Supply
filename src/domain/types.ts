@@ -237,12 +237,43 @@ export interface DbState {
   drugAudits?: import('./drugAudit').DrugAuditRecord[]
   /** OWNER 2026-12-08: the MICU each Firefighter / Paramedic signed in on (null = no unit today). Missing = not chosen yet. */
   unitAssignments?: Record<ID, ID | null>
+  /** OWNER 2026-12-08: saved reports (Administration → Records), made when a checkoff, drug audit or transfer is finished. Never edited. */
+  records?: ReportRecord[]
   /** TEST DATA ONLY (fixture): no unit sign-in. */
   noUnitSignIn?: boolean
   /** Narcotics module — DEMO / TESTING ONLY (see domain/narcotics.ts). */
   narcotics?: NarcState
   /** One-time data updates already applied to this saved data (see store.ts upgrade()). */
   migrations?: string[]
+}
+
+export type RecordKind = 'checkoff' | 'drug_audit' | 'transfer'
+
+/** One row of a saved report table; tone colors it (bad = red, warn = amber). */
+export interface RecordRow { cells: string[]; tone?: 'bad' | 'warn' }
+
+/**
+ * A saved report (owner 2026-12-08: "generate reports for daily unit checks, expiration date audits, inventory
+ * transfers and have them saved in a records location under admin"). A SNAPSHOT: names and numbers are copied in
+ * when it is made, so later changes (renamed supply, moved vial) never change it. Ready to email later.
+ */
+export interface ReportRecord {
+  id: ID
+  kind: RecordKind
+  /** The checkoff / drug audit / transaction it was made from. */
+  sourceId: ID
+  at: string // ISO time it was finished
+  employeeId: ID
+  by: string // name at the time
+  /** Units / rooms it is about (filter): the unit, or from + to of a transfer. */
+  locationIds: ID[]
+  title: string // e.g. "M102 daily check", "Main Inventory → Station 2"
+  summary: string // one line for the list
+  facts: [string, string][] // label / value lines at the top
+  tables: { title: string; columns: string[]; rows: RecordRow[] }[]
+  /** Station supply room restocked from Main Inventory: shown as NEW (red badge) until each records viewer opens it. */
+  alert?: boolean
+  seenBy: ID[]
 }
 
 export const ROLE_LABELS: Record<Role, string> = {

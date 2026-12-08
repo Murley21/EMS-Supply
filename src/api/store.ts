@@ -1,3 +1,4 @@
+import * as records from '../domain/records'
 import { useSyncExternalStore } from 'react'
 import * as ops from '../domain/ops'
 import * as drugAudit from '../domain/drugAudit'
@@ -44,7 +45,7 @@ export async function initStore(b?: Backend) {
     loaded = await backend.load()
   }
   if (loaded && loaded.schemaVersion === SCHEMA_VERSION && isOldTraining(loaded)) {
-    state = keepDrugAudit(keepLinkedBarcodes(freshTraining(), loaded), loaded) // training data changed since it was saved: load the new version (linked barcodes kept)
+    state = records.keepRecords(keepDrugAudit(keepLinkedBarcodes(freshTraining(), loaded), loaded), loaded) // training data changed since it was saved: load the new version (linked barcodes kept)
     await backend.save(state)
   } else if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
   else {
@@ -181,7 +182,7 @@ export const backendInfo = () => ({ name: backend.name, description: backend.des
 /** Runs an operation. Returns an error message, or null on success. */
 function run(fn: (s: DbState) => DbState): string | null {
   try {
-    commit(fn(state!))
+    commit(records.addNewRecords(state!, fn(state!))) // saved reports for finished checkoffs / audits / transfers (owner 2026-12-08)
     return null
   } catch (e) {
     if (e instanceof ops.OpError || e instanceof narc.NarcError) return e.message
@@ -212,7 +213,7 @@ export const api = {
   signInAs(id: ID) {
     // TRAINING ONLY (owner 2026-12-05): every sign-in starts from fresh training data.
     // Remove when real individual logins are added.
-    commit(drugAudit.fixAuditEpi(keepDrugAudit(keepVials(keepLinkedBarcodes(freshTraining(), state), state), state))) // received vials + linked vial barcodes survive the reset (owner 2026-12-06)
+    commit(drugAudit.fixAuditEpi(records.keepRecords(keepDrugAudit(keepVials(keepLinkedBarcodes(freshTraining(), state), state), state), state))) // received vials + linked vial barcodes survive the reset (owner 2026-12-06)
     userId = id
     signedIn = true
     try {
@@ -250,7 +251,9 @@ export const api = {
     return err
   },
   saveDrugAuditSettings: (next: drugAudit.DrugAuditSettings) => run((s) => drugAudit.saveDrugAuditSettings(s, userId, next)),
-  completeDrugAudit: (locationId: ID, checks: drugAudit.DrugAuditCheck[], extras: drugAudit.DrugAuditExtra[] = []) => run((s) => drugAudit.completeDrugAudit(s, userId, locationId, checks, undefined, extras)),
+  completeDrugAudit: (locationId: ID, checks: drugAudit.DrugAuditCheck[], extras: drugAudit.DrugAuditExtra[] = [], startedAt?: string) => run((s) => drugAudit.completeDrugAudit(s, userId, locationId, checks, undefined, extras, startedAt)),
+  /** Administration → Records: opening a record clears its NEW badge for you. */
+  markRecordSeen: (recordId: ID) => run((s) => records.markRecordSeen(s, userId, recordId)),
   linkDrugBarcode: (productId: ID, code: string) => run((s) => drugAudit.linkDrugBarcode(s, userId, productId, code)),
   unlinkDrugBarcode: (productId: ID, code: string) => run((s) => drugAudit.unlinkDrugBarcode(s, userId, productId, code)),
   requestRestockNow: (locationId: ID) => run((s) => schedule.requestRestockNow(s, userId, locationId)),

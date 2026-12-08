@@ -278,7 +278,7 @@ await page.screenshot({ path: `${shots}/17-after-manual-count.png` })
 // ---------------------------------------------------------------- Scheduled restock
 await signIn(page, 'Administrator')
 await page.goto(url + '#admin')
-check('Administration is a short list of buttons, one per page', (await page.locator('main li button').count()) === 7 && (await page.getByRole('heading', { name: 'Audit log' }).count()) === 0)
+check('Administration is a short list of buttons, one per page', (await page.locator('main li button').count()) === 8 && (await page.getByRole('heading', { name: 'Audit log' }).count()) === 0)
 await page.screenshot({ path: `${shots}/18a-admin.png` })
 await page.getByRole('button', { name: /^Scheduled restock/ }).click()
 await page.getByRole('heading', { name: 'Scheduled restock' }).first().waitFor()

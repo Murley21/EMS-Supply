@@ -113,3 +113,8 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 3. In Cabinet A scan a drug kept only in the Drug Box → "Go to Drug Box" → the Drug Box opens with that drug's pop-up.
 4. iPhone: tapping Scan vials brings the number keyboard up; after each scan you can type the month straight away.
 5. Camera tab: no Lens buttons any more.
+
+### Records (Administration → Records)
+1. As Riley Medic (M102): do a checkoff and a transfer Station 2 → M102. Administration has no Records button.
+2. Sign in as Alex Admin: Administration → Records → the three tabs show the checkoff and the transfer. Open one: Print / Save as PDF and Copy for Excel work.
+3. As Alex Admin, transfer something Main Closet → Station 2. Sign in as Pat Supervisor (FTO): red "1" on Administration, "1 NEW" on Records, banner "Station 2 supply room restocked". Open it → the badge goes away.

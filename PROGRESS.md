@@ -460,3 +460,11 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 ## Sign in on a unit (2026-12-08) ✅
 - Owner: Firefighter / Paramedics "log into a unit during the log in screen… on M102 they can't be doing inventory transfers to M101. Same with Daily Check Offs. Allow Expiration audits but give a pop up… Continue/Cancel".
 - After name + PIN, medics tap their MICU (or "Not on a MICU today"). Checkoffs and supply transfers to other MICUs are blocked; auditing another unit asks first. The menu shows "Unit: M102"; to change units, sign out and back in (owner removed the change link). FTO / supply managers / admins aren't limited.
+
+## Records under Administration (2026-12-08) ✅
+- Owner: "generate reports for daily unit checks, expiration date audits, inventory transfers and have them saved in a records location under admin."
+- Every finished daily unit check, expiration audit and transfer saves a report automatically: Administration → Records (Administrator, supply manager, FTO only — owner: "all 3").
+- Reports can't be changed or deleted. Filter by unit / room and dates; Print / Save as PDF; Copy for Excel.
+- Unit check: every line, problems, what was requested, time taken. Audit: every med's date, expired / expiring, ones not checked, time taken. Transfer: what moved (with dates) and any count fixed during it.
+- Station supply room restocked from Main → red badge on Administration + "NEW" on Records until opened (for the "bean counter"; the person who did it doesn't get it).
+- Not yet: narcotics records (owner: "eventually"); automatic e-mails and real phone notifications (need the shared online database and a sending service — owner's OK first).
