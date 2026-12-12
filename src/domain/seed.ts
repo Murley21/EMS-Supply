@@ -199,8 +199,10 @@ export function createSeed(today = todayLocal()): DbState {
     for (const [productId, e] of spotsOf) {
       const par = e.spots.reduce((a, x) => a + x.par, 0)
       const drug = isDrug.has(productId)
-      stock.push({ id: `st-${locationId}-${productId}`, locationId, productId, sectionId: e.spots[0].sectionId, sort: e.spots[0].sort, qty: drug ? 0 : e.onHand, min: par, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count', ...(e.spots.length > 1 ? { spots: e.spots } : {}) })
-      if (drug) addVials(locationId, productId, e.onHand) // the sheet's on-hand, dates not entered yet (owner 2026-12-07)
+      // OWNER 2026-12-12: "On hand counts aren't really important for the medics" → MICUs start FULL (on hand = par);
+      // the daily checkoff ("Set all to All present", then change what's short) corrects them
+      stock.push({ id: `st-${locationId}-${productId}`, locationId, productId, sectionId: e.spots[0].sectionId, sort: e.spots[0].sort, qty: drug ? 0 : par, min: par, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count', ...(e.spots.length > 1 ? { spots: e.spots } : {}) })
+      if (drug) addVials(locationId, productId, par) // a par's worth of vials, dates not entered yet
     }
     return spotsOf
   }

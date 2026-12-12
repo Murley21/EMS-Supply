@@ -479,3 +479,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Supplies, pars and on-hand counts come from the M101 sheet only (pars match M102; 17 on-hand counts differ). Its Butterfly IQ is on the Work Table; Nonrebreather Adult/Pedi are also in the Red Bag.
 - Expiration dates already entered on M102 / Station 2 are kept.
 - Still empty until their sheets arrive: Main Closet, Station 1, M103.
+
+## MICUs start full (2026-12-12) ✅
+- Owner: "On hand counts aren't really important for the medics. Since we are only doing checkoffs and transferring drugs" → MICUs start at par.
+- M101 and M102 start with every supply at par and a par's worth of each drug (dates not entered yet). The daily checkoff corrects what's short.
+- Drug dates already entered on M102 were kept; only missing vials were added.

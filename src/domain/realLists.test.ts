@@ -29,10 +29,10 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     const syr = st('loc-m101', 'Syringe 1cc')!
     expect(syr.max).toBe(st('loc-m102', 'Syringe 1cc')!.max) // same pars as M102
     expect(syr.spots?.find((x) => s.sections.find((c) => c.id === x.sectionId)?.name === 'Cabinet A')?.par).toBe(10)
-    expect(syr.qty).toBe(st('loc-m102', 'Syringe 1cc')!.qty - 2) // M101's own on-hand: 8 of 10 in Cabinet A (M102 had 10)
+    expect(syr.qty).toBe(syr.max) // owner 2026-12-12: MICUs start full (on hand = par)
     const nrb = st('loc-m101', 'Nonrebreather - Adult')!
     expect(nrb.spots?.map((x) => s.sections.find((c) => c.id === x.sectionId)?.name)).toContain('H) Inside Universal Cell')
-    expect(s.items.filter((i) => i.locationId === 'loc-m101' && i.productId === 'prod-zofran')).toHaveLength(SUPPLY_LISTS.m101.flatMap((g) => g.items).filter((x) => x.productId === 'prod-zofran').reduce((a, x) => a + x.onHand, 0)) // drug vials = the sheet's on-hand
+    expect(s.items.filter((i) => i.locationId === 'loc-m101' && i.productId === 'prod-zofran')).toHaveLength(SUPPLY_LISTS.m101.flatMap((g) => g.items).filter((x) => x.productId === 'prod-zofran').reduce((a, x) => a + x.par, 0)) // drug vials = par (start full)
   })
 
   it('M102 follows the compartments of the list; a supply in 3 compartments is listed 3 times with each par', () => {
@@ -41,12 +41,12 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     expect(cl[0]).toMatchObject({ sectionName: 'Cabinet A', productId: 'prod-3-way-stop-cock', par: 1 })
     const c18 = cl.filter((l) => l.productId === 'prod-iv18')
     expect(c18.map((l) => [l.area, l.sectionName, l.par])).toEqual([['Inside', 'Cabinet B', 5], ['Inside', 'New IV Tray', 3], ['Red Bag', 'F) Inside IV Cell', 2]])
-    // on hand from the sheet: 4 + 3 + 2
-    expect(onHand(s, 'loc-m102', 'prod-iv18')).toBe(9)
-    expect(c18.map((l) => l.expected)).toEqual([5, 3, 1])
+    // OWNER 2026-12-12: MICUs start full — on hand = par (5 + 3 + 2)
+    expect(onHand(s, 'loc-m102', 'prod-iv18')).toBe(10)
+    expect(c18.map((l) => l.expected)).toEqual([5, 3, 2])
     expect(s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-iv18')!.max).toBe(10)
-    // M102 drugs = the PDF's on-hand (owner 2026-12-07), expiration not entered yet: Zofran drug box 4 + red bag 1 = 5 on the truck
-    expect(itemsAt(s, 'loc-m102', 'prod-zofran').length).toBe(5)
+    // M102 drugs = par (owner 2026-12-12: start full), expiration not entered yet
+    expect(itemsAt(s, 'loc-m102', 'prod-zofran').length).toBe(s.stock.find((x) => x.locationId === 'loc-m102' && x.productId === 'prod-zofran')!.max)
     expect(s.items.filter((i) => i.locationId === 'loc-m102').every((i) => !i.expiration && !i.lot)).toBe(true)
     expect(cl.length).toBe(SUPPLY_LISTS.m102.reduce((a, g) => a + g.items.length, 0) - 0)
   })
@@ -171,5 +171,22 @@ describe('loading M101 keeps what was entered before (owner 2026-12-12)', () => 
     expect(next.items.find((i) => i.id === dated.id)?.expiration).toBe('2027-05-31')
     expect(next.items.filter((i) => i.locationId === 'loc-m101').length).toBe(fresh.items.filter((i) => i.locationId === 'loc-m101').length)
     expect(next.items.length).toBe(fresh.items.length)
+  })
+
+  it('MICUs start full; a version change tops MICU drugs up to par without touching vials already there', async () => {
+    const { keepVials, TRAINING_DATA_VERSION } = await import('./training')
+    const fresh = { ...createSeed(), migrations: [...(createSeed().migrations ?? []), TRAINING_DATA_VERSION] }
+    const old = structuredClone(fresh)
+    const z = old.items.filter((i) => i.locationId === 'loc-m102' && i.productId === 'prod-zofran')
+    z[0].expiration = '2027-01-31'
+    old.items = old.items.filter((i) => i.id !== z[1].id) // one short
+    old.migrations = (old.migrations ?? []).filter((m) => m !== TRAINING_DATA_VERSION).concat('training-2026-12-12-m101')
+    const up = keepVials(fresh, old)
+    const zz = up.items.filter((i) => i.locationId === 'loc-m102' && i.productId === 'prod-zofran')
+    expect(zz.length).toBe(z.length) // topped up to par
+    expect(zz.find((i) => i.id === z[0].id)?.expiration).toBe('2027-01-31')
+    // same version (every sign-in): no top-up — a vial removed stays removed
+    old.migrations = [...(old.migrations ?? []), TRAINING_DATA_VERSION]
+    expect(keepVials(fresh, old).items.filter((i) => i.locationId === 'loc-m102' && i.productId === 'prod-zofran').length).toBe(z.length - 1)
   })
 })

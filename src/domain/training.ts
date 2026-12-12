@@ -14,9 +14,12 @@ import { addDays, newId, todayLocal } from './util'
  * Bump when the training data changes: saved training data from an older version is replaced
  * the next time the app opens, so the owner sees the change without signing out and back in.
  */
-export const TRAINING_DATA_VERSION = 'training-2026-12-12-m101'
-/** Earlier versions whose vials are still kept, except at units newly loaded since (owner 2026-12-12: M101 from its own sheet). */
-const KEEP_VIALS_FROM: Record<string, string[]> = { 'training-2026-12-07-m102-real-vials': ['loc-m101'] }
+export const TRAINING_DATA_VERSION = 'training-2026-12-12-micu-par'
+/**
+ * Earlier versions whose vials are still kept, except at units newly loaded since (owner 2026-12-12: M101 from its own sheet).
+ * On a version change MICU drugs are also topped up to par (owner 2026-12-12: MICUs start full) — vials already there keep their dates.
+ */
+const KEEP_VIALS_FROM: Record<string, string[]> = { 'training-2026-12-07-m102-real-vials': ['loc-m101'], 'training-2026-12-12-m101': [] }
 
 export function createTrainingData(today = todayLocal()): DbState {
   let s = createSeed(today)
@@ -77,6 +80,18 @@ export function keepVials(fresh: DbState, old: DbState | null | undefined): DbSt
   const keep = old.items.filter((i) => i.status === 'in_stock' && products.has(i.productId) && locations.has(i.locationId) && !newUnits.has(i.locationId) && !/-DEMO-/.test(i.lot))
   const uids = new Set(keep.map((i) => i.uid))
   const added = fresh.items.filter((i) => newUnits.has(i.locationId) && !uids.has(i.uid))
+  if (!om.includes(TRAINING_DATA_VERSION)) {
+    // version change: MICU drugs short of par get blank-date vials from the fresh data (never removes any)
+    const micu = new Set(fresh.locations.filter((l) => l.kind === 'ambulance').map((l) => l.id))
+    const have = new Map<string, number>()
+    for (const i of [...keep, ...added]) have.set(`${i.locationId}|${i.productId}`, (have.get(`${i.locationId}|${i.productId}`) ?? 0) + 1)
+    for (const i of fresh.items) {
+      const k = `${i.locationId}|${i.productId}`
+      if (!micu.has(i.locationId) || newUnits.has(i.locationId) || uids.has(i.uid)) continue
+      const want = fresh.items.filter((x) => x.locationId === i.locationId && x.productId === i.productId).length
+      if ((have.get(k) ?? 0) < want) { added.push(i); uids.add(i.uid); have.set(k, (have.get(k) ?? 0) + 1) }
+    }
+  }
   return { ...fresh, items: [...keep, ...added].map((i) => ({ ...i })) }
 }
 
