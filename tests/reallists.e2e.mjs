@@ -622,6 +622,17 @@ await page.getByLabel('From date').fill('2000-01-01')
 await page.getByLabel('To date').fill('2000-01-02')
 check('Date filter: nothing in an old date range', (await page.getByText('Nothing matches these filters.').count()) === 1)
 
+// OWNER 2026-12-12: "We don't care about the number on hand in the MICUs. We only care about the par count and how many to transfer to them."
+await page.goto(url + '#loc-loc-m102')
+await page.getByRole('heading', { name: 'M102', exact: true }).waitFor()
+const m102Text = await page.locator('main').innerText()
+const parTags = await page.locator('main li').getByText('par', { exact: true }).count()
+check('M102 page: no on-hand / units count, every supply shows its par', !/units ·/.test(m102Text) && !/on hand/i.test(m102Text) && parTags > 50, `${parTags}`)
+const openM102 = (await db()).replenishments.filter((r) => r.status === 'open' && r.locationId === 'loc-m102').flatMap((r) => r.lines).filter((l) => l.qty > 0)
+check('M102 page: "Transfer N" on each supply the open checkoff request asks for', (await page.locator('main li').filter({ hasText: /Transfer \d+/ }).count()) === new Set(openM102.map((l) => l.productId)).size && (openM102.length === 0 || (await page.getByText(/^Transfer \d+$/).count()) > 0), JSON.stringify(openM102))
+await page.goto(url + '#reports')
+check('Reports quantities: supply rooms only (no MICU columns)', (await page.locator('main th').allInnerTexts()).every((t) => !/^M10\d$/.test(t.trim())))
+
 check('No JavaScript errors', errors.length === 0, errors.join(' | '))
 await browser.close()
 const failed = results.filter((r) => !r.ok).length

@@ -1,7 +1,7 @@
 import { go } from '../router'
 import { useEffect, useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
-import { itemsAt, onHand, productById, locationById } from '../domain/queries'
+import { isMicu, itemsAt, onHand, productById, locationById, toTransfer } from '../domain/queries'
 import type { Item, Stock } from '../domain/types'
 import { daysUntil, fmtDate, fmtDateTime, lotExp } from '../domain/util'
 import { Badge, Button, done, Field, inputCls, Modal, toast } from '../ui/kit'
@@ -46,8 +46,14 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
     <Modal open onClose={onClose} title={p.name} wide>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-3">
+          {isMicu(loc) ? <>
+            {/* MICU: no on-hand (owner 2026-12-12) — par and how many to transfer */}
+            <div className="num text-4xl font-bold">{st.max}</div>
+            <div className="text-sm text-slate-500">par on {loc.name}{toTransfer(db, loc.id, p.id) > 0 && <> · <b className="text-sky-700 dark:text-sky-300">Transfer {toTransfer(db, loc.id, p.id)}</b></>}<br />{p.tracking === 'individual' ? 'Tracked per unit (each unit scanned)' : 'Bulk quantity'}</div>
+          </> : <>
           <div className="num text-4xl font-bold">{qty}</div>
           <div className="text-sm text-slate-500">on hand at {loc.name}<br />{p.tracking === 'individual' ? 'Tracked per unit (each unit scanned)' : 'Bulk quantity'}</div>
+          </>}
         </div>
 
         {(st.spots?.length ?? 0) > 1 ? (
@@ -87,7 +93,7 @@ export function StockDetail({ stock, onClose }: { stock: Stock | null; onClose: 
           </select>
         </Field>
 
-        {p.tracking === 'bulk' && canAdjust && <Button icon="edit" onClick={() => setAdjust(true)}>Adjust quantity (count correction)</Button>}
+        {p.tracking === 'bulk' && canAdjust && !isMicu(loc) && <Button icon="edit" onClick={() => setAdjust(true)}>Adjust quantity (count correction)</Button>}
 
         {p.tracking === 'individual' && (
           <div>

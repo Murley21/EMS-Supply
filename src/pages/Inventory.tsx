@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, useCan, useDb } from '../api/store'
-import { activeLocations, onHand } from '../domain/queries'
+import { activeLocations, isMicu, onHand } from '../domain/queries'
 import type { Product } from '../domain/types'
 import { parseGs1 } from '../domain/gs1'
 import { money, newId } from '../domain/util'
@@ -28,7 +28,7 @@ export default function InventoryPage() {
 
       <div className="space-y-3">
         {products.map((p) => {
-          const total = locs.reduce((a, l) => a + onHand(db, l.id, p.id), 0)
+          const total = locs.filter((l) => !isMicu(l)).reduce((a, l) => a + onHand(db, l.id, p.id), 0) // supply rooms only: MICUs show par (owner 2026-12-12)
           return (
             <Card key={p.id} className="p-4">
               <div className="flex items-start gap-3">
@@ -38,7 +38,7 @@ export default function InventoryPage() {
                   <div className="text-sm text-slate-500">{p.category || 'Uncategorized'} · {p.vendor || 'No vendor'} {p.vendorItem && `#${p.vendorItem}`} · {money(p.unitCost)}/unit</div>
                   <div className="mt-1 text-sm">{p.barcode ? <span className="font-mono">{p.barcode}</span> : <span className="text-amber-700 dark:text-amber-400">No barcode assigned</span>}{p.barcodeAliases.length > 0 && <span className="text-slate-500"> +{p.barcodeAliases.length} alias</span>}</div>
                 </div>
-                <div className="text-right"><div className="num text-3xl font-bold">{total}</div><div className="text-xs text-slate-500">total</div></div>
+                <div className="text-right"><div className="num text-3xl font-bold">{total}</div><div className="text-xs text-slate-500">in supply rooms</div></div>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {locs.map((l) => {
@@ -46,8 +46,8 @@ export default function InventoryPage() {
                   if (!st) return null
                   const n = onHand(db, l.id, p.id)
                   return (
-                    <button key={l.id} onClick={() => go(`manage-${l.id}`)} className={`rounded-full px-3 py-1 text-sm font-semibold ring-1 ${st.min && n < st.min ? 'bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800' : 'ring-slate-200 dark:ring-slate-700'}`}>
-                      {l.name}: <span className="num">{n}</span>
+                    <button key={l.id} onClick={() => go(`manage-${l.id}`)} className={`rounded-full px-3 py-1 text-sm font-semibold ring-1 ${!isMicu(l) && st.min && n < st.min ? 'bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800' : 'ring-slate-200 dark:ring-slate-700'}`}>
+                      {l.name}: {isMicu(l) ? <>par <span className="num">{st.max}</span></> : <span className="num">{n}</span>}
                     </button>
                   )
                 })}

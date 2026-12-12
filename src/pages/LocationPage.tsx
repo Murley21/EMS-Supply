@@ -2,7 +2,7 @@ import { PullExpired } from './PullExpired'
 import { useState } from 'react'
 import { useCan, useDb, useMe } from '../api/store'
 import { canTransferFrom } from '../domain/ops'
-import { itemsAt, layoutOf, locationById, locationSummary, onHand, productById } from '../domain/queries'
+import { isMicu, itemsAt, layoutOf, locationById, locationSummary, onHand, productById, toTransfer } from '../domain/queries'
 import type { Stock } from '../domain/types'
 import { daysUntil, fmtDate } from '../domain/util'
 import { go, goBack } from '../router'
@@ -35,7 +35,7 @@ export default function LocationPage({ route }: { route: string }) {
       <PageHeader
         back={() => goBack(manage ? 'units' : `inv-${loc.id}`)}
         title={<span className="flex items-center gap-2">{loc.name} {loc.archived && <Badge>Archived</Badge>}</span>}
-        subtitle={`${loc.kind === 'ambulance' ? 'Ambulance' : 'Supply closet'} · ${sum.units} units · ${sum.products} products · ${sum.sections} sections`}
+        subtitle={isMicu(loc) ? `Ambulance · ${sum.products} products · ${sum.sections} sections` : `Supply closet · ${sum.units} units · ${sum.products} products · ${sum.sections} sections`}
         actions={
           <>
             {canTransferFrom(db, me.id, loc) && <Button icon="swap" onClick={() => { setTransferPreset(loc.id); go('transfers') }}>Transfer from here</Button>}
@@ -74,9 +74,11 @@ function StockRow({ st, onOpen }: { st: Stock; onOpen?: () => void }) {
   const db = useDb()
   const p = productById(db, st.productId)
   if (!p) return null
+  const micu = isMicu(locationById(db, st.locationId)) // MICU: Par + Transfer N only, no on-hand (owner 2026-12-12)
   const qty = onHand(db, st.locationId, p.id)
+  const send = micu ? toTransfer(db, st.locationId, p.id) : 0
   const Row = onOpen ? 'button' : 'div'
-  const low = st.min > 0 && qty < st.min
+  const low = !micu && st.min > 0 && qty < st.min
   const units = p.tracking === 'individual' ? itemsAt(db, st.locationId, p.id) : []
   const earliest = units[0]
   const d = earliest ? daysUntil(earliest.expiration) : null
@@ -91,13 +93,16 @@ function StockRow({ st, onOpen }: { st: Stock; onOpen?: () => void }) {
             {st.binBarcode && <Icon name="scan" className="size-4 text-slate-400" />}
           </div>
           <div className="text-sm text-slate-500">
-            {st.min || st.max ? `Reorder ${st.min} · Par ${st.max}` : 'No reorder / par set'}
-            {earliest && <> · Next exp {fmtDate(earliest.expiration)}</>}
+            {micu ? (st.max ? null : 'No par set') : st.min || st.max ? `Reorder ${st.min} · Par ${st.max}` : 'No reorder / par set'}
+            {earliest?.expiration && <>{micu && st.max ? '' : ' · '}Next exp {fmtDate(earliest.expiration)}</>}
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className={`num text-2xl font-bold ${low ? 'text-amber-600 dark:text-amber-400' : ''}`}>{qty}</span>
+          {micu
+            ? <span className="text-right"><span className="num text-2xl font-bold">{st.max}</span><span className="block text-xs text-slate-500">par</span></span>
+            : <span className={`num text-2xl font-bold ${low ? 'text-amber-600 dark:text-amber-400' : ''}`}>{qty}</span>}
           <span className="flex gap-1">
+            {send > 0 && <Badge tone="blue">Transfer {send}</Badge>}
             {low && <Badge tone="amber">Low</Badge>}
             {expiredCount > 0 && <Badge tone="red">{expiredCount} expired</Badge>}
             {!expiredCount && d !== null && d <= 30 && <Badge tone="amber">Exp {d}d</Badge>}

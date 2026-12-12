@@ -484,3 +484,4 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - Owner: "On hand counts aren't really important for the medics. Since we are only doing checkoffs and transferring drugs" → MICUs start at par.
 - M101 and M102 start with every supply at par and a par's worth of each drug (dates not entered yet). The daily checkoff corrects what's short.
 - Drug dates already entered on M102 were kept; only missing vials were added.
+- MICU screens show only Par and "Transfer N" (from the open checkoff request), never on hand (owner: "We only care about the par count and how many to transfer to them"). Supply rooms unchanged.

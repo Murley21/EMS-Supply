@@ -112,7 +112,7 @@ export default function ParEditor({ locationId }: { locationId: ID }) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{p.name}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
-                      Par was {l.par} · {onHand(db, loc.id, p.id)} on hand
+                      Par was {l.par}{!micu && <> · {onHand(db, loc.id, p.id)} on hand</>}
                       {v !== l.par && <Badge tone={v < l.par ? 'red' : 'blue'}>{v > l.par ? '+' : ''}{v - l.par}</Badge>}
                     </span>
                   </span>

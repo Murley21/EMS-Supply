@@ -84,6 +84,17 @@ export function onHand(s: DbState, locationId: ID, productId: ID): number {
   return s.stock.find((x) => x.locationId === locationId && x.productId === productId)?.qty ?? 0
 }
 
+/**
+ * OWNER 2026-12-12: "We don't care about the number on hand in the MICUs. We only care about the par count and how
+ * many to transfer to them." MICU screens show Par + Transfer N (from the unit's open checkoff request), never on hand.
+ */
+export const isMicu = (l: Location | undefined | null) => l?.kind === 'ambulance'
+export function toTransfer(s: DbState, locationId: ID, productId: ID): number {
+  return s.replenishments
+    .filter((r) => r.status === 'open' && r.locationId === locationId)
+    .reduce((a, r) => a + r.lines.filter((l) => l.productId === productId).reduce((b, l) => b + l.qty, 0), 0)
+}
+
 export function stockAt(s: DbState, locationId: ID): Stock[] {
   return s.stock.filter((x) => x.locationId === locationId)
 }

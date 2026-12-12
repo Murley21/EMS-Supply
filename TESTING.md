@@ -126,3 +126,4 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 ### M101
 1. Sign in as a medic on M101 → Daily Checkoffs → M101: Inside / Outside / Red Bag / Monitor, compartments like M102, "M101 Fridge".
 2. Spot-check a few counts against the M101 sheet (e.g. Cabinet A Syringe 1cc par 10).
+3. Administration → Rooms / Units → M102 → Supplies: each supply shows only its **par** (no on hand). Do a checkoff that finds something short and submit the request → that supply shows a blue **Transfer N** tag.

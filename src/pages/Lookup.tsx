@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useDb } from '../api/store'
-import { onHand, activeLocations } from '../domain/queries'
+import { onHand, activeLocations, isMicu } from '../domain/queries'
 import { resolveScan, type ScanResult } from '../domain/scan'
 import { describeDrug } from '../domain/ndc'
 import { daysUntil, fmtDate } from '../domain/util'
@@ -63,7 +63,7 @@ function ResultView({ r, source, close }: { r: ScanResult; source: ScanSource; c
       {r.kind === 'individual-product' && <p className="text-sm text-amber-700 dark:text-amber-400">Manufacturer barcode for this medication. When you transfer or check it, you'll confirm the lot.</p>}
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {activeLocations(db).map((l) => (
-          <li key={l.id} className="flex justify-between py-2"><span>{l.name}</span><span className="num font-bold">{onHand(db, l.id, p.id)}</span></li>
+          <li key={l.id} className="flex justify-between py-2"><span>{l.name}</span><span className="num font-bold">{isMicu(l) ? `par ${db.stock.find((x) => x.locationId === l.id && x.productId === p.id)?.max ?? 0}` : onHand(db, l.id, p.id)}</span></li>
         ))}
       </ul>
     </div>

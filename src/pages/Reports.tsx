@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useDb } from '../api/store'
-import { activeLocations, onHand } from '../domain/queries'
+import { activeLocations, isMicu, onHand } from '../domain/queries'
 import { fmtDateTime, money } from '../domain/util'
 import { Badge, Button, Card, PageHeader, toast } from '../ui/kit'
 import { useClosetMovesHidden, visibleTransactions } from '../ui/visibility'
@@ -11,7 +11,7 @@ export default function ReportsPage() {
   const db = useDb()
   const [tab, setTab] = useState<Tab>('quantities')
   const hide = useClosetMovesHidden()
-  const locs = activeLocations(db)
+  const locs = activeLocations(db).filter((l) => !isMicu(l)) // supply rooms only: no MICU on-hand (owner 2026-12-12)
   const products = db.products.filter((p) => !p.archived)
   const n = (id: string | null) => (id ? db.locations.find((l) => l.id === id)?.name ?? '?' : '')
   const pn = (id: string) => db.products.find((p) => p.id === id)?.name ?? '?'
