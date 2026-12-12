@@ -147,8 +147,8 @@ export function createSeed(today = todayLocal()): DbState {
     ['loc-m103', 'M103', 'ambulance'],
   ].map(([id, name, kind], i) => ({ id, name, kind: kind as Location['kind'], departmentId: DEPT, archived: false, restricted: id === 'loc-main', equipmentChecks: kind === 'ambulance' ? [...DEFAULT_AMBULANCE_EQUIPMENT] : [], sort: i }))
 
-  // The department's REAL supplies (owner 2026-12-06): M102 and Station 2 only, nothing copied
-  // to other units. Quantities and every drug lot / expiration date are made up for the demo.
+  // The department's REAL supplies (owner 2026-12-06): M102, Station 2 and (2026-12-12) M101 from its own sheet — nothing copied
+  // from one unit to another. Quantities and every drug lot / expiration date are made up for the demo.
   const L = SUPPLY_LISTS
   const usedCodes = new Set<string>()
   const products: Product[] = L.products.map((x, i) => {
@@ -180,26 +180,32 @@ export function createSeed(today = todayLocal()): DbState {
     }
   }
 
-  // M102: compartments in the order of the owner's list; a supply kept in several compartments has one spot per compartment
-  const m102Spots = new Map<ID, { spots: StockSpot[]; onHand: number }>()
-  L.m102.forEach((g, gi) => {
-    const sec: Section = { id: `sec-m102-${gi}`, locationId: 'loc-m102', name: g.section, sort: gi, area: g.area }
-    sections.push(sec)
-    for (const it of g.items) {
-      const e = m102Spots.get(it.productId) ?? { spots: [], onHand: 0 }
-      const same = e.spots.find((x) => x.sectionId === sec.id)
-      if (same) same.par += it.par // listed twice in one compartment
-      else e.spots.push({ sectionId: sec.id, par: it.par, sort: sort++ })
-      e.onHand += it.onHand
-      m102Spots.set(it.productId, e)
+  // MICUs: compartments in the order of the owner's list; a supply kept in several compartments has one spot per compartment.
+  // M102 from the M102 PDF (2026-12-06); M101 from the M101 supply sheet, organized like M102 (owner 2026-12-12).
+  const loadUnit = (locationId: ID, groups: typeof L.m102) => {
+    const spotsOf = new Map<ID, { spots: StockSpot[]; onHand: number }>()
+    groups.forEach((g, gi) => {
+      const sec: Section = { id: `sec-${locationId.slice(4)}-${gi}`, locationId, name: g.section, sort: gi, area: g.area }
+      sections.push(sec)
+      for (const it of g.items) {
+        const e = spotsOf.get(it.productId) ?? { spots: [], onHand: 0 }
+        const same = e.spots.find((x) => x.sectionId === sec.id)
+        if (same) same.par += it.par // listed twice in one compartment
+        else e.spots.push({ sectionId: sec.id, par: it.par, sort: sort++ })
+        e.onHand += it.onHand
+        spotsOf.set(it.productId, e)
+      }
+    })
+    for (const [productId, e] of spotsOf) {
+      const par = e.spots.reduce((a, x) => a + x.par, 0)
+      const drug = isDrug.has(productId)
+      stock.push({ id: `st-${locationId}-${productId}`, locationId, productId, sectionId: e.spots[0].sectionId, sort: e.spots[0].sort, qty: drug ? 0 : e.onHand, min: par, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count', ...(e.spots.length > 1 ? { spots: e.spots } : {}) })
+      if (drug) addVials(locationId, productId, e.onHand) // the sheet's on-hand, dates not entered yet (owner 2026-12-07)
     }
-  })
-  for (const [productId, e] of m102Spots) {
-    const par = e.spots.reduce((a, x) => a + x.par, 0)
-    const drug = isDrug.has(productId)
-    stock.push({ id: `st-loc-m102-${productId}`, locationId: 'loc-m102', productId, sectionId: e.spots[0].sectionId, sort: e.spots[0].sort, qty: drug ? 0 : e.onHand, min: par, max: par, binBarcode: '', checkMode: drug ? 'scan' : 'count', ...(e.spots.length > 1 ? { spots: e.spots } : {}) })
-    if (drug) addVials('loc-m102', productId, e.onHand) // owner 2026-12-07: M102 PDF counts too, dates not entered yet
+    return spotsOf
   }
+  const m102Spots = loadUnit('loc-m102', L.m102)
+  loadUnit('loc-m101', L.m101)
 
   // Station 2: shelves in the order of the cycle-count sheet. Par is a starting guess (owner to adjust):
   // what the sheet says is on hand, or M102's par when the sheet shows none.

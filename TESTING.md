@@ -122,3 +122,7 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 ### Transfers: pick many supplies at once
 1. Transfer Station 2 → M102 → Add supplies. Search "iv", tap two catheters, press + on one. Search "syringe", tap one.
 2. The list never closes; the bottom button says "Add 3 supplies (N)". Press it: all three are on the transfer list.
+
+### M101
+1. Sign in as a medic on M101 → Daily Checkoffs → M101: Inside / Outside / Red Bag / Monitor, compartments like M102, "M101 Fridge".
+2. Spot-check a few counts against the M101 sheet (e.g. Cabinet A Syringe 1cc par 10).

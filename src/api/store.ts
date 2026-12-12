@@ -45,7 +45,7 @@ export async function initStore(b?: Backend) {
     loaded = await backend.load()
   }
   if (loaded && loaded.schemaVersion === SCHEMA_VERSION && isOldTraining(loaded)) {
-    state = records.keepRecords(keepDrugAudit(keepLinkedBarcodes(freshTraining(), loaded), loaded), loaded) // training data changed since it was saved: load the new version (linked barcodes kept)
+    state = records.keepRecords(keepDrugAudit(keepVials(keepLinkedBarcodes(freshTraining(), loaded), loaded), loaded), loaded) // vials kept (dates people entered) where keepVials allows; training data changed since it was saved: load the new version (linked barcodes kept)
     await backend.save(state)
   } else if (loaded && loaded.schemaVersion === SCHEMA_VERSION) state = upgrade(loaded)
   else {

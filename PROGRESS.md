@@ -472,3 +472,10 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 ## Transfers: pick many supplies at once (2026-12-08) ✅
 - Owner: "it needs to stay on the screen with the search bar to continue selecting multiple supplies and then have a button to add them all."
 - Add supplies → tap each supply (it turns green, set how many with − / +), search again, keep tapping; the list stays open. "Add 3 supplies (7)" at the bottom adds them all.
+
+## M101 loaded from its own sheet (2026-12-12) ✅
+- Owner: "Use the M101 inventory sheet but try to make the organization as similar as possible to M102 while keeping the supplies/inventories on the M101 sheet."
+- M101 has the same 4 areas and compartments as M102 (its sheet matched M102's layout); "M102 Fridge" on the sheet is "M101 Fridge" (owner).
+- Supplies, pars and on-hand counts come from the M101 sheet only (pars match M102; 17 on-hand counts differ). Its Butterfly IQ is on the Work Table; Nonrebreather Adult/Pedi are also in the Red Bag.
+- Expiration dates already entered on M102 / Station 2 are kept.
+- Still empty until their sheets arrive: Main Closet, Station 1, M103.

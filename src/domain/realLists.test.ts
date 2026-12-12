@@ -7,13 +7,32 @@ import { createTrainingData, keepLinkedBarcodes, keepVials } from './training'
 import { SUPPLY_LISTS } from '../data/supplyLists'
 
 describe("the department's real supply lists (M102 + Station 2)", () => {
-  it('the 5 old demo-only supplies are gone; only M102 and Station 2 are stocked', () => {
+  it('the 5 old demo-only supplies are gone; only M101, M102 and Station 2 are stocked', () => {
     const s = createSeed()
     expect(s.products.length).toBe(SUPPLY_LISTS.products.length)
     expect(s.products.some((p) => p.name === 'Adult nasal cannula' || p.name === '16g IV catheter')).toBe(false)
     const stocked = new Set(s.stock.map((x) => x.locationId))
-    expect([...stocked].sort()).toEqual(['loc-m102', 'loc-st2'])
-    expect(s.items.every((i) => i.locationId === 'loc-m102' || i.locationId === 'loc-st2')).toBe(true)
+    expect([...stocked].sort()).toEqual(['loc-m101', 'loc-m102', 'loc-st2'])
+    expect(s.items.every((i) => ['loc-m101', 'loc-m102', 'loc-st2'].includes(i.locationId))).toBe(true)
+  })
+
+  // OWNER 2026-12-12: "Use the M101 inventory sheet but try to make the organization as similar as possible to M102 while keeping the supplies/inventories on the M101 sheet"
+  it('M101 = its own sheet, organized like M102 (same areas and compartment order), "M101 Fridge"', () => {
+    const s = createSeed()
+    const secs = (id: string) => s.sections.filter((x) => x.locationId === id).sort((a, b) => a.sort - b.sort).map((x) => `${x.area}:${x.name}`)
+    const m101 = secs('loc-m101'), m102 = secs('loc-m102')
+    expect(m101).toContain('Inside:M101 Fridge')
+    expect(m101.some((x) => x.includes('M102'))).toBe(false)
+    expect(m101.map((x) => x.replace('M101', 'M102'))).toEqual(m102.filter((x) => !x.endsWith('Slide Out Drawer'))) // M101's sheet has no Slide Out Drawer
+    const st = (loc: string, name: string) => s.stock.find((x) => x.locationId === loc && s.products.find((p) => p.id === x.productId)?.name === name)
+    expect(s.sections.find((c) => c.id === st('loc-m101', 'Butterfly IQ Sono')!.sectionId)?.name).toBe('Work Table') // M101's sheet: Work Table (M102: Slide Out Drawer)
+    const syr = st('loc-m101', 'Syringe 1cc')!
+    expect(syr.max).toBe(st('loc-m102', 'Syringe 1cc')!.max) // same pars as M102
+    expect(syr.spots?.find((x) => s.sections.find((c) => c.id === x.sectionId)?.name === 'Cabinet A')?.par).toBe(10)
+    expect(syr.qty).toBe(st('loc-m102', 'Syringe 1cc')!.qty - 2) // M101's own on-hand: 8 of 10 in Cabinet A (M102 had 10)
+    const nrb = st('loc-m101', 'Nonrebreather - Adult')!
+    expect(nrb.spots?.map((x) => s.sections.find((c) => c.id === x.sectionId)?.name)).toContain('H) Inside Universal Cell')
+    expect(s.items.filter((i) => i.locationId === 'loc-m101' && i.productId === 'prod-zofran')).toHaveLength(SUPPLY_LISTS.m101.flatMap((g) => g.items).filter((x) => x.productId === 'prod-zofran').reduce((a, x) => a + x.onHand, 0)) // drug vials = the sheet's on-hand
   })
 
   it('M102 follows the compartments of the list; a supply in 3 compartments is listed 3 times with each par', () => {
@@ -136,5 +155,21 @@ describe("the department's real supply lists (M102 + Station 2)", () => {
     const f2 = keepLinkedBarcodes(createTrainingData(), old)
     const owners = f2.products.filter((p) => p.barcode === '0123456789012' || p.barcodeAliases.includes('0123456789012'))
     expect(owners.length).toBe(1)
+  })
+})
+
+describe('loading M101 keeps what was entered before (owner 2026-12-12)', () => {
+  it('saved data from the earlier training version keeps its M102 / Station 2 vials and dates, and gets M101 from the sheet', async () => {
+    const { keepVials } = await import('./training')
+    const fresh = createSeed()
+    const old = structuredClone(fresh)
+    old.items = old.items.filter((i) => i.locationId !== 'loc-m101') // before M101 was loaded
+    const dated = old.items.find((i) => i.locationId === 'loc-m102')!
+    dated.expiration = '2027-05-31'
+    old.migrations = [...(old.migrations ?? []), 'training-2026-12-07-m102-real-vials']
+    const next = keepVials({ ...fresh, migrations: [...(fresh.migrations ?? []), 'training-2026-12-12-m101'] }, old)
+    expect(next.items.find((i) => i.id === dated.id)?.expiration).toBe('2027-05-31')
+    expect(next.items.filter((i) => i.locationId === 'loc-m101').length).toBe(fresh.items.filter((i) => i.locationId === 'loc-m101').length)
+    expect(next.items.length).toBe(fresh.items.length)
   })
 })
