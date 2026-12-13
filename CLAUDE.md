@@ -136,7 +136,13 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Two-phone sign-off (each on their own phone) and real Face ID need the online database (Supabase) — later, with the owner's OK.
 - REAL SUPPLY LISTS (owner 2026-12-06): the 5 demo supplies are GONE from the app. Supplies = the department's real lists,
   M102 (owner's M102 inventory PDF: compartments, par, on hand) and Station 2 (cycle-count sheet: shelves, on hand, AF#### labels
-  as barcodes) — owner: "Don't copy a thing" between units; M103/Station 1/Main stay empty until their own sheets come.
+  as barcodes) — owner: "Don't copy a thing" between units; M103/Main stay empty until their own sheets come.
+  STATION 1 (owner 2026-12-13 "Do it for now"): from its own "Supply Room Inventory" report (.xls = HTML table: Part Description, Part Number,
+  Quantity On Hand, Part Price; no shelves, no par) — build script 4th arg st1.json, `L.station1`; 171 supplies, all already in the catalog (matched by
+  name), A–Z (no sections), on hand from the report, drug vials blank-date, PAR = on hand but at least 1 (placeholder; the 13 at 0 show Below par).
+  The file the owner sent as "Main_Supply_Room_Inventory.xls" was ALSO the Station 1 report (same data) — Main's report is still to come.
+  TRAINING_DATA_VERSION 'training-2026-12-13-st1' (KEEP_VIALS_FROM: Station 1 = new unit for every older version); training opens a restock
+  request for Station 1 too.
   M101 (owner 2026-12-12, "Use the M101 inventory sheet but try to make the organization as similar as possible to M102 while keeping the
   supplies/inventories on the M101 sheet"): from the M101 supply PDF (columns: area, compartment, item, part #, PAR, ON HAND — owner: "the 4th
   column are the par counts"), parsed with pdfplumber word positions, names matched to the catalog (`L.m101`, build script 3rd arg); same 4 areas and

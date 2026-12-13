@@ -7,13 +7,37 @@ import { createTrainingData, keepLinkedBarcodes, keepVials } from './training'
 import { SUPPLY_LISTS } from '../data/supplyLists'
 
 describe("the department's real supply lists (M102 + Station 2)", () => {
-  it('the 5 old demo-only supplies are gone; only M101, M102 and Station 2 are stocked', () => {
+  it('the 5 old demo-only supplies are gone; only M101, M102, Station 1 and Station 2 are stocked', () => {
     const s = createSeed()
     expect(s.products.length).toBe(SUPPLY_LISTS.products.length)
     expect(s.products.some((p) => p.name === 'Adult nasal cannula' || p.name === '16g IV catheter')).toBe(false)
     const stocked = new Set(s.stock.map((x) => x.locationId))
-    expect([...stocked].sort()).toEqual(['loc-m101', 'loc-m102', 'loc-st2'])
-    expect(s.items.every((i) => ['loc-m101', 'loc-m102', 'loc-st2'].includes(i.locationId))).toBe(true)
+    expect([...stocked].sort()).toEqual(['loc-m101', 'loc-m102', 'loc-st1', 'loc-st2'])
+    expect(s.items.every((i) => ['loc-m101', 'loc-m102', 'loc-st1', 'loc-st2'].includes(i.locationId))).toBe(true)
+  })
+
+  it('Station 1 = its own Supply Room Inventory report (owner 2026-12-13): A–Z, no shelves, on hand from the report, par = on hand (at least 1)', () => {
+    const s = createSeed()
+    const st = s.stock.filter((x) => x.locationId === 'loc-st1')
+    expect(st.length).toBe(171)
+    expect(s.sections.some((x) => x.locationId === 'loc-st1')).toBe(false)
+    const name = (pid: string) => s.products.find((p) => p.id === pid)!.name
+    const amio = st.find((x) => name(x.productId) === 'Amiodarone')!
+    expect(onHand(s, 'loc-st1', amio.productId)).toBe(8)
+    expect(amio.max).toBe(8)
+    const syr = st.find((x) => name(x.productId) === '3 cc Syringe no needle')!
+    expect(onHand(s, 'loc-st1', syr.productId)).toBe(0)
+    expect(syr.max).toBe(1)
+    expect(st.every((x) => x.min === 0 && x.max >= 1)).toBe(true)
+    expect(SUPPLY_LISTS.station1.reduce((a, i) => a + i.onHand, 0)).toBe(st.reduce((a, x) => a + onHand(s, 'loc-st1', x.productId), 0))
+  })
+
+  it('Station 1 vials come from the report when older training data is kept (owner 2026-12-13)', () => {
+    const fresh = createTrainingData()
+    const old = { ...fresh, items: fresh.items.filter((i) => i.locationId !== 'loc-st1'), migrations: ['training-2026-12-12-micu-par'] }
+    const next = keepVials(fresh, old)
+    expect(next.items.filter((i) => i.locationId === 'loc-st1').length).toBe(fresh.items.filter((i) => i.locationId === 'loc-st1').length)
+    expect(next.items.filter((i) => i.locationId === 'loc-st1').length).toBeGreaterThan(0)
   })
 
   // OWNER 2026-12-12: "Use the M101 inventory sheet but try to make the organization as similar as possible to M102 while keeping the supplies/inventories on the M101 sheet"

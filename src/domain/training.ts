@@ -14,12 +14,16 @@ import { addDays, newId, todayLocal } from './util'
  * Bump when the training data changes: saved training data from an older version is replaced
  * the next time the app opens, so the owner sees the change without signing out and back in.
  */
-export const TRAINING_DATA_VERSION = 'training-2026-12-12-micu-par'
+export const TRAINING_DATA_VERSION = 'training-2026-12-13-st1'
 /**
  * Earlier versions whose vials are still kept, except at units newly loaded since (owner 2026-12-12: M101 from its own sheet).
  * On a version change MICU drugs are also topped up to par (owner 2026-12-12: MICUs start full) — vials already there keep their dates.
  */
-const KEEP_VIALS_FROM: Record<string, string[]> = { 'training-2026-12-07-m102-real-vials': ['loc-m101'], 'training-2026-12-12-m101': [] }
+const KEEP_VIALS_FROM: Record<string, string[]> = {
+  'training-2026-12-07-m102-real-vials': ['loc-m101', 'loc-st1'],
+  'training-2026-12-12-m101': ['loc-st1'],
+  'training-2026-12-12-micu-par': ['loc-st1'], // Station 1 from its own report (owner 2026-12-13)
+}
 
 export function createTrainingData(today = todayLocal()): DbState {
   let s = createSeed(today)
@@ -34,7 +38,7 @@ export function createTrainingData(today = todayLocal()): DbState {
     all: { restock: { on: true, everyDays: 14, start: addDays(today, -7) }, count: { on: true, everyDays: 14, start: today } },
     perLocation: {},
   })
-  try { s = requestRestockNow(s, ADMIN, 'loc-st2') } catch { /* already at par */ }
+  for (const st of ['loc-st2', 'loc-st1']) try { s = requestRestockNow(s, ADMIN, st) } catch { /* already at par */ }
   s.migrations = [...(s.migrations ?? []), TRAINING_DATA_VERSION]
   s.audit.push({ id: newId(), at: new Date().toISOString(), employeeId: ADMIN, action: 'data.training', detail: 'Fresh training data loaded at sign-in' })
   return s

@@ -485,3 +485,8 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - M101 and M102 start with every supply at par and a par's worth of each drug (dates not entered yet). The daily checkoff corrects what's short.
 - Drug dates already entered on M102 were kept; only missing vials were added.
 - MICU screens show only Par and "Transfer N" (from the open checkoff request), never on hand (owner: "We only care about the par count and how many to transfer to them"). Supply rooms unchanged.
+
+## Station 1 from its own report (2026-12-13) ✅
+- 171 supplies from the Station 1 "Supply Room Inventory" report (all already in the supply list), A–Z, on hand from the report.
+- Par = on hand (at least 1) as a placeholder until the owner sets pars; the 13 supplies at 0 show Below par.
+- Still waiting for the Main closet report (the file named "Main" was the Station 1 report).

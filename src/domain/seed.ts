@@ -222,6 +222,14 @@ export function createSeed(today = todayLocal()): DbState {
     }
   })
 
+  // Station 1 (owner 2026-12-13, "Do it for now"): from its own Supply Room Inventory report — no shelves (A–Z),
+  // on hand from the report, par = on hand but at least 1 (a placeholder until the owner sets pars; 0-on-hand supplies show below par).
+  L.station1.forEach((it) => {
+    const drug = isDrug.has(it.productId)
+    stock.push({ id: `st-loc-st1-${it.productId}`, locationId: 'loc-st1', productId: it.productId, sectionId: null, sort: sort++, qty: drug ? 0 : it.onHand, min: 0, max: Math.max(1, it.onHand), binBarcode: '', checkMode: drug ? 'scan' : 'count' })
+    if (drug) addVials('loc-st1', it.productId, it.onHand)
+  })
+
   return {
     schemaVersion: SCHEMA_VERSION,
     department: { id: DEPT, name: 'Demo Fire Rescue' },

@@ -36,7 +36,7 @@ await page.locator('main').waitFor()
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('ems-inventory:db:v1')))
 let s = await db()
 check('The 5 old demo supplies are gone', !s.products.some((p) => ['Adult nasal cannula', '16g IV catheter', '18g IV catheter'].includes(p.name)), s.products.length)
-check('Only M101, M102 and Station 2 hold supplies (M101 from its own sheet, owner 2026-12-12)', [...new Set(s.stock.map((x) => x.locationId))].sort().join() === 'loc-m101,loc-m102,loc-st2')
+check('Only M101, M102, Station 1 and Station 2 hold supplies (each from its own sheet)', [...new Set(s.stock.map((x) => x.locationId))].sort().join() === 'loc-m101,loc-m102,loc-st1,loc-st2')
 check('M101 is organized like M102: same 4 areas, "M101 Fridge", no "M102" names', [...new Set(s.sections.filter((x) => x.locationId === 'loc-m101').map((x) => x.area))].join() === 'Inside,Outside,Red Bag,Monitor' && s.sections.some((x) => x.locationId === 'loc-m101' && x.name === 'M101 Fridge') && !s.sections.some((x) => x.locationId === 'loc-m101' && /M102/.test(x.name)))
 check('Signed in on M102 (recorded)', s.unitAssignments?.['emp-medic'] === 'loc-m102' && s.audit.some((x) => x.action === 'session.unit' && /signed in on M102/.test(x.detail)))
 await page.goto(url + '#checkoffs')
@@ -621,6 +621,14 @@ await page.goto(url + '#admin-records')
 await page.getByLabel('From date').fill('2000-01-01')
 await page.getByLabel('To date').fill('2000-01-02')
 check('Date filter: nothing in an old date range', (await page.getByText('Nothing matches these filters.').count()) === 1)
+
+// OWNER 2026-12-13: Station 1 from its own Supply Room Inventory report — A–Z (no shelves), par = on hand (at least 1)
+await page.goto(url + '#inv-loc-st1')
+await page.getByRole('heading', { name: 'Station 1', exact: true }).waitFor()
+const st1Rows = (await page.locator('main li').allInnerTexts()).filter((t) => /\nPar \d/.test(t))
+const amioRow = st1Rows.find((t) => t.startsWith('Amiodarone')) ?? ''
+check('Station 1: 171 supplies A–Z from its report, Amiodarone 8 on hand, Par 8', st1Rows.length === 171 && /Par 8/.test(amioRow) && /\n8$/.test(amioRow.trim()) && st1Rows[0].startsWith('23G') , `${st1Rows.length} ${JSON.stringify(amioRow)}`)
+check('Station 1: the 13 supplies at 0 show Below par', (await page.locator('main li').filter({ hasText: 'Below par' }).count()) === 13)
 
 // OWNER 2026-12-12: "We don't care about the number on hand in the MICUs. We only care about the par count and how many to transfer to them."
 await page.goto(url + '#loc-loc-m102')
