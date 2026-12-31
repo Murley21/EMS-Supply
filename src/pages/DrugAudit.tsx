@@ -8,6 +8,7 @@ import { itemsAt, layoutOf, locationById, productById, vialsBySpot } from '../do
 import { resolveScan } from '../domain/scan'
 import type { ID, Item } from '../domain/types'
 import { fmtDate, newId } from '../domain/util'
+import { drugAuditReports } from '../domain/records'
 import { go, goBack } from '../router'
 import { Badge, Button, Card, ConfirmDialog, Empty, inputCls, Modal, PageHeader, toast } from '../ui/kit'
 import { simSamples } from '../ui/samples'
@@ -160,6 +161,7 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
   }
 
   if (finished) {
+    const report = drugAuditReports(db, me.id, locationId)[0] // the one just saved (admin, supply manager, FTO only)
     return (
       <div className="space-y-4">
         <PageHeader back={() => go('checkoffs', true)} title={`${loc.name} drug audit done`} />
@@ -171,7 +173,10 @@ export function DrugAudit({ locationId }: { locationId: ID }) {
             ? <p className="mt-2 font-semibold text-red-700 dark:text-red-400">{finished.expired} expired / expiring med{finished.expired === 1 ? '' : 's'} found — remove and replace them.</p>
             : <p className="mt-2 text-emerald-700 dark:text-emerald-400">No expired drugs found.</p>}
           {expiredToPull(db, locationId).length > 0 && <PullExpired locationId={locationId} className="mt-3" />}
-          <Button className="mt-4" variant="primary" size="lg" onClick={() => go('checkoffs', true)}>Back to Daily Checkoffs</Button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {report && <Button size="lg" icon="clipboard" onClick={() => go(`record-${report.id}`, true)}>View report</Button>}
+            <Button variant="primary" size="lg" onClick={() => go('checkoffs', true)}>Back to Daily Checkoffs</Button>
+          </div>
         </Card>
       </div>
     )

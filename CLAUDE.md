@@ -185,7 +185,10 @@ experience, working mostly from an iPhone (Claude Code + GitHub) and a Chromeboo
   Expiration audits | Transfers, filter unit/room + From/To dates, "Print / Save as PDF" (window.print + `.print-area`), "Copy for Excel". Records
   survive the training reset (`keepRecords`). BEAN-COUNTER ALERT: a transfer from the restricted Main closet to a station closet = "Station 2 supply
   room restocked", `alert` → red count on Administration (sidebar), dot on the phone Menu/More, "N NEW" on Records, banner on the Records page, until
-  each viewer opens it (`seenBy`, `markRecordSeen`; the person who did it never gets it). NOT YET: narcotics records (owner: "not yet but eventually");
+  each viewer opens it (`seenBy`, `markRecordSeen`; the person who did it never gets it).
+  DRUG AUDIT REPORT SHORTCUTS (owner 2026-12-31: "Give me a way to view the drug date audit report"; Records viewers only, `drugAuditReports` in
+  records.ts): "View report" on the audit's finish screen, "View audit report" / "View last audit report (date)" on the MICU card's drug audit line,
+  and an "Audit reports" list (newest first) under Administration → Drug expiration audit. NOT YET: narcotics records (owner: "not yet but eventually");
   auto e-mail and real phone push notifications — need the shared online database + a sending service (owner's OK before any paid service).
 - PARKED IDEAS — owner 2026-12-08: "side table this idea for now. Just ask me about it periodically" → bring it up now and then (e.g. after a
   feature is done, or when talking about the city database): AI PHOTO DATES on the drug audit — point the LIVE camera at a row of boxes of one drug,

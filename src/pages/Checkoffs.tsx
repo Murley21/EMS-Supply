@@ -14,6 +14,7 @@ import { prefillFromRequest, setTransferPreset } from './Transfers'
 import { assignedUnit, canTransferFrom, expiredToPull, notYourUnitMsg, onAssignedUnit } from '../domain/ops'
 import { drugAuditStatus } from '../domain/drugAudit'
 import { fmtDate } from '../domain/util'
+import { drugAuditReports } from '../domain/records'
 
 const STATUS: Record<CheckStatus, { label: string; tone: Tone }> = {
   ok: { label: 'OK', tone: 'green' },
@@ -560,10 +561,19 @@ function FinishModal({ loc, id, startedAt, lines, onClose }: { loc: Location; id
 /** Monthly drug expiration audit on a MICU card (owner 2026-12-07; on/off in Administration). */
 function DrugAuditLine({ locationId, canPerform }: { locationId: ID; canPerform: boolean }) {
   const db = useDb()
+  const me = useMe()
   const st = drugAuditStatus(db, locationId)
   if (!st) return null
+  // owner 2026-12-31: a way to view the drug date audit report (admin, supply manager, FTO — the Records viewers)
+  const last = drugAuditReports(db, me.id, locationId)[0]
+  const view = last && <Button size="sm" variant="ghost" icon="clipboard" onClick={() => go(`record-${last.id}`)}>View {st.done ? 'audit report' : `last audit report (${fmtDate(last.at.slice(0, 10))})`}</Button>
   if (st.done) {
-    return <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">✓ Drug audit done {fmtDate(st.done.date)} · next due {fmtDate(st.next)}</p>
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-emerald-700 dark:text-emerald-400">✓ Drug audit done {fmtDate(st.done.date)} · next due {fmtDate(st.next)}</span>
+        {view}
+      </div>
+    )
   }
   const soon = st.daysLeft <= 7
   const tone = st.overdue ? 'text-red-700 dark:text-red-400 font-bold' : soon ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-slate-500'
@@ -574,6 +584,7 @@ function DrugAuditLine({ locationId, canPerform }: { locationId: ID; canPerform:
       {canPerform && soon && <Button size="sm" icon="scan" onClick={() => go(`drugaudit-${locationId}`)}>Start drug audit</Button>}
       {/* owner 2026-12-07: "add a button so I can test it now" — an early audit saves the vial dates but doesn't count for the due date */}
       {canPerform && !soon && <Button size="sm" variant="ghost" icon="scan" onClick={() => go(`drugaudit-${locationId}`)}>Try drug audit now (early — doesn't count for {fmtDate(st.due)})</Button>}
+      {view}
     </div>
   )
 }

@@ -131,3 +131,9 @@ Reset anytime: Administration → Reset fictional test data (Administrator only)
 ### Station 1
 1. Inventory → Station 1: 171 supplies A–Z, on hand from the Station 1 report (e.g. Amiodarone 8, Par 8).
 2. Supplies at 0 on hand (e.g. 3 cc Syringe no needle) show **Below par** (par 1).
+
+### Drug audit reports
+1. As Alex Admin (or the FTO), finish a drug audit → **View report** opens the saved report (Print / Save as PDF, Copy for Excel).
+2. Daily Checkoffs → the MICU card's drug audit line has **View audit report**.
+3. Administration → Drug expiration audit → **Audit reports** lists every finished audit, newest first.
+4. As a medic none of these buttons show.

@@ -490,3 +490,6 @@ Pushed to private repo https://github.com/Murley21/ems-supply (branch `main`).
 - 171 supplies from the Station 1 "Supply Room Inventory" report (all already in the supply list), A–Z, on hand from the report.
 - Par = on hand (at least 1) as a placeholder until the owner sets pars; the 13 supplies at 0 show Below par.
 - Still waiting for the Main closet report (the file named "Main" was the Station 1 report).
+
+## Drug audit report shortcuts (2026-12-31) ✅
+- "View report" on the drug audit's finish screen, "View audit report" on each MICU card, and an "Audit reports" list under Administration → Drug expiration audit (admin, supply manager, FTO).

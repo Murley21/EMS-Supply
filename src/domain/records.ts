@@ -139,6 +139,14 @@ export function visibleRecords(s: DbState, employeeId: ID): ReportRecord[] {
   return [...(s.records ?? [])].reverse()
 }
 
+/**
+ * Drug expiration audit reports (owner 2026-12-31: "Give me a way to view the drug date audit report"), newest first;
+ * only for people who may see Records. locationId narrows to one unit.
+ */
+export function drugAuditReports(s: DbState, employeeId: ID, locationId?: ID): ReportRecord[] {
+  return visibleRecords(s, employeeId).filter((r) => r.kind === 'drug_audit' && (!locationId || r.locationIds.includes(locationId)))
+}
+
 /** Station supply room restocks this person hasn't opened yet (red badge on Administration / Records). */
 export const unseenAlerts = (s: DbState, employeeId: ID) => visibleRecords(s, employeeId).filter((r) => r.alert && !r.seenBy.includes(employeeId))
 
